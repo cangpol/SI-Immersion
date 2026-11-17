@@ -1254,3 +1254,462 @@ async fn basis_data_menjaga_kandidat_walau_aplikasi_dilewati(pool: PgPool) {
             .is_err()
     );
 }
+
+// ============================================================ catatan CPL dan penetapan penempatan (irisan C)
+
+async fn catat_cpl(
+    d: &Dunia,
+    sesi: &Sesi,
+    berkas: Uuid,
+    sesuai: bool,
+    catatan: Option<&str>,
+) -> common::Respons {
+    panggil(
+        &d.pool,
+        "PUT",
+        &format!("/api/matching/berkas/{berkas}/catatan-cpl"),
+        sesi,
+        Some(json!({ "sesuai": sesuai, "catatan": catatan })),
+    )
+    .await
+}
+
+async fn tetapkan(d: &Dunia, sesi: &Sesi, berkas: Uuid) -> common::Respons {
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/matching/berkas/{berkas}/penempatan"),
+        sesi,
+        None,
+    )
+    .await
+}
+
+/// Berkas milik `pengguna` yang sudah Matching, dishortlist ke `lowongan`, dan diterima PIC mitra Alfa.
+async fn diterima_mitra(d: &Dunia, pengguna: Uuid, lowongan: Uuid) -> Uuid {
+    let b = berkas_untuk(d, pengguna, "matching").await;
+    assert_eq!(shortlist(d, &d.staf, b, &[lowongan]).await.status, 200);
+    let k = kandidat_id(&d.pool, b, lowongan).await;
+    assert_eq!(keputusan(d, &d.pic_a, k, "terima", None).await.status, 200);
+    b
+}
+
+async fn kaprodi_y(d: &Dunia) -> Sesi {
+    let prodi_y: Uuid = sqlx::query_scalar(
+        "INSERT INTO prodi (kode, nama, fakultas) VALUES ('Y', 'Prodi Y', 'Fak 1') RETURNING id",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    pengguna_dengan_sesi(
+        &d.pool,
+        "ky@uji.test",
+        "kampus",
+        &[("kaprodi", Some(prodi_y), None)],
+    )
+    .await
+    .1
+}
+
+async fn mahasiswa_baru(d: &Dunia, email: &str, nim: &str) -> Uuid {
+    let (id, _) =
+        pengguna_dengan_sesi(&d.pool, email, "kampus", &[("mahasiswa", None, None)]).await;
+    sqlx::query(
+        "INSERT INTO mahasiswa_siakad (nim, nama, prodi_id, semester, ipk, sks_lulus, status_aktif, pengguna_id)
+         SELECT $1, $1, prodi_id, 5, 3.5, 90, true, $2 FROM mahasiswa_siakad WHERE nim = 'A1'",
+    )
+    .bind(nim)
+    .bind(id)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    id
+}
+
+#[sqlx::test]
+async fn catatan_cpl_hanya_kaprodi_prodi_mahasiswa_saat_diterima_mitra(pool: PgPool) {
+    let d = dunia(pool).await;
+    let ky = kaprodi_y(&d).await;
+
+    // Berkas yang baru Matching (belum diterima mitra): urutan salah, 409.
+    let awal = berkas_ani(&d, "matching").await;
+    assert_eq!(
+        catat_cpl(&d, &d.kaprodi_x, awal, true, None).await.status,
+        409
+    );
+    sqlx::query("DELETE FROM berkas_immersion WHERE id = $1")
+        .bind(awal)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    let url = format!("/api/matching/berkas/{b}/catatan-cpl");
+    let r = panggil(&d.pool, "GET", &url, &d.kaprodi_x, None).await;
+    assert_eq!(r.json()["ada"], false);
+
+    // Peran dan cakupan: Staf, Kepala, PIC, mahasiswa, dan Kaprodi prodi lain tidak boleh menulis.
+    for sesi in [&d.staf, &d.kepala, &d.pic_a, &d.ani, &d.budi, &ky] {
+        assert_eq!(catat_cpl(&d, sesi, b, true, None).await.status, 403);
+    }
+    // Tidak sesuai wajib dijelaskan.
+    for catatan in [None, Some("  ")] {
+        let r = catat_cpl(&d, &d.kaprodi_x, b, false, catatan).await;
+        assert_eq!(r.status, 422, "{:?}", r.json());
+    }
+    assert_eq!(hitung(&d.pool, "SELECT count(*) FROM catatan_cpl").await, 0);
+
+    let r = catat_cpl(
+        &d,
+        &d.kaprodi_x,
+        b,
+        false,
+        Some("Tidak relevan dengan CPL-1"),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["sesuai"], false);
+    // Diperbarui sampai ditetapkan: baris tetap satu, audit mencatat nilai lama dan baru.
+    let r = catat_cpl(&d, &d.kaprodi_x, b, true, Some("Sesuai setelah diskusi")).await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.json()["sesuai"], true);
+    assert_eq!(hitung(&d.pool, "SELECT count(*) FROM catatan_cpl").await, 1);
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM jejak_audit WHERE aksi = 'catat_cpl' AND peran = 'kaprodi'
+               AND (nilai_lama IS NULL) = false"
+        )
+        .await,
+        1
+    );
+
+    // Melihat: Kaprodi prodinya, Staf, dan Kepala boleh; PIC, mahasiswa, dan Kaprodi lain 403.
+    for sesi in [&d.kaprodi_x, &d.staf, &d.kepala] {
+        let r = panggil(&d.pool, "GET", &url, sesi, None).await;
+        assert_eq!(r.status, 200);
+        assert_eq!(r.json()["catatan"], "Sesuai setelah diskusi");
+    }
+    for sesi in [&d.pic_a, &d.ani, &ky] {
+        assert_eq!(panggil(&d.pool, "GET", &url, sesi, None).await.status, 403);
+    }
+    let tidak_ada = format!("/api/matching/berkas/{}/catatan-cpl", Uuid::new_v4());
+    assert_eq!(
+        panggil(&d.pool, "GET", &tidak_ada, &d.staf, None)
+            .await
+            .status,
+        404
+    );
+
+    // Basis data: catatan hanya untuk kandidat yang diterima pada lowongan yang sama.
+    let k_lain = kandidat_id(&d.pool, b, d.l_data).await;
+    assert!(sqlx::query(
+        "INSERT INTO catatan_cpl (berkas_id, lowongan_id, kandidat_id, sesuai, dibuat_oleh)
+         VALUES ($1, $2, $3, true, $4)",
+    )
+    .bind(b)
+    .bind(d.l_desain)
+    .bind(k_lain)
+    .bind(id_pengguna(&d.pool, "staf@uji.test").await)
+    .execute(&d.pool)
+    .await
+    .is_err());
+}
+
+#[sqlx::test]
+async fn kepala_menetapkan_penempatan_dari_periode_dan_lowongan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let mentor = id_pengguna(&d.pool, "staf@uji.test").await;
+    sqlx::query("UPDATE lowongan SET mentor_id = $2 WHERE id = $1")
+        .bind(d.l_data)
+        .bind(mentor)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let j = r.json();
+    assert_eq!(j["status_berkas"], "ditempatkan");
+    assert_eq!(j["lowongan_penuh"], false, "kuota 2, baru terisi 1");
+    assert_eq!(status_berkas(&d.pool, b).await, "ditempatkan");
+
+    // Mentor dari lowongan, tanggal dari periode (mulai periode ada di masa depan, selesai = tutup periode).
+    let (mulai, selesai, mentor_id, status): (String, String, Option<Uuid>, String) =
+        sqlx::query_as(
+            "SELECT p.tanggal_mulai::text, p.tanggal_selesai::text, p.mentor_id, p.status::text
+             FROM penempatan p WHERE p.berkas_id = $1",
+        )
+        .bind(b)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let (buka, tutup): (String, String) =
+        sqlx::query_as("SELECT tanggal_buka::text, tanggal_tutup::text FROM periode")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(mulai, buka);
+    assert_eq!(selesai, tutup);
+    assert_eq!(mentor_id, Some(mentor));
+    assert_eq!(status, "aktif");
+    assert_eq!(j["tanggal_mulai"].as_str(), Some(buka.as_str()));
+
+    // Riwayat, audit, dan notifikasi.
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'berkas_immersion'
+               AND aksi = 'tetapkan_penempatan' AND dari_status = 'diterima_mitra' AND ke_status = 'ditempatkan'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM jejak_audit WHERE entitas = 'penempatan' AND aksi = 'tetapkan_penempatan'
+               AND peran = 'kepala_biro_immersion'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM antrean_notifikasi n JOIN pengguna p ON p.id = n.penerima_pengguna_id
+             WHERE n.jenis = 'penempatan_ditetapkan' AND p.email = 'pic-a@uji.test'"
+        )
+        .await,
+        1
+    );
+    // Mahasiswa diberi tahu lewat notifikasi workflow.
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM antrean_notifikasi n JOIN pengguna p ON p.id = n.penerima_pengguna_id
+             WHERE p.email = 'ani@uji.test' AND n.jenis = 'status_berubah' AND n.pesan LIKE '%Ditempatkan%'"
+        )
+        .await,
+        1
+    );
+    // Lowongan kuota 2 tetap Dipublikasikan.
+    let l: String = sqlx::query_scalar("SELECT status::text FROM lowongan WHERE id = $1")
+        .bind(d.l_data)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(l, "dipublikasikan");
+
+    // Penetapan ulang: berkas sudah ditempatkan, 409; tidak ada penempatan kedua.
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 409);
+    assert_eq!(hitung(&d.pool, "SELECT count(*) FROM penempatan").await, 1);
+}
+
+#[sqlx::test]
+async fn penetapan_menolak_syarat_yang_belum_terpenuhi_dan_peran_lain(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+
+    // Peran lain: 403 (Staf tidak menetapkan atas nama Kepala). Berkas tidak ada: 404.
+    for sesi in [&d.staf, &d.kaprodi_x, &d.pic_a, &d.ani, &d.budi] {
+        assert_eq!(tetapkan(&d, sesi, b).await.status, 403);
+    }
+    assert_eq!(tetapkan(&d, &d.kepala, Uuid::new_v4()).await.status, 404);
+
+    // Tanpa catatan CPL, lalu catatan "tidak sesuai": 422 dengan pesan yang menunjukkan langkah berikutnya.
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 422);
+    assert!(r.json()["pesan"].as_str().unwrap().contains("Kaprodi"));
+    catat_cpl(&d, &d.kaprodi_x, b, false, Some("Tidak relevan")).await;
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 422);
+    assert!(r.json()["pesan"]
+        .as_str()
+        .unwrap()
+        .contains("Tidak relevan"));
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+
+    // Templat LA kosong: 422.
+    sqlx::query("UPDATE aturan_skema SET templat_la = NULL")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 422);
+    assert!(r.json()["pesan"].as_str().unwrap().contains("templat"));
+    sqlx::query("UPDATE aturan_skema SET templat_la = '   '")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 422);
+    sqlx::query("UPDATE aturan_skema SET templat_la = 'LA {{nama_mahasiswa}}'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    // Lowongan ditutup setelah diterima: 422. Periode sudah berakhir: 422.
+    sqlx::query("UPDATE lowongan SET status = 'ditutup' WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 422);
+    sqlx::query("UPDATE lowongan SET status = 'dipublikasikan' WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE periode SET tanggal_buka = current_date - 400, tanggal_tutup = current_date - 5",
+    )
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 422);
+    sqlx::query(
+        "UPDATE periode SET tanggal_buka = current_date + 30, tanggal_tutup = current_date + 395",
+    )
+    .execute(&d.pool)
+    .await
+    .unwrap();
+
+    // Tidak ada yang berubah selama semua penolakan itu.
+    assert_eq!(status_berkas(&d.pool, b).await, "diterima_mitra");
+    assert_eq!(hitung(&d.pool, "SELECT count(*) FROM penempatan").await, 0);
+    // Setelah semua syarat terpenuhi, berhasil.
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 200);
+
+    // Berkas yang belum diterima mitra: 409.
+    let matching = berkas_untuk(&d, id_pengguna(&d.pool, "budi@uji.test").await, "matching").await;
+    assert_eq!(tetapkan(&d, &d.kepala, matching).await.status, 409);
+}
+
+#[sqlx::test]
+async fn kuota_terisi_membuat_lowongan_penuh_dan_menolak_penempatan_berikutnya(pool: PgPool) {
+    let d = dunia(pool).await;
+    let cici = mahasiswa_baru(&d, "cici@uji.test", "C1").await;
+    sqlx::query("UPDATE lowongan SET kuota = 1 WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    // Dua mahasiswa diterima mitra di lowongan berkuota 1 (kuota baru diperiksa saat penetapan).
+    let b1 = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    let b2 = diterima_mitra(&d, id_pengguna(&d.pool, "budi@uji.test").await, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, b1, true, None).await;
+    catat_cpl(&d, &d.kaprodi_x, b2, true, None).await;
+
+    let r = tetapkan(&d, &d.kepala, b1).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["lowongan_penuh"], true);
+    let l: String = sqlx::query_scalar("SELECT status::text FROM lowongan WHERE id = $1")
+        .bind(d.l_data)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(l, "penuh");
+    // Perpindahan lowongan dicatat sebagai tindakan sistem.
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'lowongan' AND aksi = 'penuhi'
+               AND dari_status = 'dipublikasikan' AND ke_status = 'penuh' AND pelaku_id IS NULL"
+        )
+        .await,
+        1
+    );
+
+    // Penempatan berikutnya di lowongan penuh: 422, berkas tetap Diterima Mitra.
+    let r = tetapkan(&d, &d.kepala, b2).await;
+    assert_eq!(r.status, 422, "{:?}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("Kuota"));
+    assert_eq!(status_berkas(&d.pool, b2).await, "diterima_mitra");
+    assert_eq!(hitung(&d.pool, "SELECT count(*) FROM penempatan").await, 1);
+
+    // Lowongan penuh tidak muncul lagi sebagai rekomendasi maupun pilihan preferensi.
+    let b3 = berkas_untuk(&d, cici, "matching").await;
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/matching/berkas/{b3}/rekomendasi"),
+        &d.staf,
+        None,
+    )
+    .await;
+    assert!(!judul_daftar(&r.json(), "lowongan").contains(&"Analis Data".to_string()));
+    assert_eq!(shortlist(&d, &d.staf, b3, &[d.l_data]).await.status, 422);
+}
+
+#[sqlx::test]
+async fn basis_data_menolak_dua_penempatan_aktif_untuk_satu_berkas(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 200);
+
+    // Lewat aplikasi: 409. Lewat SQL langsung: ditolak indeks unik penempatan aktif.
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 409);
+    let kedua = sqlx::query(
+        "INSERT INTO penempatan (berkas_id, lowongan_id, tanggal_mulai) VALUES ($1, $2, current_date)",
+    )
+    .bind(b)
+    .bind(d.l_desain)
+    .execute(&d.pool)
+    .await;
+    assert!(kedua.is_err());
+    // Yang sudah ditutup tidak menghalangi penempatan aktif baru.
+    sqlx::query(
+        "UPDATE penempatan SET status = 'ditutup', ditutup_pada = now(), alasan_tutup = 'uji' WHERE berkas_id = $1",
+    )
+    .bind(b)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    assert!(sqlx::query(
+        "INSERT INTO penempatan (berkas_id, lowongan_id, tanggal_mulai) VALUES ($1, $2, current_date)",
+    )
+    .bind(b)
+    .bind(d.l_desain)
+    .execute(&d.pool)
+    .await
+    .is_ok());
+}
+
+#[sqlx::test]
+async fn kegagalan_workflow_saat_penetapan_membatalkan_penempatan_dan_lowongan(pool: PgPool) {
+    let d = dunia(pool).await;
+    sqlx::query("UPDATE lowongan SET kuota = 1 WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+
+    sqlx::query("DELETE FROM transisi_berkas WHERE aksi = 'tetapkan_penempatan'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 409, "{:?}", r.json());
+
+    assert_eq!(hitung(&d.pool, "SELECT count(*) FROM penempatan").await, 0);
+    assert_eq!(status_berkas(&d.pool, b).await, "diterima_mitra");
+    let l: String = sqlx::query_scalar("SELECT status::text FROM lowongan WHERE id = $1")
+        .bind(d.l_data)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(l, "dipublikasikan");
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas IN ('penempatan', 'lowongan')"
+        )
+        .await,
+        0
+    );
+}

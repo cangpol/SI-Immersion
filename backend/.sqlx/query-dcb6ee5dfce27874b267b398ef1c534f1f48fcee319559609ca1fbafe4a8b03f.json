@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.templat_la FROM program p JOIN aturan_skema a ON a.id = p.aturan_skema_id WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "templat_la",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "dcb6ee5dfce27874b267b398ef1c534f1f48fcee319559609ca1fbafe4a8b03f"
+}

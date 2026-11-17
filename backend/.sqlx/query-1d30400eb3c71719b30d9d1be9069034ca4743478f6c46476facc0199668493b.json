@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO penempatan (berkas_id, lowongan_id, mentor_id, tanggal_mulai, tanggal_selesai)\n           SELECT b.id, $2, $3,\n                  GREATEST(per.tanggal_buka, (now() AT TIME ZONE 'Asia/Jakarta')::date), per.tanggal_tutup\n           FROM berkas_immersion b JOIN periode per ON per.id = b.periode_id\n           WHERE b.id = $1 AND per.tanggal_tutup >= (now() AT TIME ZONE 'Asia/Jakarta')::date\n           RETURNING id, tanggal_mulai::text AS \"tanggal_mulai!\", tanggal_selesai::text AS \"tanggal_selesai!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "tanggal_mulai!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "tanggal_selesai!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "1d30400eb3c71719b30d9d1be9069034ca4743478f6c46476facc0199668493b"
+}

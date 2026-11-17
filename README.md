@@ -139,6 +139,12 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - `POST /api/kandidat/{id}/aksi {aksi: terima|tolak, alasan}` (PIC pemilik lowongan). `tolak` wajib beralasan dan berkas tetap `matching`. `terima` dalam satu transaksi: kandidat diterima, kandidat lain berkas itu ditarik, berkas `matching` → `diterima_mitra` lewat `workflow::jalankan_aksi_dalam` (varian `jalankan_aksi` di dalam transaksi pemanggil).
 - Tabel `kandidat` dijaga constraint dan trigger basis data (satu kandidat berlaku per berkas+lowongan, satu diterima per berkas, program sama, status akhir tidak bisa diubah). Transisinya di `modules/mitra/transisi.rs` (`KANDIDAT`).
 
+## Matching: catatan CPL dan penetapan penempatan (M5, irisan C)
+
+- `PUT /api/matching/berkas/{id}/catatan-cpl {sesuai, catatan}` (hanya Kaprodi prodi mahasiswa, berkas `diterima_mitra`): `sesuai=false` wajib dijelaskan dan memblokir penetapan; boleh diperbarui sampai ditetapkan (audit menyimpan nilai lama dan baru). `GET` untuk Kaprodi prodinya, Staf, dan Kepala Biro. Trigger basis data menjaga catatan hanya menempel pada kandidat yang diterima.
+- `POST /api/matching/berkas/{id}/penempatan` (hanya Kepala Biro) menetapkan penempatan bila: berkas `diterima_mitra`, ada kandidat diterima, catatan CPL "sesuai", lowongan masih berkuota, dan `aturan_skema.templat_la` terisi. Dalam satu transaksi: baris `penempatan` (mentor dari lowongan; mulai = yang lebih akhir antara awal periode dan hari ini WIB, selesai = akhir periode), berkas → `ditempatkan` lewat `jalankan_aksi_dalam`, dan lowongan → `penuh` (aksi sistem `penuhi`) bila kuota terisi. Kuota dihitung dari penempatan aktif, tanpa kolom hitungan kedua.
+- Pembuatan Learning Agreement Draf menyusul di irisan D; sampai itu berkas `ditempatkan` belum punya LA. Lowongan `penuh` kembali `dipublikasikan` di irisan E (pindah tempat).
+
 ## Pemeriksaan sebelum komit
 
 ```bash

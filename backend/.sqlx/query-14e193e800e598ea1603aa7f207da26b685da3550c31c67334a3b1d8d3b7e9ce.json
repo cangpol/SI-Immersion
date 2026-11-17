@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT mitra_id, judul, kuota, mentor_id, status::text AS \"status!\"\n           FROM lowongan WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kuota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "mentor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "14e193e800e598ea1603aa7f207da26b685da3550c31c67334a3b1d8d3b7e9ce"
+}

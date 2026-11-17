@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan)\n         SELECT 'penempatan_ditetapkan', $1, pp.pengguna_id,\n                'Mahasiswa ditetapkan pada lowongan \"' || $2::text || '\". Learning Agreement akan disiapkan untuk ditandatangani.'\n         FROM peran_pengguna pp\n         WHERE pp.peran = 'pic_mitra' AND pp.mitra_id = $3\n           AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "314ca402ecd4642f795c76b0875d88a2e5ef1a8eee87f044d9a25627d5cabb33"
+}

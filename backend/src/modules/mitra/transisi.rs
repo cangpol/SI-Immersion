@@ -89,6 +89,13 @@ pub const LOWONGAN: &[Transisi] = &[
         ke: "draf",
         peran: Some(Peran::StafBiroImmersion),
     },
+    // Dijalankan modul Matching saat penempatan aktif mengisi seluruh kuota; bukan aksi yang bisa diminta pengguna.
+    Transisi {
+        dari: &["dipublikasikan"],
+        aksi: "penuhi",
+        ke: "penuh",
+        peran: None,
+    },
     Transisi {
         dari: &["dipublikasikan", "penuh"],
         aksi: "tutup",
