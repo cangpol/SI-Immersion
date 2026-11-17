@@ -158,6 +158,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/berkas/{id}/dokumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mengunggah dokumen sebagai isi mentah permintaan (bukan multipart). Mengunggah jenis yang sama lagi
+         *     membuat versi baru; versi lama tetap tersimpan. Hanya pemilik berkas, hanya saat Draf.
+         */
+        post: operations["dokumen_unggah"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/berkas/{id}/isian": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Menyimpan isian formulir dan, bila diminta, mengganti program. Hanya pemilik berkas, hanya saat Draf. */
+        put: operations["isian_simpan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dokumen/{id}/unduh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Memberi tautan unduh bertanda tangan (berlaku 5 menit) setelah hak akses ke berkasnya diperiksa. */
+        get: operations["dokumen_unduh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -380,6 +434,40 @@ export interface paths {
          *     BKS profil terkunci. Penyimpanan pertama memindahkan status ke Mengisi Profil.
          */
         put: operations["isi_profil_mitra"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pendaftaran": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Membuat Berkas berstatus Draf untuk Anda pada program yang dipilih. Status tidak pernah dikirim klien. */
+        post: operations["pendaftaran_buat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pendaftaran/saya": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data akademik Anda (hanya baca), program yang membuka pendaftaran, dan nomor berkas Anda bila sudah ada. */
+        get: operations["pendaftaran_saya"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -655,6 +743,13 @@ export interface components {
             /** Format: uuid */
             program_id: string;
         };
+        BodyDaftar: {
+            /**
+             * Format: uuid
+             * @description Program (skema) yang dipilih. Satu Berkas per mahasiswa per periode.
+             */
+            program_id: string;
+        };
         /**
          * @description Isi semua respons galat API: `{ "kode": "...", "pesan": "..." }`.
          *     Pesan berbahasa Indonesia dan menjelaskan cara memperbaiki.
@@ -664,6 +759,16 @@ export interface components {
             kode: string;
             /** @description Penjelasan untuk pengguna. */
             pesan: string;
+        };
+        /** @description Isi formulir (draf tersimpan otomatis). Sengaja tanpa IPK, SKS, atau semester: itu dari SIAKAD. */
+        BodyIsian: {
+            minat?: string | null;
+            motivasi?: string | null;
+            /**
+             * Format: uuid
+             * @description Ganti program selama masih draf. Kosong = tidak berubah.
+             */
+            program_id?: string | null;
         };
         BodyKuota: {
             /** Format: int32 */
@@ -757,6 +862,18 @@ export interface components {
             /** Format: uuid */
             nilai: string;
         };
+        /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
+        DataAkademik: {
+            /** @description Waktu sinkron SIAKAD terakhir (WIB), `YYYY-MM-DDTHH:MM:SS`. */
+            disinkronkan_pada: string;
+            /** Format: double */
+            ipk: number;
+            /** Format: int32 */
+            semester: number;
+            /** Format: int32 */
+            sks_lulus: number;
+            status_aktif: boolean;
+        };
         DetailLowongan: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
             aksi_tersedia: string[];
@@ -803,6 +920,45 @@ export interface components {
             status: string;
             status_label: string;
         };
+        DetailPendaftaran: {
+            akademik: components["schemas"]["DataAkademik"];
+            /** @description Alasan pengembalian terakhir bila berkas kembali ke draf untuk revisi. */
+            alasan_pengembalian?: string | null;
+            /** @description Pemilik berkas boleh mengisi formulir dan mengunggah dokumen: hanya saat berstatus draf. */
+            boleh_ubah: boolean;
+            dokumen_wajib: components["schemas"]["DokumenWajib"][];
+            eligibilitas: components["schemas"]["HasilSyaratDto"][];
+            /** @description Waktu catatan eligibilitas disimpan (WIB); kosong bila dihitung langsung. */
+            eligibilitas_dicek_pada?: string | null;
+            /** @description `true` = dihitung sekarang dari SIAKAD (berkas masih draf); `false` = catatan saat diajukan/divalidasi. */
+            eligibilitas_langsung: boolean;
+            isian: components["schemas"]["IsianBerkas"];
+            skema?: string | null;
+        };
+        DokumenBerkas: {
+            /** Format: uuid */
+            id: string;
+            jenis: string;
+            jenis_isi: string;
+            nama_asli: string;
+            status_verifikasi: string;
+            /** Format: int32 */
+            ukuran_byte: number;
+            /** Format: int32 */
+            versi: number;
+        };
+        DokumenWajib: {
+            /** Format: uuid */
+            dokumen_id?: string | null;
+            jenis: string;
+            nama_asli?: string | null;
+            /** @description `belum`, `menunggu`, `terverifikasi`, atau `ditolak` (versi terbaru dokumen jenis ini). */
+            status: string;
+            /** Format: int32 */
+            ukuran_byte?: number | null;
+            /** Format: int32 */
+            versi?: number | null;
+        };
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         HalamanInbox: {
@@ -837,6 +993,16 @@ export interface components {
             /** Format: int64 */
             ukuran: number;
         };
+        HasilSyaratDto: {
+            /** @description Penjelasan bila tidak lolos. */
+            keterangan?: string | null;
+            kunci: string;
+            /** @description Teks untuk ditampilkan. */
+            label: string;
+            lolos: boolean;
+            nilai_dibaca?: string | null;
+            nilai_syarat?: string | null;
+        };
         HasilUndang: {
             /** @description Hanya tampil SEKALI di respons ini; tidak disimpan dan tidak dicatat. Serahkan ke PIC lewat jalur aman. */
             kata_sandi_sementara: string;
@@ -850,6 +1016,13 @@ export interface components {
             rubrik?: components["schemas"]["KomponenRubrik"][];
             syarat_eligibilitas?: components["schemas"]["SyaratEligibilitas"];
             templat_la?: string | null;
+        };
+        /** @description Isian formulir pendaftaran. Sengaja tanpa IPK/SKS/semester: data akademik hanya dari SIAKAD. */
+        IsianBerkas: {
+            /** @description Bidang atau topik yang diminati. */
+            minat?: string | null;
+            /** @description Alasan dan tujuan mengikuti Immersion. */
+            motivasi?: string | null;
         };
         JenisLaporan: {
             frekuensi: components["schemas"]["Frekuensi"];
@@ -878,6 +1051,16 @@ export interface components {
         MasukMitra: {
             email: string;
             kata_sandi: string;
+        };
+        PendaftaranSaya: {
+            /**
+             * Format: uuid
+             * @description Berkas Anda pada periode yang sedang membuka pendaftaran (atau yang terbaru bila tidak ada).
+             */
+            berkas_id?: string | null;
+            mahasiswa: components["schemas"]["ProfilMahasiswa"];
+            /** @description Program yang sedang membuka pendaftaran. */
+            program_tersedia: components["schemas"]["ProgramPendaftaran"][];
         };
         /**
          * @description Enam belas peran (spesifikasi: "Peran dan hak akses"). Cermin ENUM `peran` di PostgreSQL.
@@ -938,6 +1121,11 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        ProfilMahasiswa: components["schemas"]["DataAkademik"] & {
+            nama: string;
+            nim: string;
+            prodi: string;
+        };
         ProgramDto: {
             /** Format: uuid */
             aturan_skema_id: string;
@@ -957,6 +1145,16 @@ export interface components {
             skema_jenis: string;
             status: string;
         };
+        ProgramPendaftaran: {
+            dokumen_wajib: string[];
+            /** Format: uuid */
+            id: string;
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            skema: string;
+            syarat_eligibilitas: components["schemas"]["SyaratEligibilitas"];
+        };
         ProgramPilihan: {
             /** Format: uuid */
             id: string;
@@ -970,6 +1168,7 @@ export interface components {
             id: string;
             mahasiswa: string;
             nim: string;
+            pendaftaran?: null | components["schemas"]["DetailPendaftaran"];
             periode: string;
             /** Format: uuid */
             periode_id: string;
@@ -1059,6 +1258,13 @@ export interface components {
             langkah: string;
             /** Format: uuid */
             tantangan_id: string;
+        };
+        TautanUnduh: {
+            /** Format: int64 */
+            berlaku_detik: number;
+            nama: string;
+            /** @description Tautan bertanda tangan; hanya berlaku sebentar dan tidak perlu disimpan. */
+            url: string;
         };
         TitikDto: {
             /** @description Aksi yang boleh Anda lakukan pada titik ini: `verifikasi`, `ubah`, `hapus`. */
@@ -1508,6 +1714,229 @@ export interface operations {
             };
             /** @description Alasan kosong atau prasyarat belum terpenuhi */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    dokumen_unggah: {
+        parameters: {
+            query: {
+                /** @description Jenis dokumen menurut Aturan Skema, mis. `cv`. */
+                jenis: string;
+                /** @description Nama berkas asli untuk ditampilkan (opsional). */
+                nama?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DokumenBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak lagi berstatus draf */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Jenis dokumen atau isi berkas tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    isian_simpan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyIsian"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak lagi berstatus draf */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isian atau program tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    dokumen_unduh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID dokumen */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TautanUnduh"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Dokumen tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2172,6 +2601,111 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pendaftaran_buat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyDaftar"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa, atau akun belum tertaut ke SIAKAD */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Anda sudah punya Berkas pada periode ini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program tidak membuka pendaftaran */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pendaftaran_saya: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendaftaranSaya"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa, atau akun belum tertaut ke SIAKAD */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -109,6 +109,11 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Verifikasi kelengkapan dokumen dilakukan Staf Biro lewat aksi berkas (`verifikasi`/`kembalikan`); belum ada verifikasi per dokumen, jadi `status_verifikasi` tetap `menunggu`.
 - **MinIO lokal:** image resmi `minio/minio` sudah tidak ada di Docker Hub. Compose dev memakai `bitnamilegacy/minio:2025.5.24` (server MinIO asli, tidak diperbarui lagi) dan membuat bucket `S3_BUCKET` otomatis; JANGAN dipakai di production. Tes logika memakai penyimpanan dalam memori; satu tes memakai MinIO sungguhan bila `S3_*` termuat (`set -a; . backend/.env; set +a`), bila tidak tes itu mencetak "DILEWATI".
 
+## Halaman pendaftaran (frontend M4)
+
+- `/modul/berkas`: untuk mahasiswa, halaman **Daftar Immersion**. Tanpa berkas: data akademik SIAKAD (teks terkunci, bukan kolom isian), pilih satu program (syarat dan dokumen wajib dibaca dari Aturan Skema), lalu "Mulai pendaftaran". Dengan berkas: header berkas (gradien + stepper 8 tahap), cek eligibilitas per syarat (ikon + teks), formulir yang tersimpan otomatis (jeda 800 ms; yang dikirim hanya `program_id`, `minat`, `motivasi`), dokumen wajib dengan unggah/unduh, dan tombol Ajukan yang baru aktif bila syarat dan dokumen terpenuhi (server tetap memeriksa ulang). Peran lain di alamat ini diarahkan ke Inbox.
+- `/modul/berkas/:id`: detail satu berkas untuk pemilik maupun peninjau (Staf Biro, Kaprodi, dst.); dibuka dari nama mahasiswa di Inbox. Peninjau melihat data tanpa kolom isian atau tombol unggah, dan hanya tindakan miliknya. Semua tindakan lewat `POST /api/berkas/{id}/aksi` (dialog yang sama dengan Inbox; alasan wajib untuk mengembalikan).
+
 ## Pemeriksaan sebelum komit
 
 ```bash

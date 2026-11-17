@@ -41,3 +41,26 @@ export function lamaMenunggu(iso: string, sekarang: Date = new Date()): string {
 export function formatDesimal(n: number, digit = 2): string {
   return n.toFixed(digit).replace(".", ",");
 }
+
+const JENIS_DOKUMEN: Record<string, string> = {
+  cv: "CV",
+  portofolio: "Portofolio",
+  proposal_usaha: "Proposal usaha",
+  proposal_riset: "Proposal riset",
+  rencana_belajar: "Rencana belajar",
+  transkrip: "Transkrip nilai",
+};
+
+/** `proposal_usaha` menjadi `Proposal usaha`. */
+export function labelJenisDokumen(jenis: string): string {
+  const dikenal = JENIS_DOKUMEN[jenis];
+  if (dikenal) return dikenal;
+  const teks = jenis.replaceAll("_", " ");
+  return teks.charAt(0).toUpperCase() + teks.slice(1);
+}
+
+/** `1,2 MB`, `340 KB`. */
+export function formatUkuran(byte: number): string {
+  if (byte >= 1024 * 1024) return `${formatDesimal(byte / 1024 / 1024, 1)} MB`;
+  return `${Math.max(1, Math.round(byte / 1024))} KB`;
+}

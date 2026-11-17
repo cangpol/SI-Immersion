@@ -16,7 +16,14 @@ export function pasangServer(peta: PetaServer): Panggilan[] {
     vi.fn(async (req: Request) => {
       const url = new URL(req.url);
       const teks = await req.clone().text();
-      const body = teks ? JSON.parse(teks) : undefined;
+      let body: unknown = undefined;
+      if (teks) {
+        try {
+          body = JSON.parse(teks);
+        } catch {
+          body = teks; // isi mentah (mis. unggah berkas), bukan JSON
+        }
+      }
       panggilan.push({ metode: req.method, path: url.pathname, query: url.search, body });
       const penangan = peta[`${req.method} ${url.pathname}`];
       return penangan

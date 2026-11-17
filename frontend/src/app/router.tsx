@@ -1,4 +1,5 @@
 import { createBrowserRouter } from "react-router-dom";
+import { HalamanBerkasSaya, HalamanDetailBerkas } from "../features/berkas/HalamanBerkas";
 import { HalamanMasuk } from "../features/auth/HalamanMasuk";
 import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
@@ -18,6 +19,8 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: "/", element: <HalamanBeranda /> },
+      { path: "/modul/berkas", element: <HalamanBerkasSaya /> },
+      { path: "/modul/berkas/:id", element: <HalamanDetailBerkas /> },
       { path: "/modul/program", element: <HalamanProgram /> },
       { path: "/modul/program/aturan/:id", element: <HalamanAturan /> },
       { path: "/modul/mitra", element: <HalamanMitra /> },

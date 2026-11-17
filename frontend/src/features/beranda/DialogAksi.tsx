@@ -9,14 +9,15 @@ import { useToast } from "../../components/ui/Toast";
 import { aksiBerbahaya, labelAksi, type Aksi } from "../../lib/aksi";
 import { GalatPermintaan, pesanGalat } from "../../lib/galat";
 
-type Tugas = components["schemas"]["TugasInbox"];
+/** Hanya bagian berkas yang dipakai dialog; dipenuhi oleh baris Inbox maupun halaman detail berkas. */
+export type BerkasDialog = { berkas_id: string; mahasiswa: string; nim: string; status_label: string };
 type AksiTersedia = components["schemas"]["AksiTersedia"];
 
 /**
  * Mengirim SATU aksi ke satu-satunya pintu masuknya (POST /api/berkas/{id}/aksi). Frontend tidak pernah
  * mengirim status; server memutuskan sah atau tidaknya dan galatnya ditampilkan apa adanya.
  */
-export function DialogAksi({ tugas, aksi, onTutup }: { tugas: Tugas; aksi: AksiTersedia | null; onTutup: () => void }) {
+export function DialogAksi({ tugas, aksi, onTutup }: { tugas: BerkasDialog; aksi: AksiTersedia | null; onTutup: () => void }) {
   const klienKueri = useQueryClient();
   const { tampilkan } = useToast();
   const [alasan, setAlasan] = useState("");
@@ -33,6 +34,7 @@ export function DialogAksi({ tugas, aksi, onTutup }: { tugas: Tugas; aksi: AksiT
     },
     onSuccess: async (_, a) => {
       await klienKueri.invalidateQueries({ queryKey: ["inbox"] });
+      await klienKueri.invalidateQueries({ queryKey: ["berkas"] });
       tampilkan({ judul: `${labelAksi(a.aksi)} berhasil`, pesan: `Berkas ${tugas.mahasiswa} diperbarui.` });
       setAlasan("");
       onTutup();

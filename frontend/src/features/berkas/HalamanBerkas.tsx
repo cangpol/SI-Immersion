@@ -1,0 +1,160 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ClipboardList, Inbox, UserRoundPlus } from "lucide-react";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { klien } from "../../api/klien";
+import { useSaya } from "../../api/kueri";
+import { usePendaftaranSaya } from "../../api/pendaftaran";
+import type { components } from "../../api/schema";
+import { Button, kelasButton } from "../../components/ui/Button";
+import { Card, CardBody, CardHeader } from "../../components/ui/Card";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { FormField } from "../../components/ui/FormField";
+import { Select } from "../../components/ui/Select";
+import { formatDesimal, labelJenisDokumen } from "../../lib/format";
+import { pastikan, pesanGalat } from "../../lib/galat";
+import { DetailBerkas } from "./DetailBerkas";
+import { KartuAkademik } from "./KartuAkademik";
+
+type Program = components["schemas"]["ProgramPendaftaran"];
+
+function RingkasSyarat({ p }: { p: Program }) {
+  const s = p.syarat_eligibilitas;
+  const syarat: string[] = [];
+  if (s.ipk_minimum != null) syarat.push(`IPK minimal ${formatDesimal(s.ipk_minimum)}`);
+  if (s.sks_lulus_minimum != null) syarat.push(`SKS lulus minimal ${s.sks_lulus_minimum}`);
+  if (s.semester_minimum != null) syarat.push(`semester minimal ${s.semester_minimum}`);
+  return (
+    <dl className="grid gap-3 rounded-lg bg-surface p-3 text-sm sm:grid-cols-2">
+      <div>
+        <dt className="font-semibold text-text">Syarat akademik</dt>
+        <dd className="text-text-muted">{syarat.length ? syarat.join(", ") : "Tidak ada syarat tambahan selain berstatus aktif."}</dd>
+      </div>
+      <div>
+        <dt className="font-semibold text-text">Dokumen wajib</dt>
+        <dd className="text-text-muted">{p.dokumen_wajib.length ? p.dokumen_wajib.map(labelJenisDokumen).join(", ") : "Tidak ada."}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Mahasiswa yang belum punya Berkas: lihat data akademik (terkunci), pilih satu program, lalu mulai pendaftaran. */
+function MulaiPendaftaran({ data }: { data: components["schemas"]["PendaftaranSaya"] }) {
+  const klienKueri = useQueryClient();
+  const [pilihan, setPilihan] = useState("");
+  const program = data.program_tersedia.find((p) => p.id === pilihan) ?? data.program_tersedia[0];
+  const m = data.mahasiswa;
+
+  const mulai = useMutation({
+    mutationFn: async (programId: string) => pastikan(await klien.POST("/api/pendaftaran", { body: { program_id: programId } })),
+    onSuccess: () => klienKueri.invalidateQueries({ queryKey: ["berkas"] }),
+  });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-extrabold text-navy">Daftar Immersion</h1>
+      <KartuAkademik d={{ nim: m.nim, nama: m.nama, prodi: m.prodi, ipk: m.ipk, sks_lulus: m.sks_lulus, semester: m.semester, status_aktif: m.status_aktif, disinkronkan_pada: m.disinkronkan_pada }} />
+      <Card aria-labelledby="judul-pilih-program">
+        <CardHeader id="judul-pilih-program" judul="Pilih program" deskripsi="Satu program per periode. Setelah memilih, Anda mengisi formulir, mengunggah dokumen, lalu mengajukan." />
+        {data.program_tersedia.length === 0 || !program ? (
+          <EmptyState
+            ikon={ClipboardList}
+            judul="Belum ada program yang membuka pendaftaran"
+            deskripsi="Pendaftaran dibuka oleh Biro Layanan Immersion per periode. Cek kembali nanti; Anda akan melihat program di sini begitu pendaftaran dibuka."
+            aksi={
+              <Link to="/" className={kelasButton("outline")}>
+                Kembali ke Beranda
+              </Link>
+            }
+          />
+        ) : (
+          <CardBody className="flex flex-col gap-4">
+            <FormField label="Program (skema)">
+              {(f) => (
+                <Select {...f} value={program.id} onChange={(e) => setPilihan(e.target.value)}>
+                  {data.program_tersedia.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.skema} · {p.periode}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+            <RingkasSyarat p={program} />
+            {mulai.isError && (
+              <p role="alert" className="text-sm font-medium text-danger">
+                {pesanGalat(mulai.error)}
+              </p>
+            )}
+            <div>
+              <Button memproses={mulai.isPending} onClick={() => mulai.mutate(program.id)}>
+                <UserRoundPlus className="size-4" aria-hidden="true" />
+                Mulai pendaftaran
+              </Button>
+            </div>
+          </CardBody>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** `/modul/berkas`: halaman "Daftar Immersion" untuk mahasiswa; peran lain diarahkan ke Inbox. */
+export function HalamanBerkasSaya() {
+  const saya = useSaya().data;
+  const mahasiswa = saya?.peran.some((p) => p.peran === "mahasiswa") ?? false;
+  const q = usePendaftaranSaya(mahasiswa);
+  if (!saya) return null;
+
+  if (!mahasiswa) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-extrabold text-navy">Berkas</h1>
+        <Card>
+          <EmptyState
+            ikon={Inbox}
+            judul="Berkas yang menunggu Anda ada di Inbox"
+            deskripsi="Buka Inbox di Beranda, lalu pilih nama mahasiswa untuk melihat data, dokumen, dan hasil eligibilitas sebelum bertindak."
+            aksi={
+              <Link to="/" className={kelasButton("primary")}>
+                Buka Inbox di Beranda
+              </Link>
+            }
+          />
+        </Card>
+      </div>
+    );
+  }
+  if (q.isPending) {
+    return (
+      <p role="status" className="py-6 text-sm text-text-muted">
+        Memuat pendaftaran…
+      </p>
+    );
+  }
+  if (q.isError) {
+    return (
+      <div role="alert" className="py-6">
+        <p className="font-semibold text-danger">{pesanGalat(q.error)}</p>
+        <Link to="/" className={kelasButton("outline", "mt-3")}>
+          Kembali ke Beranda
+        </Link>
+      </div>
+    );
+  }
+  return q.data.berkas_id ? <DetailBerkas id={q.data.berkas_id} /> : <MulaiPendaftaran data={q.data} />;
+}
+
+/** `/modul/berkas/:id`: detail satu berkas bagi pemiliknya maupun peninjau yang berwenang (server menyaring cakupan). */
+export function HalamanDetailBerkas() {
+  const { id = "" } = useParams();
+  return (
+    <div className="flex flex-col gap-4">
+      <Link to="/" className={kelasButton("ghost", "-ml-3 w-fit")}>
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Kembali ke Inbox
+      </Link>
+      <DetailBerkas id={id} />
+    </div>
+  );
+}

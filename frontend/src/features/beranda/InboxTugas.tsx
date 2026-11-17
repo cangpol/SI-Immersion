@@ -7,7 +7,8 @@ import { Card, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Tabel, type Kolom } from "../../components/ui/Tabel";
-import { labelAksi } from "../../lib/aksi";
+import { Link } from "react-router-dom";
+import { BUKAN_TUGAS, labelAksi } from "../../lib/aksi";
 import { lamaMenunggu } from "../../lib/format";
 import { DialogAksi } from "./DialogAksi";
 
@@ -15,9 +16,6 @@ type Tugas = components["schemas"]["TugasInbox"];
 type AksiTersedia = components["schemas"]["AksiTersedia"];
 
 const UKURAN = 10;
-
-/** Aksi yang menjadi "tugas" (mundur dan batalkan adalah jalan keluar, bukan tugas berikutnya). */
-const BUKAN_TUGAS = new Set(["mundur", "batalkan", "kedaluwarsa"]);
 
 export function InboxTugas() {
   const [halaman, setHalaman] = useState(1);
@@ -31,7 +29,9 @@ export function InboxTugas() {
       judul: "Berkas",
       render: (t) => (
         <div>
-          <p className="font-semibold text-text">{t.mahasiswa}</p>
+          <Link to={`/modul/berkas/${t.berkas_id}`} className="font-semibold text-primary hover:underline">
+            {t.mahasiswa}
+          </Link>
           <p className="text-sm text-text-muted">
             {t.nim} <span className="hidden sm:inline">· {t.prodi}</span>
           </p>

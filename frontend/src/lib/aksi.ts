@@ -34,3 +34,11 @@ export function labelAksi(aksi: string): string {
 export function aksiBerbahaya(aksi: string): boolean {
   return BAHAYA.has(aksi);
 }
+
+/** Aksi yang menjadi "tugas" (mundur, batalkan, kedaluwarsa adalah jalan keluar, bukan langkah berikutnya). */
+export const BUKAN_TUGAS = new Set<string>(["mundur", "batalkan", "kedaluwarsa"]);
+
+/** Aksi yang mengembalikan atau menolak: tidak pernah menjadi tombol utama (langkah maju yang menjadi utama). */
+export function aksiUtama(aksi: string): boolean {
+  return !BAHAYA.has(aksi) && aksi !== "kembalikan";
+}
