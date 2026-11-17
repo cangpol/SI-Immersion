@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id AS berkas_id,\n                  m.pengguna_id AS mahasiswa_pengguna_id,\n                  m.prodi_id,\n                  p.fakultas,\n                  d.pengguna_id AS \"dosen_pengguna_id?\",\n                  l.mitra_id AS \"mitra_id?\",\n                  pe.mentor_id AS \"mentor_id?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi p ON p.id = m.prodi_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n           WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mahasiswa_pengguna_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "fakultas",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "dosen_pengguna_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "mitra_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "mentor_id?",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "4e11569665b94d879ee8352c67dd049fc7912d38d3939bf8a81d6909eeedb853"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sesi (pengguna_id, token_hash, csrf_hash, ip, agen_pengguna)\n         VALUES ($1, $2, $3, $4::text::inet, $5)\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ed8c0c7e7cbf124cabc20fe4f5a81e2cce175225e252a8b671835aa47d38572b"
+}

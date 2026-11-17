@@ -158,3 +158,33 @@ pub fn galat_pembatas_laju(e: GovernorError) -> Response<Body> {
         GovernorError::Other { code, .. } => GalatApi::dari_status(code).into_response(),
     }
 }
+
+/// Memasang pembatas laju per IP klien pada sekumpulan rute: ember berisi `per_menit` permintaan,
+/// terisi ulang merata sepanjang satu menit. Dipakai untuk batas global dan untuk rute /api/auth/*.
+pub fn dengan_pembatas<S: Clone + Send + Sync + 'static>(
+    router: axum::Router<S>,
+    per_menit: u32,
+    percaya_proxy: bool,
+) -> axum::Router<S> {
+    use std::{sync::Arc, time::Duration};
+    use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
+
+    let konfig = GovernorConfigBuilder::default()
+        .period(Duration::from_secs_f64(60.0 / f64::from(per_menit)))
+        .burst_size(per_menit)
+        .key_extractor(KunciIp { percaya_proxy })
+        .finish()
+        .expect("batas laju sudah divalidasi minimal 1");
+    let konfig = Arc::new(konfig);
+
+    // Bersihkan ember IP yang sudah lama tidak aktif agar memori tidak tumbuh tanpa batas.
+    let limiter = konfig.limiter().clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            limiter.retain_recent();
+        }
+    });
+
+    router.layer(GovernorLayer::new(konfig).error_handler(galat_pembatas_laju))
+}

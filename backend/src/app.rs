@@ -8,7 +8,6 @@ use axum::{
     Json, Router,
 };
 use sqlx::PgPool;
-use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
 use tower_http::{
     catch_panic::CatchPanicLayer,
     cors::{AllowOrigin, CorsLayer},
@@ -19,27 +18,77 @@ use tracing::Level;
 use utoipa::OpenApi;
 
 use crate::{
-    audit,
-    config::Konfigurasi,
+    audit, auth,
+    auth::{
+        email::{EmailLog, EmailTidakDikonfigurasi, PengirimEmail},
+        oidc::OidcCache,
+    },
+    config::{Konfigurasi, Lingkungan},
     error::{BodyGalat, GalatApi},
     konteks::KonteksPermintaan,
     middleware::{
-        galat_pembatas_laju, header_keamanan, konteks_permintaan, normalisasi_galat, KunciIp,
-        X_REQUEST_ID,
+        dengan_pembatas, header_keamanan, konteks_permintaan, normalisasi_galat, X_REQUEST_ID,
     },
     modules::kesehatan::{self, StatusLayanan},
 };
 
+/// State bersama semua handler.
 #[derive(Clone)]
 pub struct Status {
     pub db: PgPool,
+    pub konfig: Arc<Konfigurasi>,
+    pub email: Arc<dyn PengirimEmail>,
+    pub oidc: Arc<OidcCache>,
+}
+
+impl Status {
+    /// Pengirim email dipilih dari lingkungan: development mencatat OTP ke log, production memakai
+    /// implementasi yang belum dikonfigurasi sampai SMTP tersedia.
+    pub fn baru(db: PgPool, konfig: Konfigurasi) -> Self {
+        let email: Arc<dyn PengirimEmail> = match konfig.lingkungan {
+            Lingkungan::Development => Arc::new(EmailLog),
+            Lingkungan::Production => Arc::new(EmailTidakDikonfigurasi),
+        };
+        Self {
+            db,
+            konfig: Arc::new(konfig),
+            email,
+            oidc: Arc::new(OidcCache::default()),
+        }
+    }
+
+    pub fn dengan_email(mut self, email: Arc<dyn PengirimEmail>) -> Self {
+        self.email = email;
+        self
+    }
 }
 
 #[derive(OpenApi)]
 #[openapi(
     info(title = "Portal Immersion UPITRA", version = "0.1.0"),
-    paths(kesehatan::sehat, kesehatan::siap),
-    components(schemas(StatusLayanan, BodyGalat))
+    paths(
+        kesehatan::sehat,
+        kesehatan::siap,
+        auth::saya::saya,
+        auth::saya::keluar,
+        auth::dev::masuk_dev,
+        auth::mitra::masuk,
+        auth::mitra::verifikasi_otp,
+        auth::oidc::masuk,
+        auth::oidc::callback,
+    ),
+    components(schemas(
+        StatusLayanan,
+        BodyGalat,
+        auth::saya::Saya,
+        auth::peran::Peran,
+        auth::peran::PeranBerlaku,
+        auth::peran::Cakupan,
+        auth::dev::MasukDev,
+        auth::mitra::MasukMitra,
+        auth::mitra::TantanganOtp,
+        auth::mitra::VerifikasiOtp,
+    ))
 )]
 pub struct DokumenApi;
 
@@ -51,40 +100,22 @@ async fn tidak_ditemukan() -> GalatApi {
     GalatApi::dari_status(axum::http::StatusCode::NOT_FOUND)
 }
 
-pub fn bangun_router(status: Status, konfig: &Konfigurasi) -> Router {
-    rakit(status, konfig, Router::new())
+pub fn bangun_router(status: Status) -> Router {
+    rakit(status, Router::new())
 }
 
 /// Merakit router + seluruh middleware. `tambahan` dipakai tes untuk memasang rute uji
 /// yang melewati middleware yang sama persis dengan produksi; produksi memanggil `bangun_router`.
-pub fn rakit(status: Status, konfig: &Konfigurasi, tambahan: Router<Status>) -> Router {
-    let db = status.db.clone();
+pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
+    let konfig = status.konfig.clone();
 
     let router = Router::new()
         .merge(kesehatan::rute())
+        .merge(auth::rute(&konfig))
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
         .fallback(tidak_ditemukan)
-        .with_state(status);
-
-    // Pembatas laju per IP: ember berisi `batas` permintaan, terisi ulang merata sepanjang satu menit.
-    let batas = konfig.batas_laju_per_menit;
-    let pembatas = GovernorConfigBuilder::default()
-        .period(Duration::from_secs_f64(60.0 / f64::from(batas)))
-        .burst_size(batas)
-        .key_extractor(KunciIp {
-            percaya_proxy: konfig.percaya_proxy,
-        })
-        .finish()
-        .expect("RATE_LIMIT_PER_MENIT sudah divalidasi minimal 1");
-    let pembatas = Arc::new(pembatas);
-    let limiter = pembatas.limiter().clone();
-    tokio::spawn(async move {
-        loop {
-            tokio::time::sleep(Duration::from_secs(60)).await;
-            limiter.retain_recent();
-        }
-    });
+        .with_state(status.clone());
 
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate({
@@ -120,11 +151,18 @@ pub fn rakit(status: Status, konfig: &Konfigurasi, tambahan: Router<Status>) -> 
         .on_response(DefaultOnResponse::new().level(Level::INFO));
 
     // Urutan: yang ditulis terakhir adalah yang terluar.
-    router
-        .layer(from_fn_with_state(db, audit::jaga_audit_mutasi))
+    let router = router
+        .layer(from_fn_with_state(
+            status.clone(),
+            auth::middleware::autentikasi,
+        ))
+        .layer(from_fn_with_state(
+            status.db.clone(),
+            audit::jaga_audit_mutasi,
+        ))
         .layer(CatchPanicLayer::new())
-        .layer(RequestBodyLimitLayer::new(konfig.maks_body_byte))
-        .layer(GovernorLayer::new(pembatas).error_handler(galat_pembatas_laju))
+        .layer(RequestBodyLimitLayer::new(konfig.maks_body_byte));
+    dengan_pembatas(router, konfig.batas_laju_per_menit, konfig.percaya_proxy)
         .layer(jejak)
         .layer(from_fn(normalisasi_galat))
         .layer(cors)

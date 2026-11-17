@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, o.pengguna_id, o.kode_hash, o.percobaan,\n                  (o.terpakai_pada IS NULL AND o.kedaluwarsa_pada > now()) AS \"masih_berlaku!\",\n                  CASE WHEN p.terkunci_sampai > now()\n                       THEN CEIL(EXTRACT(EPOCH FROM (p.terkunci_sampai - now())) / 60)::bigint END AS menit_kunci\n           FROM otp_login o\n           JOIN pengguna p ON p.id = o.pengguna_id\n           WHERE o.id = $1 AND p.aktif AND p.tipe = 'mitra'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "pengguna_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "kode_hash",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 3,
+        "name": "percobaan",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "masih_berlaku!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "menit_kunci",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "177311f0c30a91933b5cafed0ba97c54f8e4ccd326eb7465316f49ffb8c69908"
+}

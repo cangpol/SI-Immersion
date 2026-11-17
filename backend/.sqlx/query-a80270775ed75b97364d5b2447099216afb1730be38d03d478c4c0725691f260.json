@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT peran AS \"peran: Peran\", prodi_id, fakultas, mitra_id\n           FROM peran_pengguna\n           WHERE pengguna_id = $1\n             AND berlaku_mulai <= now()\n             AND (berlaku_sampai IS NULL OR berlaku_sampai > now())\n           ORDER BY peran",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "peran: Peran",
+        "type_info": {
+          "Custom": {
+            "name": "peran",
+            "kind": {
+              "Enum": [
+                "mahasiswa",
+                "dosen_pembimbing",
+                "kaprodi",
+                "dekan",
+                "pic_mitra",
+                "mentor_mitra",
+                "staf_biro_immersion",
+                "kepala_biro_immersion",
+                "biro_kerja_sama",
+                "wr_akademik",
+                "rektor",
+                "baa",
+                "biro_keuangan",
+                "biro_kemahasiswaan",
+                "lpm",
+                "biro_it"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "fakultas",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a80270775ed75b97364d5b2447099216afb1730be38d03d478c4c0725691f260"
+}

@@ -23,8 +23,41 @@ impl fmt::Display for GalatKonfigurasi {
 
 impl std::error::Error for GalatKonfigurasi {}
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lingkungan {
+    Development,
+    Production,
+}
+
+/// Pengaturan SSO kampus (OpenID Connect). Rahasia klien tidak pernah tampil di log/Debug.
+#[derive(Clone)]
+pub struct ConfigOidc {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+    /// URL callback backend, mis. https://portal.upitra.ac.id/api/auth/oidc/callback
+    pub redirect_url: String,
+}
+
+impl fmt::Debug for ConfigOidc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConfigOidc")
+            .field("issuer", &self.issuer)
+            .field("client_id", &self.client_id)
+            .field("client_secret", &"***")
+            .field("redirect_url", &self.redirect_url)
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Konfigurasi {
+    pub lingkungan: Lingkungan,
+    /// Atribut Secure pada cookie sesi. Selalu true di production.
+    pub cookie_secure: bool,
+    /// Batas laju ketat untuk /api/auth/* (login, OTP).
+    pub batas_laju_auth_per_menit: u32,
+    pub oidc: Option<ConfigOidc>,
     pub database_url: String,
     pub alamat_bind: SocketAddr,
     /// Satu-satunya origin yang boleh memanggil API dari browser (CORS).
@@ -98,6 +131,76 @@ impl Konfigurasi {
         let percaya_proxy = pilihan_bool(&nilai, "TRUST_PROXY", false, &mut masalah);
         let hsts_aktif = pilihan_bool(&nilai, "HSTS_AKTIF", true, &mut masalah);
 
+        let lingkungan = match nilai("APP_ENV").as_deref() {
+            Some("development") => Some(Lingkungan::Development),
+            Some("production") => Some(Lingkungan::Production),
+            Some(lain) => {
+                masalah.push(format!(
+                    "APP_ENV=\"{lain}\" tidak valid. Isi dengan development atau production."
+                ));
+                None
+            }
+            None => {
+                masalah.push(
+                    "APP_ENV belum diisi. Isi dengan development (lokal) atau production.".into(),
+                );
+                None
+            }
+        };
+        let produksi = lingkungan == Some(Lingkungan::Production);
+
+        let cookie_secure = pilihan_bool(&nilai, "COOKIE_SECURE", true, &mut masalah);
+        if produksi && !cookie_secure {
+            masalah.push("COOKIE_SECURE=false tidak boleh dipakai di production.".into());
+        }
+        let batas_laju_auth_per_menit = pilihan(
+            &nilai,
+            "AUTH_RATE_LIMIT_PER_MENIT",
+            "10",
+            "angka antara 1 dan 100000",
+            &mut masalah,
+        );
+        if let Some(n) = batas_laju_auth_per_menit {
+            if !(1..=100_000u32).contains(&n) {
+                masalah.push(format!(
+                    "AUTH_RATE_LIMIT_PER_MENIT={n} di luar rentang 1 sampai 100000."
+                ));
+            }
+        }
+
+        // SSO: wajib lengkap di production; di development boleh kosong (pakai login pengembangan).
+        let nama_oidc = [
+            "OIDC_ISSUER",
+            "OIDC_CLIENT_ID",
+            "OIDC_CLIENT_SECRET",
+            "OIDC_REDIRECT_URL",
+        ];
+        let nilai_oidc: Vec<Option<String>> = nama_oidc.iter().map(|k| nilai(k)).collect();
+        let terisi = nilai_oidc.iter().filter(|v| v.is_some()).count();
+        let oidc = if terisi == nama_oidc.len() {
+            let mut v = nilai_oidc.into_iter().map(Option::unwrap);
+            Some(ConfigOidc {
+                issuer: v.next().unwrap(),
+                client_id: v.next().unwrap(),
+                client_secret: v.next().unwrap(),
+                redirect_url: v.next().unwrap(),
+            })
+        } else {
+            if produksi || terisi > 0 {
+                let kurang: Vec<&str> = nama_oidc
+                    .iter()
+                    .zip(&nilai_oidc)
+                    .filter(|(_, v)| v.is_none())
+                    .map(|(k, _)| *k)
+                    .collect();
+                masalah.push(format!(
+                    "Konfigurasi SSO tidak lengkap: isi {}.",
+                    kurang.join(", ")
+                ));
+            }
+            None
+        };
+
         if let Some(n) = maks_body_byte {
             if !(1024..=52_428_800usize).contains(&n) {
                 masalah.push(format!(
@@ -119,6 +222,8 @@ impl Konfigurasi {
             frontend_origin,
             maks_body_byte,
             batas_laju_per_menit,
+            lingkungan,
+            batas_laju_auth_per_menit,
         ) {
             (
                 true,
@@ -126,7 +231,13 @@ impl Konfigurasi {
                 Some(frontend_origin),
                 Some(maks_body_byte),
                 Some(batas_laju_per_menit),
+                Some(lingkungan),
+                Some(batas_laju_auth_per_menit),
             ) => Ok(Self {
+                lingkungan,
+                cookie_secure,
+                batas_laju_auth_per_menit,
+                oidc,
                 database_url,
                 alamat_bind,
                 frontend_origin,
@@ -194,6 +305,22 @@ fn periksa_origin(v: &str) -> Result<HeaderValue, &'static str> {
 mod tests {
     use super::*;
 
+    const DASAR: [(&str, &str); 3] = [
+        ("DATABASE_URL", "postgres://x"),
+        ("FRONTEND_ORIGIN", "http://localhost:5173"),
+        ("APP_ENV", "development"),
+    ];
+
+    const OIDC: [(&str, &str); 4] = [
+        ("OIDC_ISSUER", "https://sso.contoh.test"),
+        ("OIDC_CLIENT_ID", "portal"),
+        ("OIDC_CLIENT_SECRET", "rahasia-uji"),
+        (
+            "OIDC_REDIRECT_URL",
+            "https://portal.contoh.test/api/auth/oidc/callback",
+        ),
+    ];
+
     fn dari(pasangan: &[(&str, &str)]) -> Result<Konfigurasi, GalatKonfigurasi> {
         let peta: Vec<(String, String)> = pasangan
             .iter()
@@ -206,37 +333,47 @@ mod tests {
         })
     }
 
+    fn gabung<'a>(a: &[(&'a str, &'a str)], b: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
+        let mut v: Vec<_> = a.to_vec();
+        for (k, n) in b {
+            v.retain(|(x, _)| x != k);
+            v.push((k, n));
+        }
+        v
+    }
+
     #[test]
     fn lengkap_memakai_nilai_bawaan() {
-        let k = dari(&[
-            ("DATABASE_URL", "postgres://x"),
-            ("FRONTEND_ORIGIN", "http://localhost:5173"),
-        ])
-        .unwrap();
+        let k = dari(&DASAR).unwrap();
         assert_eq!(k.alamat_bind.to_string(), "127.0.0.1:8080");
         assert_eq!(k.maks_body_byte, 1_048_576);
         assert!(!k.percaya_proxy);
         assert!(k.hsts_aktif);
+        assert!(k.cookie_secure);
+        assert_eq!(k.batas_laju_auth_per_menit, 10);
+        assert_eq!(k.lingkungan, Lingkungan::Development);
+        assert!(k.oidc.is_none());
     }
 
     #[test]
     fn semua_masalah_dilaporkan_sekaligus() {
         let galat = dari(&[("RATE_LIMIT_PER_MENIT", "0"), ("TRUST_PROXY", "mungkin")]).unwrap_err();
         let teks = galat.to_string();
-        assert!(teks.contains("DATABASE_URL"), "{teks}");
-        assert!(teks.contains("FRONTEND_ORIGIN"), "{teks}");
-        assert!(teks.contains("RATE_LIMIT_PER_MENIT"), "{teks}");
-        assert!(teks.contains("TRUST_PROXY"), "{teks}");
-        assert!(teks.contains(".env.example"), "{teks}");
+        for nama in [
+            "DATABASE_URL",
+            "FRONTEND_ORIGIN",
+            "APP_ENV",
+            "RATE_LIMIT_PER_MENIT",
+            "TRUST_PROXY",
+            ".env.example",
+        ] {
+            assert!(teks.contains(nama), "{nama} tidak disebut: {teks}");
+        }
     }
 
     #[test]
     fn nilai_kosong_dianggap_belum_diisi() {
-        let galat = dari(&[
-            ("DATABASE_URL", "   "),
-            ("FRONTEND_ORIGIN", "http://localhost:5173"),
-        ])
-        .unwrap_err();
+        let galat = dari(&gabung(&DASAR, &[("DATABASE_URL", "   ")])).unwrap_err();
         assert!(galat.to_string().contains("DATABASE_URL belum diisi"));
     }
 
@@ -249,9 +386,62 @@ mod tests {
             "http://*.upitra.ac.id",
             "ftp://x",
         ] {
-            let galat =
-                dari(&[("DATABASE_URL", "postgres://x"), ("FRONTEND_ORIGIN", buruk)]).unwrap_err();
+            let galat = dari(&gabung(&DASAR, &[("FRONTEND_ORIGIN", buruk)])).unwrap_err();
             assert!(galat.to_string().contains("FRONTEND_ORIGIN"), "{buruk}");
         }
+    }
+
+    #[test]
+    fn app_env_wajib_dan_hanya_dua_nilai() {
+        let tanpa: Vec<_> = DASAR
+            .iter()
+            .filter(|(k, _)| *k != "APP_ENV")
+            .copied()
+            .collect();
+        assert!(dari(&tanpa)
+            .unwrap_err()
+            .to_string()
+            .contains("APP_ENV belum diisi"));
+        let galat = dari(&gabung(&DASAR, &[("APP_ENV", "staging")])).unwrap_err();
+        assert!(galat.to_string().contains("APP_ENV=\"staging\""));
+    }
+
+    #[test]
+    fn production_mewajibkan_sso_lengkap() {
+        let galat = dari(&gabung(&DASAR, &[("APP_ENV", "production")])).unwrap_err();
+        assert!(galat.to_string().contains("OIDC_ISSUER"), "{galat}");
+
+        let lengkap = gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC);
+        let k = dari(&lengkap).unwrap();
+        assert_eq!(k.lingkungan, Lingkungan::Production);
+        assert_eq!(k.oidc.as_ref().unwrap().client_id, "portal");
+    }
+
+    #[test]
+    fn sso_setengah_terisi_dilaporkan_walau_development() {
+        let galat = dari(&gabung(
+            &DASAR,
+            &[("OIDC_ISSUER", "https://sso.contoh.test")],
+        ))
+        .unwrap_err();
+        let teks = galat.to_string();
+        assert!(
+            teks.contains("OIDC_CLIENT_ID") && teks.contains("OIDC_CLIENT_SECRET"),
+            "{teks}"
+        );
+    }
+
+    #[test]
+    fn cookie_tidak_secure_dilarang_di_production() {
+        let prod = gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC);
+        let galat = dari(&gabung(&prod, &[("COOKIE_SECURE", "false")])).unwrap_err();
+        assert!(galat.to_string().contains("COOKIE_SECURE"));
+        assert!(dari(&gabung(&DASAR, &[("COOKIE_SECURE", "false")])).is_ok());
+    }
+
+    #[test]
+    fn rahasia_klien_tidak_muncul_di_debug() {
+        let k = dari(&gabung(&DASAR, &OIDC)).unwrap();
+        assert!(!format!("{k:?}").contains("rahasia-uji"));
     }
 }

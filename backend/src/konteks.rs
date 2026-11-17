@@ -10,7 +10,6 @@ use crate::error::GalatApi;
 #[derive(Debug, Clone)]
 pub struct Pelaku {
     pub pengguna_id: Uuid,
-    pub peran: String,
 }
 
 /// Data per-permintaan yang dipakai handler, audit, dan log.

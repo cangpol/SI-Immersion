@@ -10,7 +10,7 @@ use axum::{
     routing::{post, put},
     Json, Router,
 };
-use common::{get, kirim, kirim_json, konfig, tangkap_log};
+use common::{get, kirim, kirim_json, status, tangkap_log};
 use immersion_backend::{
     app::{rakit, Status},
     audit::{self, Entri},
@@ -60,6 +60,7 @@ async fn ubah_prodi(
             aksi: "ubah_nama",
             entitas: "prodi",
             entitas_id: Some(id),
+            peran: None,
             nilai_lama: Some(lama),
             nilai_baru: Some(baru),
             alasan: None,
@@ -88,6 +89,7 @@ async fn ubah_lalu_gagal(
             aksi: "ubah_nama",
             entitas: "prodi",
             entitas_id: Some(id),
+            peran: None,
             nilai_lama: None,
             nilai_baru: None,
             alasan: None,
@@ -136,7 +138,7 @@ fn rute_uji() -> Router<Status> {
 }
 
 fn router(pool: &PgPool, ubah: &[(&str, &str)]) -> Router {
-    rakit(Status { db: pool.clone() }, &konfig(ubah), rute_uji())
+    rakit(status(pool, ubah), rute_uji())
 }
 
 async fn prodi_baru(pool: &PgPool, nama: &str) -> Uuid {

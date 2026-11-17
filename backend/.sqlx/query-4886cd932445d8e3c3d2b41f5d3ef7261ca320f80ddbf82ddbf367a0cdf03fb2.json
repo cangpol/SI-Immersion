@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE otp_login\n             SET percobaan = percobaan + 1,\n                 terpakai_pada = CASE WHEN percobaan + 1 >= $2 THEN now() END\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4886cd932445d8e3c3d2b41f5d3ef7261ca320f80ddbf82ddbf367a0cdf03fb2"
+}

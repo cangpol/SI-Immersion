@@ -19,6 +19,8 @@ pub struct Entri<'a> {
     /// Nama tabel/entitas, mis. `berkas_immersion`.
     pub entitas: &'a str,
     pub entitas_id: Option<Uuid>,
+    /// Peran yang dipakai pelaku untuk aksi ini (seseorang bisa memegang banyak peran).
+    pub peran: Option<crate::auth::Peran>,
     pub nilai_lama: Option<Value>,
     pub nilai_baru: Option<Value>,
     pub alasan: Option<&'a str>,
@@ -32,7 +34,7 @@ pub async fn catat(
     entri: Entri<'_>,
 ) -> Result<(), sqlx::Error> {
     let pelaku_id = konteks.pelaku.as_ref().map(|p| p.pengguna_id);
-    let peran = konteks.pelaku.as_ref().map(|p| p.peran.as_str());
+    let peran = entri.peran.map(|p| p.sebagai_str());
     let ip = konteks.ip.map(|ip| ip.to_string());
     sqlx::query!(
         "INSERT INTO jejak_audit

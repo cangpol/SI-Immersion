@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/api/auth/dev/masuk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Masuk tanpa SSO (hanya development). */
+        post: operations["masuk_dev"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/keluar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keluar: sesi dihapus dari database dan cookie dibersihkan. */
+        post: operations["keluar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/mitra/masuk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Langkah 1: kata sandi. Bila benar, kode OTP dikirim ke email akun. */
+        post: operations["masuk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/mitra/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Langkah 2: kode OTP. Bila benar, sesi dibuat. */
+        post: operations["verifikasi_otp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Callback dari IdP: tukar kode, verifikasi ID token, tautkan ke akun, buat sesi, lalu kembali ke frontend. */
+        get: operations["callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/oidc/masuk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mulai login SSO: arahkan browser ke halaman login IdP kampus. */
+        get: operations["masuk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -38,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/saya": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profil pengguna yang sedang masuk, peran dan cakupannya, serta menu yang boleh dilihat. */
+        get: operations["saya"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -52,9 +171,70 @@ export interface components {
             /** @description Penjelasan untuk pengguna. */
             pesan: string;
         };
+        /** @description Cakupan satu peran. `Global` = tidak dibatasi prodi/fakultas/mitra (peran tingkat universitas). */
+        Cakupan: {
+            /** @enum {string} */
+            jenis: "global";
+        } | {
+            /** @enum {string} */
+            jenis: "prodi";
+            /** Format: uuid */
+            nilai: string;
+        } | {
+            /** @enum {string} */
+            jenis: "fakultas";
+            nilai: string;
+        } | {
+            /** @enum {string} */
+            jenis: "mitra";
+            /** Format: uuid */
+            nilai: string;
+        };
+        MasukDev: {
+            /** @description Email akun contoh, mis. `kaprodi@contoh.upitra.test` (lihat backend/seeds/dev.sql) */
+            email: string;
+        };
+        MasukMitra: {
+            email: string;
+            kata_sandi: string;
+        };
+        /**
+         * @description Enam belas peran (spesifikasi: "Peran dan hak akses"). Cermin ENUM `peran` di PostgreSQL.
+         * @enum {string}
+         */
+        Peran: "mahasiswa" | "dosen_pembimbing" | "kaprodi" | "dekan" | "pic_mitra" | "mentor_mitra" | "staf_biro_immersion" | "kepala_biro_immersion" | "biro_kerja_sama" | "wr_akademik" | "rektor" | "baa" | "biro_keuangan" | "biro_kemahasiswaan" | "lpm" | "biro_it";
+        /** @description Satu baris `peran_pengguna` yang masih berlaku. */
+        PeranBerlaku: {
+            cakupan: components["schemas"]["Cakupan"];
+            peran: components["schemas"]["Peran"];
+        };
+        Saya: {
+            email: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Modul yang menunya ditampilkan. Hanya petunjuk tampilan: server tetap memeriksa peran dan cakupan di setiap request. */
+            menu: string[];
+            nama: string;
+            peran: components["schemas"]["PeranBerlaku"][];
+            tipe: string;
+        };
         StatusLayanan: {
             /** @description `sehat` atau `siap` */
             status: string;
+        };
+        TantanganOtp: {
+            /** Format: int32 */
+            berlaku_detik: number;
+            /** @description Selalu `otp`: langkah berikutnya adalah mengirim kode ke /api/auth/mitra/otp. */
+            langkah: string;
+            /** Format: uuid */
+            tantangan_id: string;
+        };
+        VerifikasiOtp: {
+            /** @description 6 digit dari email */
+            kode: string;
+            /** Format: uuid */
+            tantangan_id: string;
         };
     };
     responses: never;
@@ -65,6 +245,199 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    masuk_dev: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasukDev"];
+            };
+        };
+        responses: {
+            /** @description Sesi dibuat; cookie `sesi` dan `csrf` terpasang */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bukan lingkungan development, atau akun tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keluar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesi dihapus */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    masuk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasukMitra"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TantanganOtp"];
+                };
+            };
+            /** @description Email atau kata sandi salah */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Akun terkunci */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pengiriman email belum dikonfigurasi */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    verifikasi_otp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifikasiOtp"];
+            };
+        };
+        responses: {
+            /** @description Sesi dibuat; cookie `sesi` dan `csrf` terpasang */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kode salah atau kedaluwarsa */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Akun terkunci */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    callback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kembali ke frontend; gagal: /masuk?galat=<kode> */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    masuk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pengalihan ke IdP */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SSO belum dikonfigurasi atau IdP tidak terjangkau */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     sehat: {
         parameters: {
             query?: never;
@@ -102,6 +475,34 @@ export interface operations {
                 };
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    saya: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Saya"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -43,6 +43,14 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Dokumen OpenAPI: `GET /api/docs/openapi.json`. Setelah mengubah endpoint: jalankan backend lalu `npm run gen:api` di `frontend/`.
 - Setelah mengubah kueri `sqlx::query!`: `cargo sqlx prepare --database-url "$MIGRATOR_DATABASE_URL" -- --all-targets` dan komit `backend/.sqlx/` (dibutuhkan CI yang berjalan offline).
 
+## Autentikasi dan otorisasi
+
+- Login: SSO kampus (OIDC, `/api/auth/oidc/masuk`), akun mitra (kata sandi Argon2id + OTP email, kunci 15 menit setelah 5 gagal), dan login pengembangan (`POST /api/auth/dev/masuk {"email": ...}`, hanya `APP_ENV=development`; akun contoh ada di `backend/seeds/dev.sql`).
+- Sesi: cookie `sesi` (HttpOnly, Secure, SameSite=Lax, 8 jam) dan cookie `csrf` (terbaca JS). Request selain GET wajib mengirim isi cookie `csrf` sebagai header `X-CSRF-Token`.
+- Handler memakai extractor `Pengguna`, lalu `wajib_peran(...)` dan `wajib_dalam_cakupan(...)`. Aturan siapa boleh melihat berkas mana hanya ada di `backend/src/auth/cakupan.rs`.
+- Email OTP: di development kode ditulis ke log backend; di production belum ada pengirim email (login mitra menjawab 503) sampai SMTP dikonfigurasi.
+- Handler yang mengubah data wajib mengisi `peran` pada `audit::Entri` dengan peran yang dipakai untuk aksi itu.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

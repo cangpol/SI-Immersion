@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .acquire_timeout(std::time::Duration::from_secs(3))
         .connect_lazy(&konfig.database_url)?;
 
-    let router = bangun_router(Status { db }, &konfig);
+    let router = bangun_router(Status::baru(db, konfig.clone()));
     let listener = TcpListener::bind(konfig.alamat_bind).await?;
     tracing::info!(alamat = %konfig.alamat_bind, "server berjalan");
     axum::serve(

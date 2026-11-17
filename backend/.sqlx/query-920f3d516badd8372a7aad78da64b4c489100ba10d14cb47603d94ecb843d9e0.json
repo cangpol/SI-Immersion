@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id AS sesi_id, s.csrf_hash,\n                  p.id AS pengguna_id, p.nama, p.email, p.tipe AS \"tipe: TipeAkun\"\n           FROM sesi s\n           JOIN pengguna p ON p.id = s.pengguna_id\n           WHERE s.token_hash = $1\n             AND s.dicabut_pada IS NULL\n             AND s.kedaluwarsa_pada > now()\n             AND p.aktif",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sesi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "csrf_hash",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 2,
+        "name": "pengguna_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "tipe: TipeAkun",
+        "type_info": {
+          "Custom": {
+            "name": "tipe_akun",
+            "kind": {
+              "Enum": [
+                "kampus",
+                "mitra"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "920f3d516badd8372a7aad78da64b4c489100ba10d14cb47603d94ecb843d9e0"
+}

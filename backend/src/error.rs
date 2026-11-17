@@ -22,6 +22,10 @@ pub struct BodyGalat {
 pub enum GalatApi {
     PermintaanTidakValid(String),
     BelumMasuk,
+    KredensialSalah,
+    OtpSalah,
+    AkunTerkunci { menit: i64 },
+    CsrfTidakValid,
     Dilarang(String),
     TidakDitemukan(String),
     MetodeTidakDiizinkan,
@@ -39,8 +43,10 @@ impl GalatApi {
     pub fn status(&self) -> StatusCode {
         match self {
             Self::PermintaanTidakValid(_) => StatusCode::BAD_REQUEST,
-            Self::BelumMasuk => StatusCode::UNAUTHORIZED,
-            Self::Dilarang(_) => StatusCode::FORBIDDEN,
+            Self::BelumMasuk | Self::KredensialSalah | Self::OtpSalah => StatusCode::UNAUTHORIZED,
+            Self::Dilarang(_) | Self::AkunTerkunci { .. } | Self::CsrfTidakValid => {
+                StatusCode::FORBIDDEN
+            }
             Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
             Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
             Self::Konflik(_) => StatusCode::CONFLICT,
@@ -57,6 +63,10 @@ impl GalatApi {
         match self {
             Self::PermintaanTidakValid(_) => "permintaan_tidak_valid",
             Self::BelumMasuk => "belum_masuk",
+            Self::KredensialSalah => "kredensial_salah",
+            Self::OtpSalah => "otp_salah",
+            Self::AkunTerkunci { .. } => "akun_terkunci",
+            Self::CsrfTidakValid => "csrf_tidak_valid",
             Self::Dilarang(_) => "dilarang",
             Self::TidakDitemukan(_) => "tidak_ditemukan",
             Self::MetodeTidakDiizinkan => "metode_tidak_diizinkan",
@@ -76,6 +86,10 @@ impl GalatApi {
             Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::Konflik(p)
             | Self::DataTidakValid(p) => p.clone(),
             Self::BelumMasuk => "Sesi tidak ditemukan atau sudah berakhir. Masuk kembali lewat halaman login.".into(),
+            Self::KredensialSalah => "Email atau kata sandi salah. Periksa kembali; setelah 5 kali salah berturut-turut akun dikunci 15 menit.".into(),
+            Self::OtpSalah => "Kode OTP salah atau sudah kedaluwarsa. Periksa kode di email Anda, atau masuk ulang untuk meminta kode baru.".into(),
+            Self::AkunTerkunci { menit } => format!("Akun dikunci sementara karena terlalu banyak percobaan gagal. Coba lagi dalam {menit} menit."),
+            Self::CsrfTidakValid => "Token CSRF tidak ada atau tidak cocok. Muat ulang halaman lalu ulangi aksinya.".into(),
             Self::MetodeTidakDiizinkan => {
                 "Metode HTTP ini tidak tersedia untuk alamat tersebut. Periksa dokumentasi API di /api/docs/openapi.json.".into()
             }

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, email, kata_sandi_hash AS \"kata_sandi_hash!\",\n                  CASE WHEN terkunci_sampai > now()\n                       THEN CEIL(EXTRACT(EPOCH FROM (terkunci_sampai - now())) / 60)::bigint END AS menit_kunci\n           FROM pengguna\n           WHERE lower(email) = lower($1) AND tipe = 'mitra' AND aktif AND kata_sandi_hash IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kata_sandi_hash!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "menit_kunci",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "3bf882a8493d2a07f1a6a8cd3ca6acae7d8f3ab81f14df16cdd60bd870b3c2f9"
+}

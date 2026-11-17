@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM pengguna WHERE sso_subjek = $1 AND tipe = 'kampus' AND aktif",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "533bcabd04d0f719079a0ed4349628ec5b7d0b6f66e50adf634a3ec3d967db6a"
+}

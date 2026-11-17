@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM login_oidc WHERE kedaluwarsa_pada < now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "e21281c459f2c3454d2b95354c059b480ac70cc0ffce4324a91b1e966dc8b9f8"
+}

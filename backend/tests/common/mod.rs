@@ -18,6 +18,8 @@ pub fn konfig(ubah: &[(&str, &str)]) -> Konfigurasi {
         ("DATABASE_URL".into(), "postgres://x:x@127.0.0.1:1/x".into()),
         ("FRONTEND_ORIGIN".into(), "http://localhost:5173".into()),
         ("RATE_LIMIT_PER_MENIT".into(), "10000".into()),
+        ("AUTH_RATE_LIMIT_PER_MENIT".into(), "10000".into()),
+        ("APP_ENV".into(), "development".into()),
     ];
     for (k, v) in ubah {
         peta.retain(|(n, _)| n != k);
@@ -105,4 +107,8 @@ pub fn tangkap_log() -> (Tangkap, tracing::subscriber::DefaultGuard) {
             .finish(),
     );
     (t, guard)
+}
+
+pub fn status(pool: &sqlx::PgPool, ubah: &[(&str, &str)]) -> immersion_backend::app::Status {
+    immersion_backend::app::Status::baru(pool.clone(), konfig(ubah))
 }
