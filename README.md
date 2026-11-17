@@ -22,6 +22,20 @@ cd frontend && npm ci && npm run dev
 
 Buka http://localhost:5173: kartu status menampilkan "Backend sehat". Cek DB: `curl localhost:8080/api/ready`.
 
+## Basis data
+
+Skrip `deploy/initdb/01-roles.sh` membuat dua role saat volume Postgres pertama kali dibuat: `immersion_migrator` (pemilik skema) dan `immersion_app` (dipakai backend; tidak punya UPDATE/DELETE pada `riwayat_status` dan `jejak_audit`). Bila volume sudah ada sebelum skrip ini, hapus dengan `docker compose ... down -v` lalu naikkan lagi.
+
+```bash
+cargo install sqlx-cli --version 0.8.6 --no-default-features --features postgres,native-tls   # sekali saja
+cd backend
+sqlx migrate run --database-url "$MIGRATOR_DATABASE_URL"    # nilai ada di backend/.env
+# data contoh (hanya lokal): akun tiap peran, 2 prodi, 2 mitra, 5 mahasiswa
+docker exec -i immersion-dev-postgres-1 sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -v ON_ERROR_STOP=1' < seeds/dev.sql
+# tes basis data memakai role migrator (butuh CREATEDB)
+DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
+```
+
 ## Pemeriksaan sebelum komit
 
 ```bash

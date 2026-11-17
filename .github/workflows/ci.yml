@@ -14,10 +14,29 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci_admin
+          POSTGRES_PASSWORD: ci_admin_pw
+          POSTGRES_DB: immersion
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_admin -d immersion"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       SQLX_OFFLINE: "true"
+      # Tes basis data memakai role migrator (butuh CREATEDB); kata sandi hanya untuk DB sekali pakai di runner CI
+      DATABASE_URL: postgres://immersion_migrator:ci_migrator_pw@localhost:5432/immersion
     steps:
       - uses: actions/checkout@v4
+      - name: Siapkan role database
+        run: |
+          MIGRATOR_DB_PASSWORD=ci_migrator_pw APP_DB_PASSWORD=ci_app_pw \
+          POSTGRES_USER=ci_admin POSTGRES_DB=immersion PGPASSWORD=ci_admin_pw PGHOST=localhost \
+          sh ../deploy/initdb/01-roles.sh
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

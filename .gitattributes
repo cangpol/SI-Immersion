@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Skrip shell dibaca container Linux: wajib LF
+*.sh text eol=lf
