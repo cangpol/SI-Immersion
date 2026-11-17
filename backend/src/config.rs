@@ -50,6 +50,32 @@ impl fmt::Debug for ConfigOidc {
     }
 }
 
+/// Penyimpanan berkas S3-kompatibel (MinIO). Kunci akses tidak pernah tampil di log/Debug.
+#[derive(Clone)]
+pub struct ConfigS3 {
+    /// Alamat S3 yang dijangkau backend, mis. http://127.0.0.1:9000
+    pub endpoint: String,
+    /// Alamat yang dijangkau BROWSER untuk tautan unduh bertanda tangan. Kosong = sama dengan `endpoint`.
+    pub endpoint_publik: Option<String>,
+    pub bucket: String,
+    pub region: String,
+    pub access_key: String,
+    pub secret_key: String,
+}
+
+impl fmt::Debug for ConfigS3 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConfigS3")
+            .field("endpoint", &self.endpoint)
+            .field("endpoint_publik", &self.endpoint_publik)
+            .field("bucket", &self.bucket)
+            .field("region", &self.region)
+            .field("access_key", &"***")
+            .field("secret_key", &"***")
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Konfigurasi {
     pub lingkungan: Lingkungan,
@@ -71,6 +97,8 @@ pub struct Konfigurasi {
     pub siakad_csv_dir: Option<PathBuf>,
     /// Koneksi role `immersion_sinkron` (satu-satunya yang boleh menulis cermin SIAKAD). Wajib bila folder diisi.
     pub database_url_sinkron: Option<String>,
+    /// Penyimpanan berkas. Wajib di production; di development boleh kosong (unggah dijawab 503).
+    pub s3: Option<ConfigS3>,
 }
 
 impl Konfigurasi {
@@ -142,6 +170,38 @@ impl Konfigurasi {
                 "SIAKAD_CSV_DIR diisi tetapi DATABASE_URL_SINKRON belum. Isi dengan URL role immersion_sinkron, contoh: postgres://immersion_sinkron:<kata sandi>@127.0.0.1:5432/immersion".into(),
             );
         }
+
+        // Penyimpanan S3: semua variabel wajib terisi bersama; wajib ada di production.
+        let nama_s3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"];
+        let nilai_s3: Vec<Option<String>> = nama_s3.iter().map(|k| nilai(k)).collect();
+        let terisi_s3 = nilai_s3.iter().filter(|v| v.is_some()).count();
+        let endpoint_publik = nilai("S3_ENDPOINT_PUBLIK");
+        let region_s3 = nilai("S3_REGION").unwrap_or_else(|| "us-east-1".into());
+        let s3 = if terisi_s3 == nama_s3.len() {
+            let mut v = nilai_s3.into_iter().map(Option::unwrap);
+            Some(ConfigS3 {
+                endpoint: v.next().unwrap(),
+                bucket: v.next().unwrap(),
+                access_key: v.next().unwrap(),
+                secret_key: v.next().unwrap(),
+                endpoint_publik,
+                region: region_s3,
+            })
+        } else {
+            let kurang: Vec<&str> = nama_s3
+                .iter()
+                .zip(&nilai_s3)
+                .filter(|(_, v)| v.is_none())
+                .map(|(k, _)| *k)
+                .collect();
+            if terisi_s3 > 0 || nilai("APP_ENV").as_deref() == Some("production") {
+                masalah.push(format!(
+                    "Konfigurasi penyimpanan berkas tidak lengkap: isi {}.",
+                    kurang.join(", ")
+                ));
+            }
+            None
+        };
 
         let lingkungan = match nilai("APP_ENV").as_deref() {
             Some("development") => Some(Lingkungan::Development),
@@ -259,6 +319,7 @@ impl Konfigurasi {
                 hsts_aktif,
                 siakad_csv_dir,
                 database_url_sinkron,
+                s3,
             }),
             _ => Err(GalatKonfigurasi { masalah }),
         }
@@ -333,6 +394,13 @@ mod tests {
             "OIDC_REDIRECT_URL",
             "https://portal.contoh.test/api/auth/oidc/callback",
         ),
+    ];
+
+    const S3: [(&str, &str); 4] = [
+        ("S3_ENDPOINT", "http://127.0.0.1:9000"),
+        ("S3_BUCKET", "immersion"),
+        ("S3_ACCESS_KEY", "kunci-uji"),
+        ("S3_SECRET_KEY", "rahasia-s3-uji"),
     ];
 
     fn dari(pasangan: &[(&str, &str)]) -> Result<Konfigurasi, GalatKonfigurasi> {
@@ -425,7 +493,10 @@ mod tests {
         let galat = dari(&gabung(&DASAR, &[("APP_ENV", "production")])).unwrap_err();
         assert!(galat.to_string().contains("OIDC_ISSUER"), "{galat}");
 
-        let lengkap = gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC);
+        let lengkap = gabung(
+            &gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC),
+            &S3,
+        );
         let k = dari(&lengkap).unwrap();
         assert_eq!(k.lingkungan, Lingkungan::Production);
         assert_eq!(k.oidc.as_ref().unwrap().client_id, "portal");
@@ -447,7 +518,10 @@ mod tests {
 
     #[test]
     fn cookie_tidak_secure_dilarang_di_production() {
-        let prod = gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC);
+        let prod = gabung(
+            &gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC),
+            &S3,
+        );
         let galat = dari(&gabung(&prod, &[("COOKIE_SECURE", "false")])).unwrap_err();
         assert!(galat.to_string().contains("COOKIE_SECURE"));
         assert!(dari(&gabung(&DASAR, &[("COOKIE_SECURE", "false")])).is_ok());
@@ -467,6 +541,26 @@ mod tests {
         .unwrap();
         assert!(ok.siakad_csv_dir.is_some() && ok.database_url_sinkron.is_some());
         assert!(dari(&DASAR).unwrap().siakad_csv_dir.is_none());
+    }
+
+    #[test]
+    fn penyimpanan_wajib_di_production_dan_lengkap_bila_diisi() {
+        let prod = gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC);
+        let galat = dari(&prod).unwrap_err();
+        assert!(galat.to_string().contains("S3_ENDPOINT"), "{galat}");
+
+        let setengah =
+            dari(&gabung(&DASAR, &[("S3_ENDPOINT", "http://127.0.0.1:9000")])).unwrap_err();
+        let teks = setengah.to_string();
+        assert!(
+            teks.contains("S3_BUCKET") && teks.contains("S3_SECRET_KEY"),
+            "{teks}"
+        );
+
+        assert!(dari(&DASAR).unwrap().s3.is_none());
+        let k = dari(&gabung(&DASAR, &S3)).unwrap();
+        assert_eq!(k.s3.as_ref().unwrap().region, "us-east-1");
+        assert!(!format!("{k:?}").contains("rahasia-s3-uji"));
     }
 
     #[test]

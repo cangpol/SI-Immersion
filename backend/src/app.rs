@@ -52,6 +52,8 @@ pub struct Status {
     pub konfig: Arc<Konfigurasi>,
     pub email: Arc<dyn PengirimEmail>,
     pub oidc: Arc<OidcCache>,
+    /// Kosong bila S3 belum dikonfigurasi: unggah dan unduh dokumen dijawab 503.
+    pub penyimpanan: Option<crate::integrations::penyimpanan::Penyimpanan>,
 }
 
 impl Status {
@@ -62,12 +64,25 @@ impl Status {
             Lingkungan::Development => Arc::new(EmailLog),
             Lingkungan::Production => Arc::new(EmailTidakDikonfigurasi),
         };
+        let penyimpanan = konfig.s3.as_ref().map(|c| {
+            crate::integrations::penyimpanan::Penyimpanan::dari_config(c)
+                .expect("konfigurasi S3 sudah divalidasi")
+        });
         Self {
             db,
             konfig: Arc::new(konfig),
             email,
             oidc: Arc::new(OidcCache::default()),
+            penyimpanan,
         }
+    }
+
+    pub fn dengan_penyimpanan(
+        mut self,
+        penyimpanan: crate::integrations::penyimpanan::Penyimpanan,
+    ) -> Self {
+        self.penyimpanan = Some(penyimpanan);
+        self
     }
 
     pub fn dengan_email(mut self, email: Arc<dyn PengirimEmail>) -> Self {
@@ -94,6 +109,8 @@ impl Status {
         berkas::pendaftaran::saya,
         berkas::pendaftaran::daftar,
         berkas::pendaftaran::simpan_isian,
+        berkas::dokumen::unggah,
+        berkas::dokumen::unduh,
         inbox::inbox,
         mitra::daftar,
         mitra::undang,
@@ -147,6 +164,8 @@ impl Status {
         berkas::pendaftaran::ProgramPendaftaran,
         berkas::pendaftaran::BodyDaftar,
         berkas::pendaftaran::BodyIsian,
+        berkas::dokumen::DokumenBerkas,
+        berkas::dokumen::TautanUnduh,
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
@@ -210,7 +229,8 @@ pub fn bangun_router(status: Status) -> Router {
 pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
     let konfig = status.konfig.clone();
 
-    let router = Router::new()
+    // Batas ukuran body: rute umum memakai MAX_BODY_BYTES; rute unggah punya batas 5 MB dan batas lajunya sendiri.
+    let umum = Router::new()
         .merge(kesehatan::rute())
         .merge(auth::rute(&konfig))
         .merge(berkas::rute())
@@ -219,6 +239,10 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
+        .layer(RequestBodyLimitLayer::new(konfig.maks_body_byte));
+    let router = Router::new()
+        .merge(umum)
+        .merge(berkas::dokumen::rute_unggah(konfig.percaya_proxy))
         .fallback(tidak_ditemukan)
         .with_state(status.clone());
 
@@ -265,8 +289,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
             status.db.clone(),
             audit::jaga_audit_mutasi,
         ))
-        .layer(CatchPanicLayer::new())
-        .layer(RequestBodyLimitLayer::new(konfig.maks_body_byte));
+        .layer(CatchPanicLayer::new());
     dengan_pembatas(router, konfig.batas_laju_per_menit, konfig.percaya_proxy)
         .layer(jejak)
         .layer(from_fn(normalisasi_galat))

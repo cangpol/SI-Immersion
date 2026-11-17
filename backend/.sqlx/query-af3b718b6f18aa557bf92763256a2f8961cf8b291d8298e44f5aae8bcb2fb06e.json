@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT berkas_id, kunci_objek, nama_asli, jenis FROM dokumen_berkas WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kunci_objek",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama_asli",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "jenis",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "af3b718b6f18aa557bf92763256a2f8961cf8b291d8298e44f5aae8bcb2fb06e"
+}

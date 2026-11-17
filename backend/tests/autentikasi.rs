@@ -125,6 +125,12 @@ const OIDC_UJI: [(&str, &str); 4] = [
 fn production() -> Vec<(&'static str, &'static str)> {
     let mut v = vec![("APP_ENV", "production")];
     v.extend(OIDC_UJI);
+    v.extend([
+        ("S3_ENDPOINT", "http://127.0.0.1:9000"),
+        ("S3_BUCKET", "uji"),
+        ("S3_ACCESS_KEY", "kunci-uji"),
+        ("S3_SECRET_KEY", "rahasia-uji"),
+    ]);
     v
 }
 

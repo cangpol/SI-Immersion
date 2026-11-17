@@ -42,6 +42,9 @@ pub struct DokumenWajib {
     /// `belum`, `menunggu`, `terverifikasi`, atau `ditolak` (versi terbaru dokumen jenis ini).
     pub status: String,
     pub dokumen_id: Option<Uuid>,
+    pub nama_asli: Option<String>,
+    pub ukuran_byte: Option<i32>,
+    pub versi: Option<i32>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -86,7 +89,7 @@ pub fn label_syarat(kunci: &str) -> String {
 }
 
 /// Peran yang tidak berurusan dengan data pendaftaran mahasiswa (mitra dan kerja sama).
-fn boleh_lihat_data_pendaftaran(pengguna: &Pengguna) -> bool {
+pub(super) fn boleh_lihat_data_pendaftaran(pengguna: &Pengguna) -> bool {
     pengguna.peran.iter().any(|p| {
         !matches!(
             p.peran,
@@ -143,7 +146,7 @@ pub async fn muat(
             .await?;
             let jenis: Vec<String> = serde_json::from_value(a.dokumen_wajib).unwrap_or_default();
             let ada = sqlx::query!(
-                r#"SELECT DISTINCT ON (jenis) jenis, id, status_verifikasi::text AS "status!"
+                r#"SELECT DISTINCT ON (jenis) jenis, id, nama_asli, ukuran_byte, versi, status_verifikasi::text AS "status!"
                    FROM dokumen_berkas WHERE berkas_id = $1 ORDER BY jenis, versi DESC"#,
                 berkas_id
             )
@@ -156,11 +159,17 @@ pub async fn muat(
                         jenis: j,
                         status: d.status.clone(),
                         dokumen_id: Some(d.id),
+                        nama_asli: Some(d.nama_asli.clone()),
+                        ukuran_byte: Some(d.ukuran_byte),
+                        versi: Some(d.versi),
                     },
                     None => DokumenWajib {
                         jenis: j,
                         status: "belum".into(),
                         dokumen_id: None,
+                        nama_asli: None,
+                        ukuran_byte: None,
+                        versi: None,
                     },
                 })
                 .collect();

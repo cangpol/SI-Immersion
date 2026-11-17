@@ -101,6 +101,14 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Antrean Staf Biro (`verifikasi`/`kembalikan`) dan Kaprodi (`setujui_eligibilitas`/`kembalikan`/`tolak`) memakai Inbox dan `POST /api/berkas/{id}/aksi`; tidak ada endpoint tambahan. Isi formulir tidak ditulis ke `jejak_audit` (data pribadi); yang dicatat hanya jumlah bidang terisi.
 - Belum didukung: mata kuliah prasyarat (Aturan Skema tidak punya kuncinya dan SIAKAD cermin tidak memuat riwayat mata kuliah). Syarat khusus skema dinyatakan lewat `dokumen_wajib` (mis. `proposal_usaha`).
 
+## Unggah dokumen dan penyimpanan berkas (M4)
+
+- Isi berkas ada di penyimpanan S3-kompatibel (`integrations/penyimpanan.rs`, crate `object_store`); basis data hanya menyimpan metadata, hash SHA-256, dan kunci objek acak (`berkas/<id berkas>/<uuid>`). Variabel `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` (opsional `S3_ENDPOINT_PUBLIK`, `S3_REGION`) harus terisi bersama; wajib di production. Tanpa S3 di development, unggah dan unduh dijawab 503.
+- `POST /api/berkas/{id}/dokumen?jenis=cv&nama=...`: isi berkas dikirim MENTAH sebagai body (bukan multipart). Jenis ditentukan dari isi (magic bytes): hanya PDF, PNG, JPEG; header Content-Type dan ekstensi dari klien tidak dipercaya. Maksimal 5 MB (413), batas laju 20 unggahan per menit per IP. `jenis` harus tercantum di `dokumen_wajib` Aturan Skema program berkas. Hanya mahasiswa pemilik, hanya saat Draf; unggah ulang jenis yang sama membuat versi baru (versi lama tetap tersimpan). Penulisan ke S3 terjadi sebelum commit sehingga kegagalan S3 tidak meninggalkan baris metadata.
+- `GET /api/dokumen/{id}/unduh`: setelah cakupan berkas dan peran diperiksa, mengembalikan tautan bertanda tangan yang berlaku 5 menit; tiap akses yang berhasil dicatat di `jejak_audit` (`unduh_dokumen`). `S3_ENDPOINT_PUBLIK` dipakai bila alamat S3 untuk browser berbeda dari alamat untuk backend (tanda tangan mencakup host).
+- Verifikasi kelengkapan dokumen dilakukan Staf Biro lewat aksi berkas (`verifikasi`/`kembalikan`); belum ada verifikasi per dokumen, jadi `status_verifikasi` tetap `menunggu`.
+- **MinIO lokal:** image resmi `minio/minio` sudah tidak ada di Docker Hub. Compose dev memakai `bitnamilegacy/minio:2025.5.24` (server MinIO asli, tidak diperbarui lagi) dan membuat bucket `S3_BUCKET` otomatis; JANGAN dipakai di production. Tes logika memakai penyimpanan dalam memori; satu tes memakai MinIO sungguhan bila `S3_*` termuat (`set -a; . backend/.env; set +a`), bila tidak tes itu mencetak "DILEWATI".
+
 ## Pemeriksaan sebelum komit
 
 ```bash

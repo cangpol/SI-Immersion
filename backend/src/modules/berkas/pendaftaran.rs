@@ -53,6 +53,23 @@ pub struct PendaftaranSaya {
     pub program_tersedia: Vec<ProgramPendaftaran>,
 }
 
+/// Hanya mahasiswa pemilik berkas yang boleh mengisi formulir dan mengunggah dokumen (tidak ada "input atas nama").
+pub(super) fn wajib_pemilik(
+    pengguna: &Pengguna,
+    objek: &crate::auth::ObjekBerkas,
+    kerja: &str,
+) -> Result<(), GalatApi> {
+    let pemilik = objek.mahasiswa_pengguna_id == Some(pengguna.id)
+        && pengguna.peran.iter().any(|p| p.peran == Peran::Mahasiswa);
+    if pemilik {
+        Ok(())
+    } else {
+        Err(GalatApi::Dilarang(format!(
+            "Hanya mahasiswa pemilik berkas yang dapat {kerja}."
+        )))
+    }
+}
+
 struct Saya {
     id: Uuid,
 }
@@ -288,13 +305,7 @@ pub async fn simpan_isian(
     let objek = muat_objek_berkas(&status.db, id).await?;
     wajib_dalam_cakupan(&pengguna, &objek)?;
     // Peninjau tidak mengisi formulir atas nama mahasiswa.
-    let pemilik = objek.mahasiswa_pengguna_id == Some(pengguna.id)
-        && pengguna.peran.iter().any(|p| p.peran == Peran::Mahasiswa);
-    if !pemilik {
-        return Err(GalatApi::Dilarang(
-            "Formulir pendaftaran hanya dapat diisi oleh mahasiswa pemilik berkas.".into(),
-        ));
-    }
+    wajib_pemilik(&pengguna, &objek, "mengisi formulir pendaftaran")?;
 
     let minat = bersihkan(b.minat, MAKS_MINAT, "Minat")?;
     let motivasi = bersihkan(b.motivasi, MAKS_MOTIVASI, "Motivasi")?;

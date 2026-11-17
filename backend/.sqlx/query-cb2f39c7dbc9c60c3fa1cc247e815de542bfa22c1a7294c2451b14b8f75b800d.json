@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(MAX(versi), 0) + 1 AS \"versi!\" FROM dokumen_berkas WHERE berkas_id = $1 AND jenis = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "versi!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cb2f39c7dbc9c60c3fa1cc247e815de542bfa22c1a7294c2451b14b8f75b800d"
+}
