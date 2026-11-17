@@ -4,6 +4,8 @@ import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
 import { HalamanModul } from "../features/modul/HalamanModul";
 import { HalamanDetailMitra } from "../features/mitra/HalamanDetailMitra";
+import { HalamanDetailLowongan } from "../features/mitra/HalamanDetailLowongan";
+import { HalamanLowongan } from "../features/mitra/HalamanLowongan";
 import { HalamanMitra } from "../features/mitra/HalamanMitra";
 import { HalamanAturan } from "../features/program/HalamanAturan";
 import { HalamanProgram } from "../features/program/HalamanProgram";
@@ -19,6 +21,8 @@ export const router = createBrowserRouter([
       { path: "/modul/program", element: <HalamanProgram /> },
       { path: "/modul/program/aturan/:id", element: <HalamanAturan /> },
       { path: "/modul/mitra", element: <HalamanMitra /> },
+      { path: "/modul/mitra/lowongan", element: <HalamanLowongan /> },
+      { path: "/modul/mitra/lowongan/:id", element: <HalamanDetailLowongan /> },
       { path: "/modul/mitra/:id", element: <HalamanDetailMitra /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],

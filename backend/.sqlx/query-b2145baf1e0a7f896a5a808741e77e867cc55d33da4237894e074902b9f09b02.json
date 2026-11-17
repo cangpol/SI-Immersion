@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pelaku_id FROM riwayat_status\n         WHERE entitas = 'lowongan' AND entitas_id = $1 AND aksi = 'ajukan' ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pelaku_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "b2145baf1e0a7f896a5a808741e77e867cc55d33da4237894e074902b9f09b02"
+}

@@ -58,6 +58,7 @@ pub async fn kedaluwarsakan_pks(db: &PgPool) -> Result<HasilKedaluwarsa, sqlx::E
                 aksi: t_pks.aksi,
                 pelaku_id: None,
                 peran: None,
+                alasan: None,
             },
         )
         .await?;
@@ -94,6 +95,7 @@ pub async fn kedaluwarsakan_pks(db: &PgPool) -> Result<HasilKedaluwarsa, sqlx::E
                 aksi: t_mitra.aksi,
                 pelaku_id: None,
                 peran: None,
+                alasan: None,
             },
         )
         .await?;

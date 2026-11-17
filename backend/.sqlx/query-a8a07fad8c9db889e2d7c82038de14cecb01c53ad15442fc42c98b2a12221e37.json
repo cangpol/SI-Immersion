@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"jumlah!\",\n                              count(*) FILTER (WHERE diverifikasi_pada IS NULL) AS \"belum!\"\n                       FROM titik_absen WHERE lowongan_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jumlah!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "belum!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "a8a07fad8c9db889e2d7c82038de14cecb01c53ad15442fc42c98b2a12221e37"
+}

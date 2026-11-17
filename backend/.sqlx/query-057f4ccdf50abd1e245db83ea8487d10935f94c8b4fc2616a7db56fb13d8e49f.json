@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.mitra_id, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode,\n                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.status::text AS \"status!\"\n           FROM lowongan l\n           JOIN mitra m ON m.id = l.mitra_id\n           JOIN program pr ON pr.id = l.program_id\n           JOIN skema s ON s.id = pr.skema_id\n           JOIN periode pe ON pe.id = pr.periode_id\n           WHERE l.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "mitra",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "program_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "deskripsi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "kompetensi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "kuota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "lokasi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "status!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "057f4ccdf50abd1e245db83ea8487d10935f94c8b4fc2616a7db56fb13d8e49f"
+}

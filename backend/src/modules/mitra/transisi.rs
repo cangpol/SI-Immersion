@@ -68,6 +68,35 @@ pub const PKS: &[Transisi] = &[
     },
 ];
 
+/// Lowongan: Draf → Diajukan (PIC) → Dipublikasikan (Staf Biro) → Ditutup (PIC). Dikembalikan ke Draf oleh Staf Biro.
+/// "Penuh" diatur modul Matching saat kuota terisi; PIC hanya dapat menutup dari Dipublikasikan atau Penuh.
+pub const LOWONGAN: &[Transisi] = &[
+    Transisi {
+        dari: &["draf"],
+        aksi: "ajukan",
+        ke: "diajukan",
+        peran: Some(Peran::PicMitra),
+    },
+    Transisi {
+        dari: &["diajukan"],
+        aksi: "publikasikan",
+        ke: "dipublikasikan",
+        peran: Some(Peran::StafBiroImmersion),
+    },
+    Transisi {
+        dari: &["diajukan"],
+        aksi: "kembalikan",
+        ke: "draf",
+        peran: Some(Peran::StafBiroImmersion),
+    },
+    Transisi {
+        dari: &["dipublikasikan", "penuh"],
+        aksi: "tutup",
+        ke: "ditutup",
+        peran: Some(Peran::PicMitra),
+    },
+];
+
 pub fn cari<'a>(tabel: &'a [Transisi], dari: &str, aksi: &str) -> Option<&'a Transisi> {
     tabel
         .iter()
@@ -94,6 +123,10 @@ pub fn label_status(status: &str) -> String {
         "ditandatangani" => "Ditandatangani",
         "berlaku" => "Berlaku",
         "kedaluwarsa" => "Kedaluwarsa",
+        "diajukan" => "Diajukan",
+        "dipublikasikan" => "Dipublikasikan",
+        "penuh" => "Penuh",
+        "ditutup" => "Ditutup",
         lain => return lain.replace('_', " "),
     };
     t.to_string()
@@ -107,6 +140,7 @@ pub struct Perpindahan<'a> {
     pub aksi: &'a str,
     pub pelaku_id: Option<Uuid>,
     pub peran: Option<Peran>,
+    pub alasan: Option<&'a str>,
 }
 
 /// Menulis riwayat_status dan jejak_audit untuk satu perpindahan, di transaksi yang sama dengan perubahannya.
@@ -116,15 +150,16 @@ pub async fn catat(
     p: Perpindahan<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::text::peran)",
+        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran, alasan)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::text::peran, $8)",
         p.entitas,
         p.id,
         p.dari,
         p.ke,
         p.aksi,
         p.pelaku_id,
-        p.peran.map(Peran::sebagai_str)
+        p.peran.map(Peran::sebagai_str),
+        p.alasan
     )
     .execute(&mut *tx)
     .await?;
@@ -138,7 +173,7 @@ pub async fn catat(
             peran: p.peran,
             nilai_lama: Some(json!({ "status": p.dari })),
             nilai_baru: Some(json!({ "status": p.ke })),
-            alasan: None,
+            alasan: p.alasan,
         },
     )
     .await

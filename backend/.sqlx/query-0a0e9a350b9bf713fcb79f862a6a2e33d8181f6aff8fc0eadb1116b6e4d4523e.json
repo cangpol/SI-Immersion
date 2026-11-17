@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE titik_absen SET diverifikasi_oleh = NULL, diverifikasi_pada = NULL WHERE lowongan_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a0e9a350b9bf713fcb79f862a6a2e33d8181f6aff8fc0eadb1116b6e4d4523e"
+}

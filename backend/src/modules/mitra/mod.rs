@@ -4,6 +4,7 @@
 //! - PIC Mitra mengisi profil organisasinya sendiri. Tidak ada "input atas nama": BKS tidak mengisi profil mitra.
 //! - Perpindahan status hanya lewat `transisi.rs`; Nonaktif dan Kedaluwarsa dijalankan sistem (`jobs`).
 
+pub mod lowongan;
 pub mod pks;
 pub mod transisi;
 
@@ -45,6 +46,26 @@ pub fn rute() -> Router<Status> {
         .route("/api/mitra/{id}/profil", put(isi_profil))
         .route("/api/mitra/{id}/aksi", post(jalankan_aksi))
         .route("/api/mitra/{id}/pks", post(pks::buat))
+        .route("/api/mitra/{id}/lowongan", post(lowongan::buat))
+        .route("/api/lowongan", get(lowongan::daftar))
+        .route(
+            "/api/lowongan/program-tersedia",
+            get(lowongan::program_tersedia),
+        )
+        .route(
+            "/api/lowongan/{id}",
+            get(lowongan::lihat).put(lowongan::ubah),
+        )
+        .route("/api/lowongan/{id}/aksi", post(lowongan::jalankan_aksi))
+        .route("/api/lowongan/{id}/titik", post(lowongan::tambah_titik))
+        .route(
+            "/api/titik-absen/{id}",
+            put(lowongan::ubah_titik).delete(lowongan::hapus_titik),
+        )
+        .route(
+            "/api/titik-absen/{id}/verifikasi",
+            post(lowongan::verifikasi_titik),
+        )
         .route("/api/pks/akan-berakhir", get(pks::akan_berakhir))
         .route("/api/pks/{id}/aksi", post(pks::jalankan_aksi))
         .route("/api/pks/{id}/perpanjang", post(pks::perpanjang))
@@ -552,6 +573,7 @@ pub async fn isi_profil(
                 aksi: t.aksi,
                 pelaku_id: Some(pengguna.id),
                 peran: Some(Peran::PicMitra),
+                alasan: None,
             },
         )
         .await?;
@@ -693,6 +715,7 @@ pub async fn jalankan_aksi(
             aksi,
             pelaku_id: Some(pengguna.id),
             peran: Some(peran),
+            alasan: None,
         },
     )
     .await?;

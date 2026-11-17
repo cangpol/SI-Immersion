@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT diverifikasi_pada IS NOT NULL AS \"sudah!\" FROM titik_absen WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sudah!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b7e6f07f126f3237e57ad5a2f0f4689f3b20910b71346aaf648ff33285c5aaa6"
+}

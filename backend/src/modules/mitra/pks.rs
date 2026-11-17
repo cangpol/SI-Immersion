@@ -376,6 +376,7 @@ pub async fn jalankan_aksi(
             aksi,
             pelaku_id: Some(pengguna.id),
             peran: Some(peran),
+            alasan: None,
         },
     )
     .await?;

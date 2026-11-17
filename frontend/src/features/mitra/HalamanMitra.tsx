@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Building2, Copy, UserPlus } from "lucide-react";
+import { BriefcaseBusiness, Building2, Copy, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { klien } from "../../api/klien";
 import { useAdalahBks, useDaftarMitra, useLihatPeringatanPks } from "../../api/mitra";
 import type { components } from "../../api/schema";
-import { Button } from "../../components/ui/Button";
+import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardHeader } from "../../components/ui/Card";
 import { DialogForm } from "../../components/ui/DialogForm";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -146,7 +146,13 @@ export function HalamanMitra() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-extrabold text-navy">Mitra dan PKS</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold text-navy">Mitra dan PKS</h1>
+        <Link to="/modul/mitra/lowongan" className={kelasButton("outline")}>
+          <BriefcaseBusiness className="size-4" aria-hidden="true" />
+          Lowongan
+        </Link>
+      </div>
       {peringatan && <PksAkanBerakhir />}
       <Card aria-labelledby="judul-mitra">
         <CardHeader

@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pr.id, s.nama AS skema, pe.nama AS periode\n           FROM program pr\n           JOIN skema s ON s.id = pr.skema_id\n           JOIN periode pe ON pe.id = pr.periode_id\n           WHERE pr.status NOT IN ('selesai', 'dievaluasi', 'tidak_dibuka')\n           ORDER BY pe.tanggal_buka DESC, s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "periode",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4ef93509604dfe88d2200643d01cf80af860934791b2f4a8349ad17a2ede34fb"
+}

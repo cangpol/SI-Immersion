@@ -1,4 +1,4 @@
-import { BadgeCheck, CircleCheck, CircleSlash, Clock, FilePen, FileSignature, FileX, Mail, PencilLine, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BadgeCheck, CircleCheck, CircleSlash, Clock, FilePen, FileSignature, FileX, Mail, PencilLine, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { Lencana, type Nada } from "../../components/ui/Lencana";
 
 const MITRA: Record<string, { ikon: LucideIcon; nada: Nada }> = {
@@ -53,3 +53,31 @@ export const JENIS_MITRA: Record<string, string> = {
   desa: "Desa binaan",
   inkubator: "Inkubator",
 };
+
+const LOWONGAN: Record<string, { ikon: LucideIcon; nada: Nada }> = {
+  draf: { ikon: FilePen, nada: "netral" },
+  diajukan: { ikon: Clock, nada: "info" },
+  dipublikasikan: { ikon: BadgeCheck, nada: "sukses" },
+  penuh: { ikon: Users, nada: "peringatan" },
+  ditutup: { ikon: CircleSlash, nada: "netral" },
+};
+
+export function LencanaLowongan({ status, label }: { status: string; label: string }) {
+  const { ikon, nada } = LOWONGAN[status] ?? { ikon: Clock, nada: "netral" as Nada };
+  return (
+    <Lencana ikon={ikon} nada={nada}>
+      {label}
+    </Lencana>
+  );
+}
+
+const AKSI_LOWONGAN: Record<string, string> = {
+  ajukan: "Ajukan ke Biro Immersion",
+  publikasikan: "Publikasikan",
+  kembalikan: "Kembalikan ke PIC",
+  tutup: "Tutup lowongan",
+};
+
+export function labelAksiLowongan(aksi: string): string {
+  return AKSI_LOWONGAN[aksi] ?? aksi.replaceAll("_", " ");
+}

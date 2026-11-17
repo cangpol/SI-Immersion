@@ -72,6 +72,18 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Aksi dari Inbox memakai satu-satunya pintu `POST /api/berkas/{id}/aksi`; frontend tidak pernah mengirim status.
 - Masuk mode pengembangan (`npm run dev`) menampilkan panel "Masuk (pengembangan)"; tidak ikut build produksi.
 
+## Lowongan dan titik absen (M3)
+
+- PIC Mitra menyusun lowongan **hanya untuk mitranya sendiri**: `POST /api/mitra/{id}/lowongan`, `PUT /api/lowongan/{id}`
+  dan titik absen (`/api/lowongan/{id}/titik`, `/api/titik-absen/{id}`), semuanya hanya saat Draf. Alur status lewat
+  `POST /api/lowongan/{id}/aksi` (`ajukan` PIC, `publikasikan` atau `kembalikan` Staf Biro Immersion, `tutup` PIC);
+  status tidak pernah dikirim klien. Staf Biro memverifikasi tiap titik (`POST /api/titik-absen/{id}/verifikasi`) sebelum publikasi.
+- Lowongan tidak bisa dibuat, diajukan, atau dipublikasikan bila mitra tidak punya PKS yang berlaku hari ini (422 dengan
+  penjelasan; trigger basis data `wajibkan_pks_aktif` menjadi jaring pengaman). Pengaju tidak boleh memverifikasi atau
+  mempublikasikan lowongannya sendiri. Mengubah titik, atau mengembalikan lowongan, membatalkan verifikasi titik.
+- Peta di frontend memakai Leaflet dengan ubin OpenStreetMap (`tile.openstreetmap.org`, permintaan ke pihak ketiga):
+  CSP/Caddy produksi perlu mengizinkannya, atau ganti penyedia ubin. Koordinat selalu bisa diketik tanpa peta.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

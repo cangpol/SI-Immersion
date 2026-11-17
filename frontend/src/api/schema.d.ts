@@ -192,6 +192,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lowongan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar lowongan. PIC Mitra hanya melihat milik mitranya. */
+        get: operations["daftar_lowongan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lowongan/program-tersedia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Program yang masih dapat diberi lowongan (bahan dropdown pada formulir lowongan). Hanya nama skema dan
+         *     periode; aturan dan kuota program tetap hanya terlihat oleh peran yang berwenang di modul Program.
+         */
+        get: operations["program_untuk_lowongan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lowongan/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Satu lowongan beserta titik absennya. */
+        get: operations["lihat_lowongan"];
+        /** PIC mengubah isi lowongan selama masih Draf. */
+        put: operations["ubah_lowongan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lowongan/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengajukan, mempublikasikan, mengembalikan, atau menutup lowongan. Status tidak pernah dikirim klien. */
+        post: operations["aksi_lowongan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lowongan/{id}/titik": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PIC menandai titik absen baru pada lowongan Draf miliknya. */
+        post: operations["tambah_titik_absen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mitra": {
         parameters: {
             query?: never;
@@ -238,6 +327,23 @@ export interface paths {
         put?: never;
         /** BKS memverifikasi profil atau mengaktifkan mitra. Status tidak pernah dikirim klien. */
         post: operations["aksi_mitra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}/lowongan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PIC Mitra membuat lowongan Draf untuk mitranya sendiri. Ditolak 422 bila PKS mitra tidak berlaku. */
+        post: operations["buat_lowongan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -453,6 +559,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/titik-absen/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** PIC mengubah titik absen (lowongan Draf). Mengubah titik membatalkan verifikasi sebelumnya. */
+        put: operations["ubah_titik_absen"];
+        post?: never;
+        /** PIC menghapus titik absen (lowongan Draf). */
+        delete: operations["hapus_titik_absen"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/titik-absen/{id}/verifikasi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Staf Biro Immersion memverifikasi satu titik absen. Hanya saat lowongan Diajukan. */
+        post: operations["verifikasi_titik_absen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -463,6 +604,8 @@ export interface components {
          * @enum {string}
          */
         Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
+        /** @enum {string} */
+        AksiLowongan: "ajukan" | "publikasikan" | "kembalikan" | "tutup";
         /** @enum {string} */
         AksiMitra: "verifikasi" | "aktifkan";
         /** @enum {string} */
@@ -491,11 +634,26 @@ export interface components {
             /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
             alasan?: string | null;
         };
+        BodyAksiLowongan: {
+            aksi: components["schemas"]["AksiLowongan"];
+            /** @description Wajib untuk `kembalikan`: jelaskan apa yang harus diperbaiki PIC. */
+            alasan?: string | null;
+        };
         BodyAksiMitra: {
             aksi: components["schemas"]["AksiMitra"];
         };
         BodyAksiPks: {
             aksi: components["schemas"]["AksiPks"];
+        };
+        BodyBuatLowongan: {
+            deskripsi?: string | null;
+            judul: string;
+            kompetensi?: string | null;
+            /** Format: int32 */
+            kuota: number;
+            lokasi?: string | null;
+            /** Format: uuid */
+            program_id: string;
         };
         /**
          * @description Isi semua respons galat API: `{ "kode": "...", "pesan": "..." }`.
@@ -548,6 +706,32 @@ export interface components {
             /** Format: uuid */
             skema_id: string;
         };
+        BodyTitik: {
+            /**
+             * Format: double
+             * @description -90 sampai 90
+             */
+            latitude: number;
+            /**
+             * Format: double
+             * @description -180 sampai 180
+             */
+            longitude: number;
+            nama: string;
+            /**
+             * Format: int32
+             * @description 10 sampai 5000 meter; bawaan 100.
+             */
+            radius_m?: number | null;
+        };
+        BodyUbahLowongan: {
+            deskripsi?: string | null;
+            judul: string;
+            kompetensi?: string | null;
+            /** Format: int32 */
+            kuota: number;
+            lokasi?: string | null;
+        };
         BodyUndang: {
             jenis: components["schemas"]["JenisMitra"];
             nama: string;
@@ -572,6 +756,33 @@ export interface components {
             jenis: "mitra";
             /** Format: uuid */
             nilai: string;
+        };
+        DetailLowongan: {
+            /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
+            aksi_tersedia: string[];
+            /** @description Alasan pengembalian terakhir dari Staf Biro (hanya bila lowongan dikembalikan ke Draf). */
+            alasan_pengembalian?: string | null;
+            /** @description Boleh menambah atau mengubah isi dan titik (PIC mitra ini, status Draf). */
+            boleh_ubah: boolean;
+            deskripsi?: string | null;
+            /** Format: uuid */
+            id: string;
+            judul: string;
+            kompetensi?: string | null;
+            /** Format: int32 */
+            kuota: number;
+            lokasi?: string | null;
+            mitra: string;
+            /** Format: uuid */
+            mitra_id: string;
+            periode: string;
+            pks_berlaku: boolean;
+            /** Format: uuid */
+            program_id: string;
+            skema: string;
+            status: string;
+            status_label: string;
+            titik: components["schemas"]["TitikDto"][];
         };
         DetailMitra: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
@@ -605,6 +816,15 @@ export interface components {
              */
             total: number;
             tugas: components["schemas"]["TugasInbox"][];
+            /** Format: int64 */
+            ukuran: number;
+        };
+        HalamanLowongan: {
+            /** Format: int64 */
+            halaman: number;
+            lowongan: components["schemas"]["RingkasanLowongan"][];
+            /** Format: int64 */
+            total: number;
             /** Format: int64 */
             ukuran: number;
         };
@@ -737,6 +957,12 @@ export interface components {
             skema_jenis: string;
             status: string;
         };
+        ProgramPilihan: {
+            /** Format: uuid */
+            id: string;
+            periode: string;
+            skema: string;
+        };
         RingkasanBerkas: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang saat aksi dikirim. */
             aksi_tersedia: components["schemas"]["AksiTersedia"][];
@@ -761,6 +987,24 @@ export interface components {
             tahap?: number | null;
             /** Format: int32 */
             versi: number;
+        };
+        RingkasanLowongan: {
+            /** Format: uuid */
+            id: string;
+            judul: string;
+            /** Format: int64 */
+            jumlah_titik: number;
+            /** Format: int32 */
+            kuota: number;
+            mitra: string;
+            /** Format: uuid */
+            mitra_id: string;
+            periode: string;
+            skema: string;
+            status: string;
+            status_label: string;
+            /** Format: int64 */
+            titik_terverifikasi: number;
         };
         RingkasanMitra: {
             /** Format: uuid */
@@ -815,6 +1059,22 @@ export interface components {
             langkah: string;
             /** Format: uuid */
             tantangan_id: string;
+        };
+        TitikDto: {
+            /** @description Aksi yang boleh Anda lakukan pada titik ini: `verifikasi`, `ubah`, `hapus`. */
+            aksi_tersedia: string[];
+            /** @description Waktu verifikasi (ISO 8601), kosong bila belum diverifikasi. */
+            diverifikasi_pada?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            nama: string;
+            /** Format: int32 */
+            radius_m: number;
+            terverifikasi: boolean;
         };
         TugasInbox: {
             /** @description Aksi yang boleh Anda lakukan sekarang pada berkas ini. */
@@ -1311,6 +1571,272 @@ export interface operations {
             };
         };
     };
+    daftar_lowongan: {
+        parameters: {
+            query?: {
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 20). */
+                ukuran?: number;
+                /** @description Batasi pada satu mitra. */
+                mitra_id?: string;
+                /** @description Batasi pada satu status (draf, diajukan, dipublikasikan, penuh, ditutup). */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    program_untuk_lowongan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramPilihan"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    lihat_lowongan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ubah_lowongan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyUbahLowongan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lowongan bukan Draf */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    aksi_lowongan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiLowongan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sah dari status saat ini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Prasyarat belum terpenuhi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    tambah_titik_absen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyTitik"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lowongan bukan Draf */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     daftar_mitra: {
         parameters: {
             query?: {
@@ -1478,6 +2004,56 @@ export interface operations {
                 };
             };
             /** @description Prasyarat belum terpenuhi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    buat_lowongan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyBuatLowongan"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isian tidak valid atau PKS mitra tidak berlaku */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2089,6 +2665,154 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ubah_titik_absen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyTitik"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    hapus_titik_absen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    verifikasi_titik_absen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lowongan belum diajukan atau titik sudah diverifikasi */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
