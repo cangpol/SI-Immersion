@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.nim, m.nama, p.nama AS prodi, m.ipk::float8 AS \"ipk!\", m.sks_lulus, m.semester, m.status_aktif,\n                  to_char(m.disinkronkan_pada AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD\"T\"HH24:MI:SS') AS \"disinkronkan_pada!\"\n           FROM mahasiswa_siakad m JOIN prodi p ON p.id = m.prodi_id WHERE m.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "prodi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "ipk!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "sks_lulus",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "semester",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "status_aktif",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "disinkronkan_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "6ee2e577edb82aa51d6debf741d5387e0bfe35ca286e37f18e516a7b85c11ac4"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM berkas_immersion\n         WHERE mahasiswa_id = $1\n         ORDER BY (periode_id = ANY($2)) DESC, dibuat_pada DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "24342048bbf3131aa707cd48a240539c15cc8fa6d7ed14eca787a61631b298b6"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT aksi, alasan FROM riwayat_status\n             WHERE entitas = 'berkas_immersion' AND entitas_id = $1 ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aksi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "alasan",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "d498a3a67e04ffba4f98c300896ea543a5663e54c3a4d62bbe8b1b694051d7d1"
+}

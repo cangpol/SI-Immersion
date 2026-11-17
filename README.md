@@ -93,6 +93,14 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Impor memakai role terpisah `immersion_sinkron` (`DATABASE_URL_SINKRON`), satu-satunya yang boleh menulis `mahasiswa_siakad` (tanpa DELETE); `immersion_app` tetap hanya-baca. Volume baru membuatnya otomatis (`SINKRON_DB_PASSWORD` di `deploy/.env`). Volume lama: buat sekali sebagai superuser, lalu `sqlx migrate run`:
   `CREATE ROLE immersion_sinkron LOGIN NOCREATEDB NOSUPERUSER PASSWORD ...; GRANT immersion_sinkron TO immersion_migrator; GRANT CONNECT ON DATABASE immersion TO immersion_sinkron;`
 
+## Pendaftaran dan eligibilitas (M4)
+
+- Mahasiswa mendaftar untuk berkasnya sendiri: `GET /api/pendaftaran/saya` (data SIAKAD hanya baca, program yang membuka pendaftaran, nomor berkas), `POST /api/pendaftaran {program_id}` (membuat Berkas Draf; satu per periode, 409 bila sudah ada) dan `PUT /api/berkas/{id}/isian` (draf formulir: `minat`, `motivasi`, dan ganti `program_id` selama Draf). Body menolak field lain, jadi IPK/SKS/semester/status tidak bisa dikirim. Hanya pemilik berkas, hanya saat Draf; peninjau tidak mengisi atas nama mahasiswa.
+- Detail dan tampilan memakai satu endpoint `GET /api/berkas/{id}`: blok `pendaftaran` memuat data akademik SIAKAD, isian, dokumen wajib (dari Aturan Skema, dengan status unggahan), hasil per syarat eligibilitas, `boleh_ubah`, dan `alasan_pengembalian`. Blok ini kosong bagi peran mitra dan kerja sama.
+- Eligibilitas dihitung server dari `mahasiswa_siakad` + Aturan Skema program (`workflow::prasyarat::hitung_syarat`, satu-satunya tempat aturannya). Saat Draf hasilnya dihitung langsung (selalu segar terhadap sinkron SIAKAD). `ajukan` ditolak 422 bila ada syarat akademik atau dokumen wajib yang belum terpenuhi (semua kekurangan disebut sekaligus). Pada `ajukan` dan `setujui_eligibilitas` yang lolos, hasil per syarat disimpan di `hasil_eligibilitas` (catatan terakhir per berkas). Hasil yang tidak lolos tidak disimpan karena aksinya ditolak dan dibatalkan.
+- Antrean Staf Biro (`verifikasi`/`kembalikan`) dan Kaprodi (`setujui_eligibilitas`/`kembalikan`/`tolak`) memakai Inbox dan `POST /api/berkas/{id}/aksi`; tidak ada endpoint tambahan. Isi formulir tidak ditulis ke `jejak_audit` (data pribadi); yang dicatat hanya jumlah bidang terisi.
+- Belum didukung: mata kuliah prasyarat (Aturan Skema tidak punya kuncinya dan SIAKAD cermin tidak memuat riwayat mata kuliah). Syarat khusus skema dinyatakan lewat `dokumen_wajib` (mis. `proposal_usaha`).
+
 ## Pemeriksaan sebelum komit
 
 ```bash

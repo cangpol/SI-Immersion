@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO isian_berkas (berkas_id, isi, diperbarui_oleh) VALUES ($1, $2, $3)\n         ON CONFLICT (berkas_id) DO UPDATE\n            SET isi = EXCLUDED.isi, diperbarui_pada = now(), diperbarui_oleh = EXCLUDED.diperbarui_oleh",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "80ff35cd2a3d7de1dd45e5bd923f06808f1962d35d0145a6c9e8f75e37f70494"
+}

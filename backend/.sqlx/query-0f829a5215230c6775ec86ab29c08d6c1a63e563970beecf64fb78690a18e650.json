@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.syarat_eligibilitas\n         FROM program p JOIN aturan_skema a ON a.id = p.aturan_skema_id\n         WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "syarat_eligibilitas",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0f829a5215230c6775ec86ab29c08d6c1a63e563970beecf64fb78690a18e650"
+}

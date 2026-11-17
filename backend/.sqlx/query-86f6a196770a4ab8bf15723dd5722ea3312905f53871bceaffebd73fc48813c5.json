@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kunci, lolos, nilai_dibaca, nilai_syarat, keterangan,\n                      to_char(dicek_pada AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD\"T\"HH24:MI:SS') AS \"dicek_pada!\"\n               FROM hasil_eligibilitas WHERE berkas_id = $1 ORDER BY kunci",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kunci",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "lolos",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "nilai_dibaca",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "nilai_syarat",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "keterangan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "dicek_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "86f6a196770a4ab8bf15723dd5722ea3312905f53871bceaffebd73fc48813c5"
+}

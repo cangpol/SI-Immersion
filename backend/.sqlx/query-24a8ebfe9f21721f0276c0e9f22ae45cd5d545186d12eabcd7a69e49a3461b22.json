@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.dokumen_wajib\n         FROM program p JOIN aturan_skema a ON a.id = p.aturan_skema_id\n         WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "dokumen_wajib",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "24a8ebfe9f21721f0276c0e9f22ae45cd5d545186d12eabcd7a69e49a3461b22"
+}

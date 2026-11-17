@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.nama AS skema, a.dokumen_wajib\n                 FROM program p JOIN skema s ON s.id = p.skema_id\n                 JOIN aturan_skema a ON a.id = p.aturan_skema_id\n                 WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "dokumen_wajib",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "cd68f3880f90fb84b2d3adb3138d82f4750b4b9e19fc1a6ce53f4a913d63eaaa"
+}

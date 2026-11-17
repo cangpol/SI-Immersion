@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM hasil_eligibilitas WHERE berkas_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1a3ae65cd4b47da5f75b35c9089ad8171d4212d94a29e3584b56ac977646b54"
+}

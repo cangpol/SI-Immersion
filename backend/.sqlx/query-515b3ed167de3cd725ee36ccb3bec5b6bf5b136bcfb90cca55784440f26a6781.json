@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO hasil_eligibilitas (berkas_id, kunci, lolos, nilai_dibaca, nilai_syarat, keterangan)\n             VALUES ($1, $2, $3, $4, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "515b3ed167de3cd725ee36ccb3bec5b6bf5b136bcfb90cca55784440f26a6781"
+}

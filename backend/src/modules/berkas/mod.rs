@@ -1,9 +1,12 @@
 //! Endpoint Berkas Immersion. Perubahan status HANYA lewat `workflow::jalankan_aksi`; tidak ada endpoint
 //! yang menerima field status dari klien.
 
+pub mod detail;
+pub mod pendaftaran;
+
 use axum::{
     extract::{Path, State},
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -22,6 +25,9 @@ pub fn rute() -> Router<Status> {
     Router::new()
         .route("/api/berkas/{id}", get(lihat))
         .route("/api/berkas/{id}/aksi", post(jalankan))
+        .route("/api/berkas/{id}/isian", put(pendaftaran::simpan_isian))
+        .route("/api/pendaftaran/saya", get(pendaftaran::saya))
+        .route("/api/pendaftaran", post(pendaftaran::daftar))
 }
 
 #[derive(Serialize, ToSchema)]
@@ -40,11 +46,13 @@ pub struct RingkasanBerkas {
     pub nim: String,
     pub mahasiswa: String,
     pub prodi: String,
+    /// Data pendaftaran (SIAKAD, isian, dokumen wajib, eligibilitas). Kosong bagi peran mitra dan kerja sama.
+    pub pendaftaran: Option<detail::DetailPendaftaran>,
     /// Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang saat aksi dikirim.
     pub aksi_tersedia: Vec<AksiTersedia>,
 }
 
-async fn ringkasan(
+pub(crate) async fn ringkasan(
     status: &Status,
     pengguna: &Pengguna,
     id: Uuid,
@@ -53,7 +61,7 @@ async fn ringkasan(
     wajib_dalam_cakupan(pengguna, &objek)?;
 
     let b = sqlx::query!(
-        r#"SELECT b.id, b.status AS "status: StatusBerkas", b.tahap AS "tahap?", b.versi, b.program_id,
+        r#"SELECT b.id, b.mahasiswa_id, b.status AS "status: StatusBerkas", b.tahap AS "tahap?", b.versi, b.program_id,
                   to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "status_sejak!",
                   p.id AS periode_id, p.nama AS periode,
                   m.nim, m.nama AS mahasiswa, pr.nama AS prodi
@@ -68,6 +76,16 @@ async fn ringkasan(
     .await?;
 
     let aksi_tersedia = workflow::aksi_tersedia(&status.db, pengguna, &objek, b.status).await?;
+    let pendaftaran = detail::muat(
+        &status.db,
+        pengguna,
+        &objek,
+        b.id,
+        b.mahasiswa_id,
+        b.program_id,
+        b.status,
+    )
+    .await?;
     Ok(RingkasanBerkas {
         id: b.id,
         status: b.status,
@@ -81,6 +99,7 @@ async fn ringkasan(
         nim: b.nim,
         mahasiswa: b.mahasiswa,
         prodi: b.prodi,
+        pendaftaran,
         aksi_tersedia,
     })
 }

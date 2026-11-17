@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.status AS \"status: StatusBerkas\", b.tahap AS \"tahap?\", b.versi, b.program_id,\n                  to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  p.id AS periode_id, p.nama AS periode,\n                  m.nim, m.nama AS mahasiswa, pr.nama AS prodi\n           FROM berkas_immersion b\n           JOIN periode p ON p.id = b.periode_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE b.id = $1",
+  "query": "SELECT b.id, b.mahasiswa_id, b.status AS \"status: StatusBerkas\", b.tahap AS \"tahap?\", b.versi, b.program_id,\n                  to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  p.id AS periode_id, p.nama AS periode,\n                  m.nim, m.nama AS mahasiswa, pr.nama AS prodi\n           FROM berkas_immersion b\n           JOIN periode p ON p.id = b.periode_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE b.id = $1",
   "describe": {
     "columns": [
       {
@@ -10,6 +10,11 @@
       },
       {
         "ordinal": 1,
+        "name": "mahasiswa_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
         "name": "status: StatusBerkas",
         "type_info": {
           "Custom": {
@@ -40,47 +45,47 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "tahap?",
         "type_info": "Int2"
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "versi",
         "type_info": "Int4"
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "program_id",
         "type_info": "Uuid"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "status_sejak!",
         "type_info": "Text"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "periode_id",
         "type_info": "Uuid"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "periode",
         "type_info": "Text"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "nim",
         "type_info": "Text"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "mahasiswa",
         "type_info": "Text"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "prodi",
         "type_info": "Text"
       }
@@ -91,6 +96,7 @@
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       true,
@@ -104,5 +110,5 @@
       false
     ]
   },
-  "hash": "fb93473fc9128ce76b05c846235186976424cc73ac9addb726eb4fc6a89ba978"
+  "hash": "6671d9f30c85d392354a61339da1e106a7679069daf6843179df2ac9ac7e4adc"
 }
