@@ -114,6 +114,18 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - `/modul/berkas`: untuk mahasiswa, halaman **Daftar Immersion**. Tanpa berkas: data akademik SIAKAD (teks terkunci, bukan kolom isian), pilih satu program (syarat dan dokumen wajib dibaca dari Aturan Skema), lalu "Mulai pendaftaran". Dengan berkas: header berkas (gradien + stepper 8 tahap), cek eligibilitas per syarat (ikon + teks), formulir yang tersimpan otomatis (jeda 800 ms; yang dikirim hanya `program_id`, `minat`, `motivasi`), dokumen wajib dengan unggah/unduh, dan tombol Ajukan yang baru aktif bila syarat dan dokumen terpenuhi (server tetap memeriksa ulang). Peran lain di alamat ini diarahkan ke Inbox.
 - `/modul/berkas/:id`: detail satu berkas untuk pemilik maupun peninjau (Staf Biro, Kaprodi, dst.); dibuka dari nama mahasiswa di Inbox. Peninjau melihat data tanpa kolom isian atau tombol unggah, dan hanya tindakan miliknya. Semua tindakan lewat `POST /api/berkas/{id}/aksi` (dialog yang sama dengan Inbox; alasan wajib untuk mengembalikan).
 
+## Tes ujung ke ujung (Playwright)
+
+```bash
+# prasyarat: docker compose dev (postgres + minio) menyala, sqlx-cli terpasang, backend/.env terisi
+cd frontend && npm run e2e          # menyiapkan DB/bucket sekali pakai, menyalakan backend + Vite khusus e2e, menjalankan tes
+npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
+```
+
+- Memakai database **`immersion_e2e`** (dibuat ulang tiap putaran dari migrasi + `seeds/dev.sql` + `seeds/e2e.sql`) dan bucket **`immersion-e2e`**; database dan bucket pengembangan tidak disentuh. Backend jalan di `127.0.0.1:8081` dan Vite di `localhost:5174`, jadi tidak bentrok dengan sesi pengembangan. Tes berjalan berurutan karena berbagi satu database.
+- Browser: Microsoft Edge yang sudah terpasang (`E2E_BROWSER=chromium` setelah `npx playwright install chromium` untuk lingkungan lain). Variabel `E2E_DB`, `E2E_BUCKET`, `E2E_POSTGRES_CONTAINER`, `E2E_MINIO_CONTAINER` dapat mengganti nilai bawaan.
+- Login memakai jalur pengembangan (`POST /api/auth/dev/masuk`); SSO belum tercakup. Yang diuji lewat UI sungguhan: mahasiswa mendaftar → Staf Biro memverifikasi → Kaprodi menyetujui → Eligible (termasuk unggah ke MinIO dan unduh lewat tautan bertanda tangan), syarat IPK, tidak adanya isian IPK/SKS/semester, revisi ke pengaju, cakupan Kaprodi prodi lain, dan tampilan HP (tanpa scroll horizontal, target sentuh 44 px). Tes e2e belum dijalankan di CI.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

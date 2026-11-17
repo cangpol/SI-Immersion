@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Siapkan role database
         run: |
-          MIGRATOR_DB_PASSWORD=ci_migrator_pw APP_DB_PASSWORD=ci_app_pw \
+          MIGRATOR_DB_PASSWORD=ci_migrator_pw APP_DB_PASSWORD=ci_app_pw SINKRON_DB_PASSWORD=ci_sinkron_pw \
           POSTGRES_USER=ci_admin POSTGRES_DB=immersion PGPASSWORD=ci_admin_pw PGHOST=localhost \
           sh ../deploy/initdb/01-roles.sh
       - uses: dtolnay/rust-toolchain@stable

@@ -4,6 +4,8 @@ backend/target/
 # Node
 node_modules/
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
 *.tsbuildinfo
 
 # Rahasia lokal (file .example tetap dikomit)
