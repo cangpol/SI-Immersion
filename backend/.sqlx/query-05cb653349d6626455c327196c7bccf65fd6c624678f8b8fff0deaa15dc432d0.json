@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT nim, nama, prodi_id, semester, ipk::text AS \"ipk!\", sks_lulus, status_aktif\n           FROM mahasiswa_siakad WHERE nim = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "semester",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "ipk!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "sks_lulus",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "status_aktif",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "05cb653349d6626455c327196c7bccf65fd6c624678f8b8fff0deaa15dc432d0"
+}

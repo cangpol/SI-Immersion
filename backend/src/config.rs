@@ -1,4 +1,4 @@
-use std::{env, fmt, net::SocketAddr};
+use std::{env, fmt, net::SocketAddr, path::PathBuf};
 
 use axum::http::HeaderValue;
 
@@ -67,6 +67,10 @@ pub struct Konfigurasi {
     /// Hanya `true` bila backend berada di belakang proxy tepercaya (Caddy) yang menulis X-Forwarded-For.
     pub percaya_proxy: bool,
     pub hsts_aktif: bool,
+    /// Folder berkas CSV dari SIAKAD. Kosong = job impor tidak berjalan.
+    pub siakad_csv_dir: Option<PathBuf>,
+    /// Koneksi role `immersion_sinkron` (satu-satunya yang boleh menulis cermin SIAKAD). Wajib bila folder diisi.
+    pub database_url_sinkron: Option<String>,
 }
 
 impl Konfigurasi {
@@ -130,6 +134,14 @@ impl Konfigurasi {
         );
         let percaya_proxy = pilihan_bool(&nilai, "TRUST_PROXY", false, &mut masalah);
         let hsts_aktif = pilihan_bool(&nilai, "HSTS_AKTIF", true, &mut masalah);
+
+        let siakad_csv_dir = nilai("SIAKAD_CSV_DIR").map(PathBuf::from);
+        let database_url_sinkron = nilai("DATABASE_URL_SINKRON");
+        if siakad_csv_dir.is_some() && database_url_sinkron.is_none() {
+            masalah.push(
+                "SIAKAD_CSV_DIR diisi tetapi DATABASE_URL_SINKRON belum. Isi dengan URL role immersion_sinkron, contoh: postgres://immersion_sinkron:<kata sandi>@127.0.0.1:5432/immersion".into(),
+            );
+        }
 
         let lingkungan = match nilai("APP_ENV").as_deref() {
             Some("development") => Some(Lingkungan::Development),
@@ -245,6 +257,8 @@ impl Konfigurasi {
                 batas_laju_per_menit,
                 percaya_proxy,
                 hsts_aktif,
+                siakad_csv_dir,
+                database_url_sinkron,
             }),
             _ => Err(GalatKonfigurasi { masalah }),
         }
@@ -437,6 +451,22 @@ mod tests {
         let galat = dari(&gabung(&prod, &[("COOKIE_SECURE", "false")])).unwrap_err();
         assert!(galat.to_string().contains("COOKIE_SECURE"));
         assert!(dari(&gabung(&DASAR, &[("COOKIE_SECURE", "false")])).is_ok());
+    }
+
+    #[test]
+    fn folder_siakad_mewajibkan_url_role_sinkron() {
+        let galat = dari(&gabung(&DASAR, &[("SIAKAD_CSV_DIR", "/data/siakad")])).unwrap_err();
+        assert!(galat.to_string().contains("DATABASE_URL_SINKRON"));
+        let ok = dari(&gabung(
+            &DASAR,
+            &[
+                ("SIAKAD_CSV_DIR", "/data/siakad"),
+                ("DATABASE_URL_SINKRON", "postgres://s"),
+            ],
+        ))
+        .unwrap();
+        assert!(ok.siakad_csv_dir.is_some() && ok.database_url_sinkron.is_some());
+        assert!(dari(&DASAR).unwrap().siakad_csv_dir.is_none());
     }
 
     #[test]

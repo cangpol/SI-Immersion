@@ -84,6 +84,15 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Peta di frontend memakai Leaflet dengan ubin OpenStreetMap (`tile.openstreetmap.org`, permintaan ke pihak ketiga):
   CSP/Caddy produksi perlu mengizinkannya, atau ganti penyedia ubin. Koordinat selalu bisa diketik tanpa peta.
 
+## Impor SIAKAD (M4)
+
+- Data akademik (IPK, SKS lulus, semester, status aktif) hanya masuk lewat impor ke `mahasiswa_siakad`; tidak ada formulir yang memintanya dari pengguna.
+- Job harian (`jobs/siakad.rs`, antarmuka `SiakadSource`, sumber saat ini `SumberCsv`) membaca berkas `.csv` dengan nama terurut terbesar di `SIAKAD_CSV_DIR` (konvensi `siakad-2026-11-18.csv`). Kosong = job tidak berjalan.
+- Kolom (baris judul wajib, urutan bebas, pemisah koma atau titik koma, UTF-8): `nim,nama,kode_prodi,semester,ipk,sks_lulus,status_aktif`. IPK `3,75` atau `3.75` (maks. 2 desimal, 0–4); `status_aktif`: `true/false`, `1/0`, `aktif/nonaktif`; `kode_prodi` harus sudah terdaftar di tabel `prodi`.
+- Idempoten: data sama tidak mengubah apa pun selain `disinkronkan_pada`. Baris tak sah (atau prodi tak dikenal) dilewati dan dicatat sebagai peringatan di log; baris sah tetap masuk. Judul kolom yang salah menolak seluruh berkas. Mahasiswa yang tak ada di berkas tidak dihapus. Kolom `pengguna_id` (tautan akun) tidak pernah diubah oleh impor. Ringkasan tiap impor yang mengubah sesuatu masuk `jejak_audit` (`sinkron_siakad`).
+- Impor memakai role terpisah `immersion_sinkron` (`DATABASE_URL_SINKRON`), satu-satunya yang boleh menulis `mahasiswa_siakad` (tanpa DELETE); `immersion_app` tetap hanya-baca. Volume baru membuatnya otomatis (`SINKRON_DB_PASSWORD` di `deploy/.env`). Volume lama: buat sekali sebagai superuser, lalu `sqlx migrate run`:
+  `CREATE ROLE immersion_sinkron LOGIN NOCREATEDB NOSUPERUSER PASSWORD ...; GRANT immersion_sinkron TO immersion_migrator; GRANT CONNECT ON DATABASE immersion TO immersion_sinkron;`
+
 ## Pemeriksaan sebelum komit
 
 ```bash

@@ -34,6 +34,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Pekerjaan terjadwal (kedaluwarsa PKS) berjalan sekali saat mulai, lalu tiap jam.
     immersion_backend::jobs::jalankan_berkala(db.clone(), std::time::Duration::from_secs(3600));
 
+    // Impor SIAKAD harian, hanya bila folder CSV dikonfigurasi. Memakai role immersion_sinkron, bukan role aplikasi.
+    if let (Some(folder), Some(url)) = (
+        konfig.siakad_csv_dir.clone(),
+        konfig.database_url_sinkron.as_deref(),
+    ) {
+        let db_sinkron = PgPoolOptions::new()
+            .max_connections(2)
+            .acquire_timeout(std::time::Duration::from_secs(3))
+            .connect_lazy(url)?;
+        immersion_backend::jobs::siakad::jalankan_berkala(
+            db_sinkron,
+            immersion_backend::jobs::siakad::SumberCsv { folder },
+            std::time::Duration::from_secs(24 * 3600),
+        );
+    }
+
     let router = bangun_router(Status::baru(db, konfig.clone()));
     let listener = TcpListener::bind(konfig.alamat_bind).await?;
     tracing::info!(alamat = %konfig.alamat_bind, "server berjalan");

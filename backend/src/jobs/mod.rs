@@ -1,6 +1,8 @@
 //! Pekerjaan terjadwal. Semuanya idempoten dan aman dijalankan berulang atau dari beberapa instance sekaligus
 //! (baris dikunci `FOR UPDATE SKIP LOCKED`); pelakunya "sistem" (pelaku_id kosong) di riwayat dan audit.
 
+pub mod siakad;
+
 use std::time::Duration;
 
 use sqlx::{types::Uuid, PgPool};
@@ -16,7 +18,7 @@ pub struct HasilKedaluwarsa {
     pub mitra_dinonaktifkan: u64,
 }
 
-fn konteks_job(nama: &str) -> KonteksPermintaan {
+pub(crate) fn konteks_job(nama: &str) -> KonteksPermintaan {
     KonteksPermintaan {
         id_permintaan: format!("job-{nama}-{}", Uuid::new_v4()),
         ip: None,

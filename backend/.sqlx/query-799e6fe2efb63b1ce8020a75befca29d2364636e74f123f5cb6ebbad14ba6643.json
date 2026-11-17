@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE mahasiswa_siakad SET disinkronkan_pada = now() WHERE nim = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "799e6fe2efb63b1ce8020a75befca29d2364636e74f123f5cb6ebbad14ba6643"
+}
