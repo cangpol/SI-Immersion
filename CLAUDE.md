@@ -1,0 +1,104 @@
+# Portal Immersion UPITRA
+
+Aplikasi web untuk seluruh proses magang Immersion di Universitas Pignatelli Triputra: 8 tahap, 4 gate, 1 tahun (40 SKS), 4 skema (Internship/Co-op, Research & Outreach, Entrepreneurship, Learning Experience).
+
+Spesifikasi lengkap ada di `docs/spesifikasi.md`. Baca bagian yang relevan sebelum mengerjakan modul apa pun. Jika kode dan spesifikasi bertentangan, berhenti dan tanyakan, jangan menebak.
+
+## Aturan utama: satu jalur
+
+Ini aturan yang paling penting di proyek ini. Setiap fitur wajib mematuhinya.
+
+1. **Satu sumber per data.** Data akademik (IPK, SKS, status aktif) hanya dari tabel cermin SIAKAD, tidak pernah diisi pengguna. Data mitra hanya dari modul Mitra. Nilai hanya dari modul Asesmen.
+2. **Satu pemilik per keputusan.** Setiap aksi persetujuan hanya bisa dilakukan oleh satu peran sesuai matriks RACI di spesifikasi. Jangan membuat endpoint yang membiarkan Admin menyetujui atas nama unit lain.
+3. **Satu alur status.** Status tidak pernah dikirim dari frontend. Frontend mengirim **aksi** (`ajukan`, `verifikasi`, `kembalikan`, `tolak`, ...). Backend memvalidasi aksi terhadap status saat ini, peran, dan cakupan lewat satu fungsi `workflow::jalankan_aksi`. Revisi selalu kembali ke pengaju.
+4. **Satu pintu masuk per aksi.** Tidak ada endpoint kedua yang mengubah data yang sama. Tidak ada fitur "input atas nama" kecuali tertulis di spesifikasi.
+5. **Isi sekali, pakai berkali-kali.** Jangan membuat formulir yang meminta data yang sudah ada di database.
+6. **Satu Berkas per mahasiswa per periode**, satu Penempatan aktif per Berkas (dijaga constraint database).
+7. **Empat skema, satu alur.** Perbedaan skema dibaca dari tabel `aturan_skema`, tidak di-hardcode dengan `if skema == ...`.
+
+Bila sebuah permintaan akan melanggar aturan di atas, jelaskan pelanggarannya dan usulkan alternatif sebelum menulis kode.
+
+## Stack
+
+- **Backend** (`backend/`): Rust stable, Axum, Tokio, SQLx (PostgreSQL, kueri dicek saat kompilasi), serde, validator, argon2, openidconnect, tower-http, tower_governor, utoipa, tracing, object_store/aws-sdk-s3.
+- **Database**: PostgreSQL 16/17. Migrasi hanya lewat `sqlx migrate` di `backend/migrations/`. Kunci utama `uuid`, waktu `timestamptz`, nilai dan uang `numeric`, status sebagai `ENUM`.
+- **Frontend** (`frontend/`): React 19 + Vite + TypeScript strict, React Router, TanStack Query, React Hook Form + Zod, Tailwind CSS, Radix UI/shadcn, Lucide, Leaflet. Klien API dibangkitkan dari OpenAPI (`frontend/src/api/`), jangan ditulis manual.
+- **Penyimpanan berkas**: S3-kompatibel (MinIO). Database hanya menyimpan metadata dan hash.
+- **Deploy**: Docker Compose + Caddy (`deploy/`).
+
+## Struktur
+
+```
+backend/src/{main.rs, config.rs, auth/, workflow/, modules/<modul>/, integrations/, jobs/, audit.rs}
+frontend/src/{app/, features/<modul>/, components/ui/, api/, styles/}
+docs/spesifikasi.md
+```
+
+Nama modul di backend dan frontend sama: `berkas`, `mitra`, `program`, `matching`, `pelaksanaan`, `presensi`, `monitoring`, `asesmen`, `gate`, `keuangan`, `outcome`, `laporan`.
+
+## Perintah
+
+```bash
+# backend
+cd backend && cargo fmt && cargo clippy -- -D warnings && cargo test
+sqlx migrate run            # butuh DATABASE_URL
+cargo sqlx prepare          # setelah mengubah kueri, untuk build offline di CI
+# frontend
+cd frontend && npm run dev | npm run build | npm run test | npm run lint
+npm run gen:api             # bangkitkan ulang klien dari OpenAPI backend
+# semua layanan lokal
+docker compose -f deploy/docker-compose.dev.yml up -d   # postgres + minio
+```
+
+Setelah mengubah kode, jalankan tes yang relevan dan laporkan hasilnya apa adanya.
+
+## Keamanan (wajib)
+
+- Sesi via cookie `HttpOnly; Secure; SameSite=Lax`, 8 jam. Jangan simpan token di `localStorage`. Token CSRF untuk semua request yang mengubah data.
+- Otorisasi di server untuk setiap request: peran + cakupan (prodi/fakultas/mitra). Kueri daftar selalu disaring cakupan. Menyembunyikan tombol di frontend bukan pengaman.
+- Pengaju tidak boleh menyetujui item yang sama.
+- Hanya kueri SQLx berparameter. Jangan menyusun SQL dari string.
+- Unggah: cek jenis dari isi berkas (magic bytes), maksimal 5 MB, nama acak, unduh via signed URL 5 menit setelah cek akses.
+- Kata sandi mitra: Argon2id. Pembatasan laju untuk login, OTP, unggah.
+- Rahasia hanya dari variabel lingkungan. Jangan pernah menulis kredensial ke repo, log, atau contoh kode.
+- Setiap aksi tercatat di `jejak_audit` dan `riwayat_status`; aplikasi tidak punya hak UPDATE/DELETE di kedua tabel itu.
+- Data pribadi (UU 27/2022): lokasi hanya diambil saat absen, foto presensi punya masa simpan, ekspor hanya untuk peran berwenang.
+- Waktu selalu dari server (`now()`), tidak dari klien. Jangan menulis tanggal tetap di kode.
+
+## Desain: biru dan putih
+
+Token warna (pasang sebagai variabel CSS + Tailwind theme):
+
+| Token | Hex |
+| --- | --- |
+| primary | #1D4ED8 |
+| primary-hover | #1E40AF |
+| navy | #0B2A5B |
+| sky (aksen, bukan teks) | #38BDF8 |
+| surface (latar halaman) | #F4F8FF |
+| card | #FFFFFF |
+| border | #D6E2F5 |
+| text | #0F172A |
+| text-muted | #475569 |
+| success / warning / danger | #15803D / #B45309 / #B91C1C |
+
+- Font: Plus Jakarta Sans (judul), Inter (isi), 15-16 px.
+- Latar putih dominan; biru untuk aksi. Satu tombol primary per kartu. Kartu radius 12 px, border tipis, bayangan sangat lembut.
+- Header Berkas: gradien navy ke primary + stepper 8 tahap. Ini satu-satunya blok besar berwarna.
+- Badge status selalu teks + ikon, tidak hanya warna. Kontras teks minimal 4,5:1.
+- Halaman mahasiswa mobile-first (logbook dan presensi dipakai harian dari HP). Target sentuh minimal 44 px.
+- Setiap halaman punya empty state yang menunjukkan aksi berikutnya.
+
+## Bahasa dan format
+
+- Semua teks antarmuka, pesan galat API (`{ "kode": "...", "pesan": "..." }`), dan nama domain dalam bahasa Indonesia. Nama tabel/kolom/fungsi juga bahasa Indonesia, `snake_case` di Rust/SQL, `camelCase` di TypeScript.
+- Tanggal `17 Nov 2026`, jam WIB 24 jam, desimal koma (`3,75`).
+- Pesan galat menjelaskan cara memperbaiki, bukan hanya "gagal".
+
+## Cara bekerja di repo ini
+
+- Untuk tugas yang menyentuh lebih dari satu file, buat rencana dulu dan tunggu persetujuan.
+- Satu modul per pekerjaan. Jangan menyentuh modul lain tanpa alasan yang disebutkan.
+- Setiap transisi status baru wajib punya tes: aksi sah berhasil, urutan salah ditolak 409, peran salah ditolak 403, di luar cakupan ditolak 403.
+- Jangan menambah dependensi baru tanpa menyebut alasannya.
+- Jangan membuat halaman atau endpoint duplikat. Jika fitur serupa sudah ada, perluas yang ada.
