@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE lowongan SET status = $2::text::status_lowongan WHERE id = $1 AND status = 'penuh'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c065f27a1cc4120f35a0d0316f2a97b7c960cf7c93454feb0cc281c16827786a"
+}

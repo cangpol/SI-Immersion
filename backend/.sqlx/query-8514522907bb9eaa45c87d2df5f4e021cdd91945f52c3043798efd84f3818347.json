@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE learning_agreement SET status = 'diarsipkan' WHERE penempatan_id = $1 AND status = 'berlaku' RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8514522907bb9eaa45c87d2df5f4e021cdd91945f52c3043798efd84f3818347"
+}

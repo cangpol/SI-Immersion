@@ -7,6 +7,7 @@ pub mod kandidat;
 pub mod kecocokan;
 pub mod la;
 pub mod penempatan;
+pub mod pindah;
 pub mod preferensi;
 pub mod rekomendasi;
 

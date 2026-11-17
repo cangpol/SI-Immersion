@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan)\n         SELECT 'penempatan_ditutup', $1, pp.pengguna_id,\n                'Penempatan seorang mahasiswa pada lowongan \"' || $2::text || '\" ditutup. Slot lowongan dilepas.'\n         FROM peran_pengguna pp\n         WHERE pp.peran = 'pic_mitra' AND pp.mitra_id = $3\n           AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9481bb0106fbef6439580703d98985c6f746a89f640fc0060701679bfbf24d47"
+}

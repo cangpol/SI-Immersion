@@ -170,7 +170,8 @@ pub async fn simpan_catatan(
         "INSERT INTO catatan_cpl (berkas_id, lowongan_id, kandidat_id, sesuai, catatan, dibuat_oleh)
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (berkas_id, lowongan_id) DO UPDATE
-           SET sesuai = EXCLUDED.sesuai, catatan = EXCLUDED.catatan, dibuat_oleh = EXCLUDED.dibuat_oleh,
+           SET kandidat_id = EXCLUDED.kandidat_id, sesuai = EXCLUDED.sesuai, catatan = EXCLUDED.catatan,
+               dibuat_oleh = EXCLUDED.dibuat_oleh,
                diperbarui_pada = now()",
         id,
         kandidat.lowongan_id,

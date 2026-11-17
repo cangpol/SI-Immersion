@@ -89,6 +89,13 @@ pub const LOWONGAN: &[Transisi] = &[
         ke: "draf",
         peran: Some(Peran::StafBiroImmersion),
     },
+    // Slot terlepas karena penempatan ditutup (pindah tempat); dijalankan modul Matching.
+    Transisi {
+        dari: &["penuh"],
+        aksi: "buka_kembali",
+        ke: "dipublikasikan",
+        peran: None,
+    },
     // Dijalankan modul Matching saat penempatan aktif mengisi seluruh kuota; bukan aksi yang bisa diminta pengguna.
     Transisi {
         dari: &["dipublikasikan"],
@@ -125,7 +132,22 @@ pub const KANDIDAT: &[Transisi] = &[
         ke: "ditarik",
         peran: None,
     },
+    // Penempatan kandidat itu ditutup (pindah tempat): berkas boleh diterima di tempat lain.
+    Transisi {
+        dari: &["diterima"],
+        aksi: "batalkan",
+        ke: "dibatalkan",
+        peran: None,
+    },
 ];
+
+/// Penempatan: Aktif → Ditutup. Hanya ditutup lewat fungsi domain pindah tempat (penanggung jawab kasus).
+pub const PENEMPATAN: &[Transisi] = &[Transisi {
+    dari: &["aktif"],
+    aksi: "tutup",
+    ke: "ditutup",
+    peran: None,
+}];
 
 /// Learning Agreement: Draf → TTD Mahasiswa → TTD Mitra → Berlaku (tanda tangan terakhir: Kaprodi). Versi lama
 /// diarsipkan oleh sistem saat versi amandemen Berlaku.
@@ -189,6 +211,7 @@ pub fn label_status(status: &str) -> String {
         "ttd_mahasiswa" => "Ditandatangani Mahasiswa",
         "ttd_mitra" => "Ditandatangani Mitra",
         "diarsipkan" => "Diarsipkan",
+        "dibatalkan" => "Dibatalkan",
         "diterima" => "Diterima",
         "ditolak" => "Ditolak",
         "ditarik" => "Ditarik",

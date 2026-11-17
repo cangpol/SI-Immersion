@@ -1329,8 +1329,8 @@ async fn kaprodi_y(d: &Dunia) -> Sesi {
     .1
 }
 
-async fn mahasiswa_baru(d: &Dunia, email: &str, nim: &str) -> Uuid {
-    let (id, _) =
+async fn mahasiswa_baru(d: &Dunia, email: &str, nim: &str) -> (Uuid, Sesi) {
+    let (id, sesi) =
         pengguna_dengan_sesi(&d.pool, email, "kampus", &[("mahasiswa", None, None)]).await;
     sqlx::query(
         "INSERT INTO mahasiswa_siakad (nim, nama, prodi_id, semester, ipk, sks_lulus, status_aktif, pengguna_id)
@@ -1341,7 +1341,7 @@ async fn mahasiswa_baru(d: &Dunia, email: &str, nim: &str) -> Uuid {
     .execute(&d.pool)
     .await
     .unwrap();
-    id
+    (id, sesi)
 }
 
 #[sqlx::test]
@@ -1608,7 +1608,7 @@ async fn penetapan_menolak_syarat_yang_belum_terpenuhi_dan_peran_lain(pool: PgPo
 #[sqlx::test]
 async fn kuota_terisi_membuat_lowongan_penuh_dan_menolak_penempatan_berikutnya(pool: PgPool) {
     let d = dunia(pool).await;
-    let cici = mahasiswa_baru(&d, "cici@uji.test", "C1").await;
+    let (cici, _) = mahasiswa_baru(&d, "cici@uji.test", "C1").await;
     sqlx::query("UPDATE lowongan SET kuota = 1 WHERE id = $1")
         .bind(d.l_data)
         .execute(&d.pool)
@@ -2371,4 +2371,559 @@ async fn la_hanya_dilihat_pihak_yang_berkepentingan(pool: PgPool) {
         assert_eq!(la_json(&d, sesi, b).await.status, 403);
     }
     assert_eq!(la_json(&d, &d.staf, Uuid::new_v4()).await.status, 404);
+}
+
+// ============================================================ pindah tempat (irisan E, fungsi domain)
+
+use immersion_backend::{
+    auth::{middleware::muat_peran, pengguna::TipeAkun, Pengguna},
+    error::GalatApi,
+    konteks::{KonteksPermintaan, Pelaku},
+    modules::matching::pindah::{pindah_tempat, HasilPindah},
+};
+
+/// Pengguna dengan satu peran, tersimpan di basis data (riwayat dan audit memakai id-nya).
+async fn pelaku(d: &Dunia, email: &str, peran: &str, prodi: Option<Uuid>) -> Pengguna {
+    let (id, _) = pengguna_dengan_sesi(&d.pool, email, "kampus", &[(peran, prodi, None)]).await;
+    Pengguna {
+        id,
+        nama: email.into(),
+        email: email.into(),
+        tipe: TipeAkun::Kampus,
+        sesi_id: Uuid::new_v4(),
+        peran: muat_peran(&d.pool, id).await.unwrap(),
+    }
+}
+
+async fn pindah(
+    d: &Dunia,
+    p: &Pengguna,
+    kondisi: &str,
+    berkas: Uuid,
+    alasan: &str,
+) -> Result<HasilPindah, GalatApi> {
+    let konteks = KonteksPermintaan {
+        id_permintaan: "tes-pindah".into(),
+        ip: None,
+        pelaku: Some(Pelaku { pengguna_id: p.id }),
+    };
+    pindah_tempat(&d.pool, &konteks, p, kondisi, berkas, alasan).await
+}
+
+fn kode(e: &GalatApi) -> u16 {
+    e.status().as_u16()
+}
+
+async fn prodi_x(pool: &PgPool) -> Uuid {
+    sqlx::query_scalar("SELECT id FROM prodi WHERE kode = 'X'")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn status_penempatan(pool: &PgPool, berkas: Uuid) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT status::text FROM penempatan WHERE berkas_id = $1 ORDER BY dibuat_pada, id",
+    )
+    .bind(berkas)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+async fn status_lowongan(pool: &PgPool, id: Uuid) -> String {
+    sqlx::query_scalar("SELECT status::text FROM lowongan WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn pemilik_kasus_menutup_penempatan_dari_tiga_status_dan_berkas_kembali_matching(
+    pool: PgPool,
+) {
+    let d = dunia(pool).await;
+    let (cici, sesi_cici) = mahasiswa_baru(&d, "cici@uji.test", "C1").await;
+    let px = prodi_x(&d.pool).await;
+    let kaprodi = pelaku(&d, "kp@uji.test", "kaprodi", Some(px)).await;
+    let kemahasiswaan = pelaku(&d, "kem@uji.test", "biro_kemahasiswaan", None).await;
+    let kerja_sama = pelaku(&d, "bks@uji.test", "biro_kerja_sama", None).await;
+
+    // (mahasiswa, status awal, jenis kasus, pemilik aksi, peran di riwayat)
+    let budi_id = id_pengguna(&d.pool, "budi@uji.test").await;
+    let skenario: [(Uuid, &str, &str, &Pengguna, &str); 3] = [
+        (
+            d.ani_id,
+            "ditempatkan",
+            "kasus_akademik",
+            &kaprodi,
+            "kaprodi",
+        ),
+        (
+            budi_id,
+            "la_lengkap",
+            "kasus_nonakademik",
+            &kemahasiswaan,
+            "biro_kemahasiswaan",
+        ),
+        (
+            cici,
+            "intervensi",
+            "kasus_mitra",
+            &kerja_sama,
+            "biro_kerja_sama",
+        ),
+    ];
+    for (mhs, awal, kondisi, pemilik, peran) in skenario {
+        let b = ditempatkan(&d, mhs, d.l_data).await;
+        let la = la_dari_penempatan(&d.pool, b).await;
+        match awal {
+            "la_lengkap" | "intervensi" => {
+                let sesi = if mhs == budi_id { &d.budi } else { &sesi_cici };
+                tandatangani_semua(&d, sesi, la).await;
+            }
+            _ => {}
+        }
+        if awal == "intervensi" {
+            for s in ["berjalan", "intervensi"] {
+                sqlx::query(&format!(
+                    "UPDATE berkas_immersion SET status = '{s}' WHERE id = $1"
+                ))
+                .bind(b)
+                .execute(&d.pool)
+                .await
+                .unwrap();
+            }
+        }
+        assert_eq!(status_berkas(&d.pool, b).await, awal);
+        let notif_sebelum = hitung(
+            &d.pool,
+            "SELECT count(*) FROM antrean_notifikasi WHERE jenis = 'penempatan_ditutup'",
+        )
+        .await;
+
+        let h = pindah(&d, pemilik, kondisi, b, "Penempatan tidak berjalan baik")
+            .await
+            .unwrap_or_else(|e| panic!("{awal}/{kondisi}: {e:?}"));
+        assert_eq!(h.status_berkas, "matching");
+        assert!(!h.lowongan_dibuka_kembali, "kuota 2 tidak pernah penuh");
+
+        // Berkas kembali Matching; penempatan ditutup dengan alasan; kandidat dibatalkan; LA berlaku diarsipkan.
+        assert_eq!(status_berkas(&d.pool, b).await, "matching");
+        let (st, alasan, waktu): (String, Option<String>, bool) = sqlx::query_as(
+            "SELECT status::text, alasan_tutup, ditutup_pada IS NOT NULL FROM penempatan WHERE id = $1",
+        )
+        .bind(h.penempatan_id)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+        assert_eq!(st, "ditutup");
+        assert_eq!(alasan.as_deref(), Some("Penempatan tidak berjalan baik"));
+        assert!(waktu);
+        let k = kandidat_id(&d.pool, b, d.l_data).await;
+        assert_eq!(status_kandidat(&d.pool, k).await, "dibatalkan");
+        let la_status = status_la(&d.pool, la).await;
+        match awal {
+            "ditempatkan" => assert_eq!(la_status, "draf", "LA yang belum selesai dibiarkan"),
+            _ => assert_eq!(la_status, "diarsipkan"),
+        }
+
+        // Riwayat berkas dengan peran pemilik kasus; riwayat penempatan dan kandidat; audit; notifikasi PIC mitra.
+        assert_eq!(
+            hitung(
+                &d.pool,
+                &format!(
+                    "SELECT count(*) FROM riwayat_status WHERE entitas = 'berkas_immersion' AND entitas_id = '{b}'
+                       AND aksi = 'pindah_tempat' AND ke_status = 'matching' AND peran = '{peran}'
+                       AND alasan = 'Penempatan tidak berjalan baik'"
+                )
+            )
+            .await,
+            1,
+            "{awal}"
+        );
+        assert_eq!(
+            hitung(
+                &d.pool,
+                &format!(
+                    "SELECT count(*) FROM riwayat_status WHERE entitas = 'penempatan' AND entitas_id = '{}'
+                       AND aksi = 'tutup' AND dari_status = 'aktif' AND ke_status = 'ditutup'",
+                    h.penempatan_id
+                )
+            )
+            .await,
+            1
+        );
+        assert_eq!(
+            hitung(
+                &d.pool,
+                &format!(
+                    "SELECT count(*) FROM riwayat_status WHERE entitas = 'kandidat' AND entitas_id = '{k}'
+                       AND aksi = 'batalkan' AND ke_status = 'dibatalkan'"
+                )
+            )
+            .await,
+            1
+        );
+        assert_eq!(
+            hitung(
+                &d.pool,
+                &format!(
+                    "SELECT count(*) FROM jejak_audit WHERE entitas = 'penempatan' AND entitas_id = '{}' AND aksi = 'tutup'",
+                    h.penempatan_id
+                )
+            )
+            .await,
+            1
+        );
+        assert_eq!(
+            hitung(
+                &d.pool,
+                "SELECT count(*) FROM antrean_notifikasi WHERE jenis = 'penempatan_ditutup'"
+            )
+            .await,
+            notif_sebelum + 1
+        );
+        assert_eq!(status_lowongan(&d.pool, d.l_data).await, "dipublikasikan");
+    }
+}
+
+/// LA dari penempatan aktif berkas ini (versi terbaru).
+async fn la_dari_penempatan(pool: &PgPool, berkas: Uuid) -> Uuid {
+    sqlx::query_scalar(
+        "SELECT la.id FROM learning_agreement la JOIN penempatan p ON p.id = la.penempatan_id
+         WHERE p.berkas_id = $1 AND p.status = 'aktif' ORDER BY la.versi DESC LIMIT 1",
+    )
+    .bind(berkas)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn pindah_tempat_menolak_peran_salah_urutan_salah_dan_alasan_kosong(pool: PgPool) {
+    let d = dunia(pool).await;
+    let px = prodi_x(&d.pool).await;
+    let kaprodi = pelaku(&d, "kp@uji.test", "kaprodi", Some(px)).await;
+    let kerja_sama = pelaku(&d, "bks@uji.test", "biro_kerja_sama", None).await;
+    let staf = pelaku(&d, "stf@uji.test", "staf_biro_immersion", None).await;
+    let kepala = pelaku(&d, "kpl@uji.test", "kepala_biro_immersion", None).await;
+    let mhs = pelaku(&d, "mhs@uji.test", "mahasiswa", None).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+
+    // Peran tidak sesuai jenis kasus: 403 (Kaprodi bukan pemilik kasus mitra, dan sebaliknya).
+    for (p, kondisi) in [
+        (&kaprodi, "kasus_mitra"),
+        (&kaprodi, "kasus_nonakademik"),
+        (&kerja_sama, "kasus_akademik"),
+        (&staf, "kasus_akademik"),
+        (&kepala, "kasus_mitra"),
+        (&mhs, "kasus_nonakademik"),
+    ] {
+        let e = pindah(&d, p, kondisi, b, "alasan").await.unwrap_err();
+        assert_eq!(kode(&e), 403, "{} {kondisi}", p.email);
+    }
+    // Jenis kasus yang tidak dikenal: ditolak, bukan dijalankan.
+    let e = pindah(&d, &kaprodi, "kasus_lain", b, "alasan")
+        .await
+        .unwrap_err();
+    assert_eq!(kode(&e), 409);
+    // Alasan kosong: 422.
+    for alasan in ["", "   "] {
+        let e = pindah(&d, &kaprodi, "kasus_akademik", b, alasan)
+            .await
+            .unwrap_err();
+        assert_eq!(kode(&e), 422);
+    }
+    // Berkas tidak ada: 404.
+    let e = pindah(&d, &kaprodi, "kasus_akademik", Uuid::new_v4(), "alasan")
+        .await
+        .unwrap_err();
+    assert_eq!(kode(&e), 404);
+
+    // Tidak ada yang berubah selama semua penolakan itu.
+    assert_eq!(status_berkas(&d.pool, b).await, "ditempatkan");
+    assert_eq!(status_penempatan(&d.pool, b).await, ["aktif"]);
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE aksi IN ('pindah_tempat', 'tutup', 'batalkan')"
+        )
+        .await,
+        0
+    );
+
+    // Berkas yang belum atau tidak lagi punya penempatan: urutan salah, 409.
+    let matching = berkas_untuk(&d, id_pengguna(&d.pool, "budi@uji.test").await, "matching").await;
+    let e = pindah(&d, &kaprodi, "kasus_akademik", matching, "alasan")
+        .await
+        .unwrap_err();
+    assert_eq!(kode(&e), 409);
+    sqlx::query("DELETE FROM berkas_immersion WHERE id = $1")
+        .bind(matching)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let eligible = berkas_untuk(&d, id_pengguna(&d.pool, "budi@uji.test").await, "eligible").await;
+    let e = pindah(&d, &kaprodi, "kasus_akademik", eligible, "alasan")
+        .await
+        .unwrap_err();
+    assert_eq!(kode(&e), 409);
+    sqlx::query("DELETE FROM berkas_immersion WHERE id = $1")
+        .bind(eligible)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let diterima = diterima_mitra(&d, id_pengguna(&d.pool, "budi@uji.test").await, d.l_data).await;
+    let e = pindah(&d, &kaprodi, "kasus_akademik", diterima, "alasan")
+        .await
+        .unwrap_err();
+    assert_eq!(kode(&e), 409);
+
+    // Setelah ditutup sekali, menutup lagi: 409 (berkas sudah Matching).
+    pindah(&d, &kaprodi, "kasus_akademik", b, "alasan")
+        .await
+        .unwrap();
+    let e = pindah(&d, &kaprodi, "kasus_akademik", b, "alasan")
+        .await
+        .unwrap_err();
+    assert_eq!(kode(&e), 409);
+}
+
+#[sqlx::test]
+async fn slot_terlepas_membuka_lowongan_penuh_kecuali_ditutup_atau_pks_berakhir(pool: PgPool) {
+    let d = dunia(pool).await;
+    let px = prodi_x(&d.pool).await;
+    let kaprodi = pelaku(&d, "kp@uji.test", "kaprodi", Some(px)).await;
+    sqlx::query("UPDATE lowongan SET kuota = 1 WHERE id IN ($1, $2)")
+        .bind(d.l_data)
+        .bind(d.l_desain)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    // Penuh lalu terlepas: kembali Dipublikasikan, sebagai tindakan sistem, dan bisa dipilih mahasiswa lagi.
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    assert_eq!(status_lowongan(&d.pool, d.l_data).await, "penuh");
+    let h = pindah(&d, &kaprodi, "kasus_akademik", b, "Pindah")
+        .await
+        .unwrap();
+    assert!(h.lowongan_dibuka_kembali);
+    assert_eq!(status_lowongan(&d.pool, d.l_data).await, "dipublikasikan");
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'lowongan' AND aksi = 'buka_kembali'
+               AND dari_status = 'penuh' AND ke_status = 'dipublikasikan' AND pelaku_id IS NULL"
+        )
+        .await,
+        1
+    );
+    let b_eligible =
+        berkas_untuk(&d, id_pengguna(&d.pool, "budi@uji.test").await, "eligible").await;
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/berkas/{b_eligible}/preferensi"),
+        &d.budi,
+        None,
+    )
+    .await;
+    assert!(judul_daftar(&r.json(), "tersedia").contains(&"Analis Data".to_string()));
+    sqlx::query("DELETE FROM berkas_immersion WHERE id = $1")
+        .bind(b_eligible)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    // Lowongan yang sudah ditutup tetap ditutup.
+    let (cici, _) = mahasiswa_baru(&d, "cici@uji.test", "C1").await;
+    let b2 = ditempatkan(&d, cici, d.l_data).await;
+    sqlx::query("UPDATE lowongan SET status = 'ditutup' WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let h = pindah(&d, &kaprodi, "kasus_akademik", b2, "Pindah lagi")
+        .await
+        .unwrap();
+    assert!(!h.lowongan_dibuka_kembali);
+    assert_eq!(status_lowongan(&d.pool, d.l_data).await, "ditutup");
+
+    // PKS mitra sudah berakhir: lowongan Penuh tidak dipublikasikan ulang (trigger PKS), tetapi pindah tetap berhasil.
+    let budi = id_pengguna(&d.pool, "budi@uji.test").await;
+    let b3 = ditempatkan(&d, budi, d.l_desain).await;
+    assert_eq!(status_lowongan(&d.pool, d.l_desain).await, "penuh");
+    sqlx::query("UPDATE pks SET tanggal_berakhir = current_date - 1")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let h = pindah(&d, &kaprodi, "kasus_akademik", b3, "Pindah ketiga")
+        .await
+        .unwrap();
+    assert!(!h.lowongan_dibuka_kembali);
+    assert_eq!(status_lowongan(&d.pool, d.l_desain).await, "penuh");
+    assert_eq!(status_berkas(&d.pool, b3).await, "matching");
+}
+
+#[sqlx::test]
+async fn berkas_bisa_ditempatkan_lagi_di_lowongan_yang_sama_dan_menandatangani_la_baru(
+    pool: PgPool,
+) {
+    let d = dunia(pool).await;
+    let px = prodi_x(&d.pool).await;
+    let kaprodi = pelaku(&d, "kp@uji.test", "kaprodi", Some(px)).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la_lama = la_dari_penempatan(&d.pool, b).await;
+    tandatangani_semua(&d, &d.ani, la_lama).await;
+    assert_eq!(status_berkas(&d.pool, b).await, "la_lengkap");
+
+    pindah(&d, &kaprodi, "kasus_akademik", b, "Tidak cocok")
+        .await
+        .unwrap();
+    assert_eq!(status_berkas(&d.pool, b).await, "matching");
+
+    // Melewati lagi shortlist, keputusan mitra, catatan CPL, dan penetapan, di lowongan yang sama.
+    assert_eq!(shortlist(&d, &d.staf, b, &[d.l_data]).await.status, 200);
+    let k = kandidat_id(&d.pool, b, d.l_data).await;
+    assert_eq!(status_kandidat(&d.pool, k).await, "diajukan");
+    assert_eq!(keputusan(&d, &d.pic_a, k, "terima", None).await.status, 200);
+    // Catatan CPL lama tidak dihitung; Kaprodi harus mencatat lagi untuk kandidat yang baru.
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 422);
+    assert_eq!(catat_cpl(&d, &d.kaprodi_x, b, true, None).await.status, 200);
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(status_berkas(&d.pool, b).await, "ditempatkan");
+
+    // Tepat satu penempatan aktif; yang lama tetap ditutup. LA baru versi 1 untuk penempatan baru.
+    assert_eq!(status_penempatan(&d.pool, b).await, ["ditutup", "aktif"]);
+    let la_baru = la_dari_penempatan(&d.pool, b).await;
+    assert_ne!(la_lama, la_baru);
+    assert_eq!(status_la(&d.pool, la_baru).await, "draf");
+    assert_eq!(status_la(&d.pool, la_lama).await, "diarsipkan");
+    let j = la_json(&d, &d.ani, b).await.json();
+    assert_eq!(j["terbaru"]["id"], la_baru.to_string());
+    assert_eq!(j["terbaru"]["versi"], 1);
+
+    // Urutan tanda tangan sama seperti berkas lain; selesai, berkas LA Lengkap lagi.
+    assert_eq!(ttd(&d, &d.kaprodi_x, la_baru, None).await.status, 409);
+    tandatangani_semua(&d, &d.ani, la_baru).await;
+    assert_eq!(status_berkas(&d.pool, b).await, "la_lengkap");
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'berkas_immersion' AND ke_status = 'la_lengkap'"
+        )
+        .await,
+        2
+    );
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM penempatan WHERE status = 'aktif'"
+        )
+        .await,
+        1
+    );
+}
+
+#[sqlx::test]
+async fn kegagalan_di_tengah_pindah_tempat_membatalkan_semuanya(pool: PgPool) {
+    let d = dunia(pool).await;
+    let px = prodi_x(&d.pool).await;
+    let kaprodi = pelaku(&d, "kp@uji.test", "kaprodi", Some(px)).await;
+    sqlx::query("UPDATE lowongan SET kuota = 1 WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la = la_dari_penempatan(&d.pool, b).await;
+    tandatangani_semua(&d, &d.ani, la).await;
+
+    // Langkah terakhir (membatalkan kandidat) dipaksa gagal, sesudah status berkas, penempatan, dan LA berubah.
+    sqlx::query(
+        "CREATE FUNCTION gagal_uji() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'gagal uji'; END $$",
+    )
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER a_gagal_uji BEFORE UPDATE ON kandidat FOR EACH ROW EXECUTE FUNCTION gagal_uji()",
+    )
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    assert!(pindah(&d, &kaprodi, "kasus_akademik", b, "Pindah")
+        .await
+        .is_err());
+
+    assert_eq!(status_berkas(&d.pool, b).await, "la_lengkap");
+    assert_eq!(status_penempatan(&d.pool, b).await, ["aktif"]);
+    assert_eq!(status_la(&d.pool, la).await, "berlaku");
+    assert_eq!(status_lowongan(&d.pool, d.l_data).await, "penuh");
+    let k = kandidat_id(&d.pool, b, d.l_data).await;
+    assert_eq!(status_kandidat(&d.pool, k).await, "diterima");
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE aksi IN ('pindah_tempat', 'tutup', 'batalkan', 'buka_kembali')"
+        )
+        .await,
+        0
+    );
+}
+
+#[sqlx::test]
+async fn basis_data_hanya_mengizinkan_diterima_menjadi_dibatalkan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    let k = kandidat_id(&d.pool, b, d.l_data).await;
+    let ubah = |sql: &'static str| {
+        let pool = d.pool.clone();
+        async move { sqlx::query(sql).bind(k).execute(&pool).await }
+    };
+    // Keputusan lain atas kandidat yang diterima tetap dilarang.
+    for sql in [
+        "UPDATE kandidat SET status = 'ditolak' WHERE id = $1",
+        "UPDATE kandidat SET status = 'ditarik' WHERE id = $1",
+        "UPDATE kandidat SET status = 'diajukan', diputuskan_pada = NULL WHERE id = $1",
+        "UPDATE kandidat SET status = 'dibatalkan', diputuskan_pada = now() - interval '1 day' WHERE id = $1",
+        "UPDATE kandidat SET alasan = 'ubah diam-diam' WHERE id = $1",
+    ] {
+        assert!(ubah(sql).await.is_err(), "{sql}");
+    }
+    assert!(
+        ubah("UPDATE kandidat SET status = 'dibatalkan', alasan = 'Pindah' WHERE id = $1")
+            .await
+            .is_ok()
+    );
+    // Yang sudah dibatalkan final, dan yang pernah ditolak tidak bisa dibatalkan.
+    assert!(
+        ubah("UPDATE kandidat SET status = 'diterima' WHERE id = $1")
+            .await
+            .is_err()
+    );
+    assert!(ubah("UPDATE kandidat SET alasan = 'lagi' WHERE id = $1")
+        .await
+        .is_err());
+    // Berkas boleh punya kandidat diterima baru setelah yang lama dibatalkan (indeks satu-diterima).
+    sqlx::query(
+        "INSERT INTO kandidat (berkas_id, lowongan_id, program_id, diajukan_oleh)
+         SELECT $1, $2, program_id, (SELECT id FROM pengguna WHERE email = 'staf@uji.test') FROM berkas_immersion WHERE id = $1",
+    )
+    .bind(b)
+    .bind(d.l_desain)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let baru = kandidat_id(&d.pool, b, d.l_desain).await;
+    assert!(sqlx::query(
+        "UPDATE kandidat SET status = 'diterima', diputuskan_pada = now() WHERE id = $1"
+    )
+    .bind(baru)
+    .execute(&d.pool)
+    .await
+    .is_ok());
 }

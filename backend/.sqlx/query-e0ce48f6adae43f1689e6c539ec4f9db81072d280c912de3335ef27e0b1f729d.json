@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE penempatan SET status = 'ditutup', ditutup_pada = now(), alasan_tutup = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0ce48f6adae43f1689e6c539ec4f9db81072d280c912de3335ef27e0b1f729d"
+}
