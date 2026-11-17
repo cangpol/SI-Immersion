@@ -89,7 +89,7 @@ pub fn label_syarat(kunci: &str) -> String {
 }
 
 /// Peran yang tidak berurusan dengan data pendaftaran mahasiswa (mitra dan kerja sama).
-pub(super) fn boleh_lihat_data_pendaftaran(pengguna: &Pengguna) -> bool {
+pub(crate) fn boleh_lihat_data_pendaftaran(pengguna: &Pengguna) -> bool {
     pengguna.peran.iter().any(|p| {
         !matches!(
             p.peran,

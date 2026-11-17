@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.judul, l.deskripsi, l.kompetensi, l.lokasi, l.kuota, m.nama AS mitra\n                 FROM lowongan l JOIN mitra m ON m.id = l.mitra_id\n                 WHERE l.program_id = $1 AND l.status = 'dipublikasikan' AND m.status = 'aktif'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "deskripsi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "kompetensi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "lokasi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "kuota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "mitra",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a474ba2dd9c67c25ee907bf996fd2e64142837198798d2e492ec29402e38d4e2"
+}

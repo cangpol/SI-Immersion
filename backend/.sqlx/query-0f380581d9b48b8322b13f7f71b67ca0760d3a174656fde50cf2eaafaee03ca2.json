@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.status::text AS \"status!\", b.program_id, m.nama AS mahasiswa, m.nim, m.prodi_id, pr.nama AS prodi\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "program_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "prodi",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0f380581d9b48b8322b13f7f71b67ca0760d3a174656fde50cf2eaafaee03ca2"
+}

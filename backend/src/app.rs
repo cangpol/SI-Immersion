@@ -33,6 +33,7 @@ use crate::{
         berkas::{self, BodyAksi, RingkasanBerkas},
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
+        matching::{self, preferensi as pref, rekomendasi as rek},
         mitra::{
             self, lowongan, pks as pks_mitra, AksiMitra, BodyAksiMitra, BodyProfil, BodyUndang,
             DetailMitra, HalamanMitra, HasilUndang, JenisMitra, RingkasanMitra,
@@ -111,6 +112,10 @@ impl Status {
         berkas::pendaftaran::simpan_isian,
         berkas::dokumen::unggah,
         berkas::dokumen::unduh,
+        pref::lihat,
+        pref::simpan,
+        rek::daftar,
+        rek::rekomendasi,
         inbox::inbox,
         mitra::daftar,
         mitra::undang,
@@ -166,6 +171,13 @@ impl Status {
         berkas::pendaftaran::BodyIsian,
         berkas::dokumen::DokumenBerkas,
         berkas::dokumen::TautanUnduh,
+        pref::LowonganPilihan,
+        pref::PreferensiBerkas,
+        pref::BodyPreferensi,
+        rek::BerkasMatching,
+        rek::HalamanMatching,
+        rek::LowonganRekomendasi,
+        rek::RekomendasiBerkas,
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
@@ -235,6 +247,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(auth::rute(&konfig))
         .merge(berkas::rute())
         .merge(inbox::rute())
+        .merge(matching::rute())
         .merge(program::rute())
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))

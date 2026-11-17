@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM preferensi WHERE berkas_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81bbe8b3de4a7c0ce552e0f429b458ffe2aa6aaa06d620cae6d8da8ab0a28549"
+}

@@ -54,7 +54,7 @@ pub struct PendaftaranSaya {
 }
 
 /// Hanya mahasiswa pemilik berkas yang boleh mengisi formulir dan mengunggah dokumen (tidak ada "input atas nama").
-pub(super) fn wajib_pemilik(
+pub(crate) fn wajib_pemilik(
     pengguna: &Pengguna,
     objek: &crate::auth::ObjekBerkas,
     kerja: &str,

@@ -126,6 +126,12 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - Browser: Microsoft Edge yang sudah terpasang (`E2E_BROWSER=chromium` setelah `npx playwright install chromium` untuk lingkungan lain). Variabel `E2E_DB`, `E2E_BUCKET`, `E2E_POSTGRES_CONTAINER`, `E2E_MINIO_CONTAINER` dapat mengganti nilai bawaan.
 - Login memakai jalur pengembangan (`POST /api/auth/dev/masuk`); SSO belum tercakup. Yang diuji lewat UI sungguhan: mahasiswa mendaftar → Staf Biro memverifikasi → Kaprodi menyetujui → Eligible (termasuk unggah ke MinIO dan unduh lewat tautan bertanda tangan), syarat IPK, tidak adanya isian IPK/SKS/semester, revisi ke pengaju, cakupan Kaprodi prodi lain, dan tampilan HP (tanpa scroll horizontal, target sentuh 44 px). Tes e2e belum dijalankan di CI.
 
+## Matching: preferensi dan rekomendasi (M5, irisan A)
+
+- `PUT /api/berkas/{id}/preferensi {lowongan_ids: [...]}` mengganti seluruh preferensi sekaligus (maksimal 3, urut dari yang pertama, tanpa pengulangan). Hanya mahasiswa pemilik, hanya saat berkas Eligible atau Matching; lowongan harus Dipublikasikan dan satu program (skema + periode) dengan berkas. Batas 3 dan kesamaan program dijaga juga oleh constraint basis data (`preferensi`: CHECK urutan 1..3, FK gabungan ke `lowongan` dan `berkas_immersion` lewat `program_id`). `GET` pada alamat yang sama menampilkan pilihan, dan untuk pemilik juga lowongan yang tersedia; PIC Mitra tidak boleh membukanya.
+- `GET /api/matching/berkas` (antrean berkas Matching) dan `GET /api/matching/berkas/{id}/rekomendasi` hanya untuk Staf Biro dan Kepala Biro Immersion. Rekomendasi = tumpang tindih kata kunci yang bisa dijelaskan (`modules/matching/kecocokan.rs`), bukan ML: minat dan motivasi mahasiswa lawan judul, kompetensi, dan deskripsi lowongan (maks. 70 poin); CPL prodi lawan lowongan (maks. 30); bonus 10/6/3 bila mahasiswa memilihnya sebagai preferensi urutan 1/2/3. Respons memuat skor, istilah yang cocok, dan urutan pilihan. Dihitung saat diminta, tidak disimpan, dan tidak mengubah apa pun.
+- Berkas hanya bisa menjadi `matching` lewat Gate Eligibility (belum dibangun; Prompt 10). Sampai itu, tes menggerakkan status langsung di basis data.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

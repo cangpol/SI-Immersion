@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.judul, m.nama AS mitra, l.lokasi, l.kompetensi, l.kuota, p.urutan AS \"urutan?\"\n           FROM preferensi p\n           JOIN lowongan l ON l.id = p.lowongan_id\n           JOIN mitra m ON m.id = l.mitra_id\n           WHERE p.berkas_id = $1 ORDER BY p.urutan",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "mitra",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "lokasi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "kompetensi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "kuota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "urutan?",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "fe2cfff6f4350c502f7d54f16e12ac95a58e4c32f0fd74e6cf4a2566388fffdb"
+}
