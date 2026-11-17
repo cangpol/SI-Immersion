@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id FROM mitra m\n         WHERE m.status = 'aktif'\n           AND NOT EXISTS (\n             SELECT 1 FROM pks p WHERE p.mitra_id = m.id AND p.status = 'berlaku'\n               AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN p.tanggal_mulai AND p.tanggal_berakhir)\n         FOR UPDATE OF m SKIP LOCKED",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8f1cb4ee4f028ae9b4bdf2054990a8580164f6aade9458af0551f72245203d48"
+}

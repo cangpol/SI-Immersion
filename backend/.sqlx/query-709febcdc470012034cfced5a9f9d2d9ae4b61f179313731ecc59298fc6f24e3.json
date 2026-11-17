@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, nama, jenis::text AS \"jenis!\", status::text AS \"status!\", alamat,\n                  latitude::float8 AS latitude, longitude::float8 AS longitude,\n                  kontak_nama, kontak_email, kontak_telepon\n           FROM mitra WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "alamat",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "latitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "longitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "kontak_nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "kontak_email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "kontak_telepon",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      true,
+      null,
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "709febcdc470012034cfced5a9f9d2d9ae4b61f179313731ecc59298fc6f24e3"
+}

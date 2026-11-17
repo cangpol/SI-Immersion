@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id, m.nama, m.jenis::text AS \"jenis!\", m.status::text AS \"status!\",\n                  (SELECT to_char(max(p.tanggal_berakhir), 'YYYY-MM-DD') FROM pks p\n                    WHERE p.mitra_id = m.id AND p.status = 'berlaku') AS pks_berlaku_sampai\n           FROM mitra m\n           WHERE ($1::uuid[] IS NULL OR m.id = ANY($1)) AND ($2::text IS NULL OR m.nama ILIKE $2)\n           ORDER BY m.nama, m.id\n           LIMIT $3 OFFSET $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "pks_berlaku_sampai",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fff7aef8003b7c3d3f398ba0323146775e88330c830ff2d98e3f1036355fc018"
+}

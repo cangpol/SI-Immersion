@@ -87,7 +87,7 @@ struct Kandidat {
     objek: ObjekBerkas,
 }
 
-fn pola_cari(cari: Option<&str>) -> Option<String> {
+pub(crate) fn pola_cari(cari: Option<&str>) -> Option<String> {
     let c = cari.map(str::trim).filter(|c| !c.is_empty())?;
     let aman: String = c
         .chars()

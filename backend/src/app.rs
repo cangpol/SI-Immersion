@@ -33,6 +33,10 @@ use crate::{
         berkas::{self, BodyAksi, RingkasanBerkas},
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
+        mitra::{
+            self, pks as pks_mitra, AksiMitra, BodyAksiMitra, BodyProfil, BodyUndang, DetailMitra,
+            HalamanMitra, HasilUndang, JenisMitra, RingkasanMitra,
+        },
         program::{
             self, aturan as aturan_skema, AturanDto, BodyKuota, BodyPeriode, BodyProgramBaru,
             PeriodeDto, ProgramDto, SkemaDto,
@@ -88,6 +92,15 @@ impl Status {
         berkas::lihat,
         berkas::jalankan,
         inbox::inbox,
+        mitra::daftar,
+        mitra::undang,
+        mitra::lihat,
+        mitra::isi_profil,
+        mitra::jalankan_aksi,
+        pks_mitra::buat,
+        pks_mitra::perpanjang,
+        pks_mitra::jalankan_aksi,
+        pks_mitra::akan_berakhir,
         program::daftar_skema,
         program::daftar_periode,
         program::buat_periode,
@@ -114,6 +127,20 @@ impl Status {
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
+        RingkasanMitra,
+        HalamanMitra,
+        DetailMitra,
+        HasilUndang,
+        BodyUndang,
+        BodyProfil,
+        BodyAksiMitra,
+        AksiMitra,
+        JenisMitra,
+        pks_mitra::PksDto,
+        pks_mitra::BodyPks,
+        pks_mitra::BodyAksiPks,
+        pks_mitra::AksiPks,
+        pks_mitra::PksAkanBerakhir,
         SkemaDto,
         PeriodeDto,
         BodyPeriode,
@@ -156,6 +183,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(berkas::rute())
         .merge(inbox::rute())
         .merge(program::rute())
+        .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
         .fallback(tidak_ditemukan)

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM pks\n         WHERE status = 'berlaku' AND tanggal_berakhir < (now() AT TIME ZONE 'Asia/Jakarta')::date\n         FOR UPDATE SKIP LOCKED",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "50934e6ba361148fc41375137a21597a5f5c2dd52eb787c65e4ed5bce10ceb23"
+}

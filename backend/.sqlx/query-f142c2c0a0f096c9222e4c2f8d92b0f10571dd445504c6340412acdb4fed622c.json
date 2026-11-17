@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, mitra_id, nomor, ruang_lingkup,\n                  to_char(tanggal_mulai, 'YYYY-MM-DD') AS \"mulai!\",\n                  to_char(tanggal_berakhir, 'YYYY-MM-DD') AS \"berakhir!\",\n                  status::text AS \"status!\", versi, menggantikan_id,\n                  (tanggal_berakhir - (now() AT TIME ZONE 'Asia/Jakarta')::date) AS \"sisa!\"\n           FROM pks WHERE mitra_id = $1 ORDER BY tanggal_mulai DESC, versi DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "nomor",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "ruang_lingkup",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "mulai!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "berakhir!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "menggantikan_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "sisa!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "f142c2c0a0f096c9222e4c2f8d92b0f10571dd445504c6340412acdb4fed622c"
+}

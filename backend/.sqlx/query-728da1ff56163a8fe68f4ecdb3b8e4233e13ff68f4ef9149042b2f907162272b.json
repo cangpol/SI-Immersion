@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status::text AS \"status!\",\n                  (tanggal_berakhir < (now() AT TIME ZONE 'Asia/Jakarta')::date) AS \"lewat!\"\n           FROM pks WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "lewat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "728da1ff56163a8fe68f4ecdb3b8e4233e13ff68f4ef9149042b2f907162272b"
+}

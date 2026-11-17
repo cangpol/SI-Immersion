@@ -192,6 +192,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mitra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar mitra. PIC Mitra hanya melihat organisasinya sendiri. */
+        get: operations["daftar_mitra"];
+        put?: never;
+        /** BKS mengundang mitra: membuat Mitra (Diundang) dan akun PIC dengan kata sandi sementara. */
+        post: operations["undang_mitra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail mitra beserta PKS dan aksi yang tersedia. */
+        get: operations["lihat_mitra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** BKS memverifikasi profil atau mengaktifkan mitra. Status tidak pernah dikirim klien. */
+        post: operations["aksi_mitra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}/pks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** BKS membuat PKS (Draf) untuk satu mitra. */
+        post: operations["buat_pks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}/profil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PIC mengisi profil organisasinya. Hanya selama status Diundang atau Mengisi Profil; setelah diverifikasi
+         *     BKS profil terkunci. Penyimpanan pertama memindahkan status ke Mengisi Profil.
+         */
+        put: operations["isi_profil_mitra"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/periode": {
         parameters: {
             query?: never;
@@ -221,6 +310,57 @@ export interface paths {
         /** Mengubah nama dan tanggal periode. Status periode tidak diubah dari sini. */
         put: operations["ubah_periode"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pks/akan-berakhir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PKS berlaku yang berakhir dalam 90 hari, yang paling dekat di atas. PIC hanya melihat milik mitranya. */
+        get: operations["pks_akan_berakhir"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pks/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** BKS menandatangani lalu memberlakukan PKS. Kedaluwarsa dijalankan sistem, tidak lewat sini. */
+        post: operations["aksi_pks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pks/{id}/perpanjang": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Perpanjangan = PKS baru (Draf) versi berikutnya yang menggantikan PKS ini, lewat alur yang sama. */
+        post: operations["perpanjang_pks"];
         delete?: never;
         options?: never;
         head?: never;
@@ -323,6 +463,10 @@ export interface components {
          * @enum {string}
          */
         Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
+        /** @enum {string} */
+        AksiMitra: "verifikasi" | "aktifkan";
+        /** @enum {string} */
+        AksiPks: "tandatangani" | "berlakukan";
         AksiTersedia: {
             aksi: string;
             ke_status: components["schemas"]["StatusBerkas"];
@@ -347,6 +491,12 @@ export interface components {
             /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
             alasan?: string | null;
         };
+        BodyAksiMitra: {
+            aksi: components["schemas"]["AksiMitra"];
+        };
+        BodyAksiPks: {
+            aksi: components["schemas"]["AksiPks"];
+        };
         /**
          * @description Isi semua respons galat API: `{ "kode": "...", "pesan": "..." }`.
          *     Pesan berbahasa Indonesia dan menjelaskan cara memperbaiki.
@@ -367,6 +517,23 @@ export interface components {
             tanggal_buka: string;
             tanggal_tutup: string;
         };
+        BodyPks: {
+            nomor: string;
+            ruang_lingkup?: string | null;
+            tanggal_berakhir: string;
+            /** @description YYYY-MM-DD */
+            tanggal_mulai: string;
+        };
+        BodyProfil: {
+            alamat: string;
+            kontak_email: string;
+            kontak_nama: string;
+            kontak_telepon?: string | null;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+        };
         BodyProgramBaru: {
             /** Format: int32 */
             kuota: number;
@@ -380,6 +547,12 @@ export interface components {
             salin_dari_aturan_id?: string | null;
             /** Format: uuid */
             skema_id: string;
+        };
+        BodyUndang: {
+            jenis: components["schemas"]["JenisMitra"];
+            nama: string;
+            pic_email: string;
+            pic_nama: string;
         };
         /** @description Cakupan satu peran. `Global` = tidak dibatasi prodi/fakultas/mitra (peran tingkat universitas). */
         Cakupan: {
@@ -400,6 +573,25 @@ export interface components {
             /** Format: uuid */
             nilai: string;
         };
+        DetailMitra: {
+            /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
+            aksi_tersedia: string[];
+            alamat?: string | null;
+            /** Format: uuid */
+            id: string;
+            jenis: string;
+            kontak_email?: string | null;
+            kontak_nama?: string | null;
+            kontak_telepon?: string | null;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+            nama: string;
+            pks: components["schemas"]["PksDto"][];
+            status: string;
+            status_label: string;
+        };
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         HalamanInbox: {
@@ -416,6 +608,20 @@ export interface components {
             /** Format: int64 */
             ukuran: number;
         };
+        HalamanMitra: {
+            /** Format: int64 */
+            halaman: number;
+            mitra: components["schemas"]["RingkasanMitra"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            ukuran: number;
+        };
+        HasilUndang: {
+            /** @description Hanya tampil SEKALI di respons ini; tidak disimpan dan tidak dicatat. Serahkan ke PIC lewat jalur aman. */
+            kata_sandi_sementara: string;
+            mitra: components["schemas"]["DetailMitra"];
+        };
         IsiAturan: {
             /** @description Jenis dokumen yang wajib diunggah saat mengajukan, mis. `cv`, `portofolio`. */
             dokumen_wajib?: string[];
@@ -429,6 +635,8 @@ export interface components {
             frekuensi: components["schemas"]["Frekuensi"];
             nama: string;
         };
+        /** @enum {string} */
+        JenisMitra: "industri" | "lembaga_riset" | "desa" | "inkubator";
         JumlahPerStatus: {
             /** Format: int64 */
             jumlah: number;
@@ -469,6 +677,46 @@ export interface components {
             /** @description YYYY-MM-DD */
             tanggal_buka: string;
             tanggal_tutup: string;
+        };
+        PksAkanBerakhir: {
+            mitra: string;
+            /** Format: uuid */
+            mitra_id: string;
+            nomor: string;
+            /** Format: uuid */
+            pks_id: string;
+            /** Format: int32 */
+            sisa_hari: number;
+            /** @description Sudah ada PKS perpanjangan (Draf atau seterusnya)? */
+            sudah_diperpanjang: boolean;
+            tanggal_berakhir: string;
+        };
+        PksDto: {
+            /** @description Aksi yang boleh Anda lakukan sekarang. */
+            aksi_tersedia: string[];
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description PKS sebelumnya yang diperpanjang oleh PKS ini.
+             */
+            menggantikan_id?: string | null;
+            /** Format: uuid */
+            mitra_id: string;
+            nomor: string;
+            ruang_lingkup?: string | null;
+            /**
+             * Format: int32
+             * @description Sisa hari sampai berakhir (hanya PKS berlaku; 0 = berakhir hari ini).
+             */
+            sisa_hari?: number | null;
+            status: string;
+            status_label: string;
+            tanggal_berakhir: string;
+            /** @description YYYY-MM-DD */
+            tanggal_mulai: string;
+            /** Format: int32 */
+            versi: number;
         };
         ProgramDto: {
             /** Format: uuid */
@@ -513,6 +761,16 @@ export interface components {
             tahap?: number | null;
             /** Format: int32 */
             versi: number;
+        };
+        RingkasanMitra: {
+            /** Format: uuid */
+            id: string;
+            jenis: string;
+            nama: string;
+            /** @description Tanggal berakhir PKS berlaku terakhir (YYYY-MM-DD); kosong bila belum ada PKS berlaku. */
+            pks_berlaku_sampai?: string | null;
+            status: string;
+            status_label: string;
         };
         Saya: {
             email: string;
@@ -1053,6 +1311,300 @@ export interface operations {
             };
         };
     };
+    daftar_mitra: {
+        parameters: {
+            query?: {
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 20). */
+                ukuran?: number;
+                /** @description Cari pada nama mitra. */
+                cari?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanMitra"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    undang_mitra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyUndang"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilUndang"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Email PIC sudah dipakai akun lain */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    lihat_mitra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailMitra"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    aksi_mitra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiMitra"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailMitra"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sah dari status saat ini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Prasyarat belum terpenuhi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    buat_pks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPks"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PksDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nomor PKS sudah dipakai */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    isi_profil_mitra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyProfil"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailMitra"];
+                };
+            };
+            /** @description Bukan PIC mitra ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Profil sudah diverifikasi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     daftar_periode: {
         parameters: {
             query?: never;
@@ -1160,6 +1712,150 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pks_akan_berakhir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PksAkanBerakhir"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    aksi_pks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiPks"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PksDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sah dari status saat ini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tanggal berakhir sudah lewat */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    perpanjang_pks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPks"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PksDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description PKS belum berlaku atau sudah diperpanjang */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

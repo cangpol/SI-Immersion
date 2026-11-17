@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                     SELECT 1 FROM pks WHERE mitra_id = $1 AND status = 'berlaku'\n                       AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN tanggal_mulai AND tanggal_berakhir\n                   ) AS \"ada!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ada!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f561ebd26d2562853b47c4e613d9fc6c93f6e73c679c4f902d85ad4966001e87"
+}

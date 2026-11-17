@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE mitra SET status = $2::text::status_mitra WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "44b357b2d7e8929fcfe5c2911a05c8b9fdcc140872e4732c2c755b64af790b49"
+}

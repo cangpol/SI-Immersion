@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO mitra (nama, jenis, kontak_nama, kontak_email)\n         VALUES ($1, $2::text::jenis_mitra, $3, $4) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "469def301e6b316fd46092b498a6eda51d2e5ee33b15baafa2bd3d2bea0b6dde"
+}

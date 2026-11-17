@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE mitra SET alamat = $2, latitude = $3::float8::numeric, longitude = $4::float8::numeric,\n                kontak_nama = $5, kontak_email = $6, kontak_telepon = $7\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Float8",
+        "Float8",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3e96d1fdd4475bf5a121cc098b27f1d4ea867b66c72ff2e99f7fc5465e5bf44"
+}

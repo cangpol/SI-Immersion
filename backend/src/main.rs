@@ -31,6 +31,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .acquire_timeout(std::time::Duration::from_secs(3))
         .connect_lazy(&konfig.database_url)?;
 
+    // Pekerjaan terjadwal (kedaluwarsa PKS) berjalan sekali saat mulai, lalu tiap jam.
+    immersion_backend::jobs::jalankan_berkala(db.clone(), std::time::Duration::from_secs(3600));
+
     let router = bangun_router(Status::baru(db, konfig.clone()));
     let listener = TcpListener::bind(konfig.alamat_bind).await?;
     tracing::info!(alamat = %konfig.alamat_bind, "server berjalan");

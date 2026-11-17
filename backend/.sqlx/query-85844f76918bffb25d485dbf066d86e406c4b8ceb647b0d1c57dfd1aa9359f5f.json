@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.mitra_id, m.nama AS mitra, p.nomor,\n                  to_char(p.tanggal_berakhir, 'YYYY-MM-DD') AS \"berakhir!\",\n                  (p.tanggal_berakhir - (now() AT TIME ZONE 'Asia/Jakarta')::date) AS \"sisa!\",\n                  EXISTS (SELECT 1 FROM pks x WHERE x.menggantikan_id = p.id) AS \"sudah!\"\n           FROM pks p JOIN mitra m ON m.id = p.mitra_id\n           WHERE p.status = 'berlaku'\n             AND p.tanggal_berakhir BETWEEN (now() AT TIME ZONE 'Asia/Jakarta')::date\n                                        AND (now() AT TIME ZONE 'Asia/Jakarta')::date + $1::int\n             AND ($2::uuid[] IS NULL OR p.mitra_id = ANY($2))\n           ORDER BY p.tanggal_berakhir, m.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "mitra",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "nomor",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "berakhir!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "sisa!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "sudah!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "85844f76918bffb25d485dbf066d86e406c4b8ceb647b0d1c57dfd1aa9359f5f"
+}

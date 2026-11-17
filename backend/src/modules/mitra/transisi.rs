@@ -1,0 +1,145 @@
+//! Tabel transisi status Mitra dan PKS. Seperti `transisi_berkas` untuk Berkas, perpindahan status hanya
+//! lewat baris di sini: aksi di luar tabel ditolak 409, dan peran pemiliknya dibaca dari baris yang sama.
+//! Pelaku `None` berarti dijalankan sistem (job terjadwal), bukan pengguna.
+
+use serde_json::json;
+use sqlx::{types::Uuid, PgConnection};
+
+use crate::{
+    audit::{self, Entri},
+    auth::Peran,
+    konteks::KonteksPermintaan,
+};
+
+pub struct Transisi {
+    pub dari: &'static [&'static str],
+    pub aksi: &'static str,
+    pub ke: &'static str,
+    pub peran: Option<Peran>,
+}
+
+/// Mitra: Diundang → Mengisi Profil → Diverifikasi BKS → Aktif; Nonaktif bila PKS kedaluwarsa (otomatis).
+pub const MITRA: &[Transisi] = &[
+    Transisi {
+        dari: &["diundang"],
+        aksi: "isi_profil",
+        ke: "mengisi_profil",
+        peran: Some(Peran::PicMitra),
+    },
+    Transisi {
+        dari: &["mengisi_profil"],
+        aksi: "verifikasi",
+        ke: "diverifikasi_bks",
+        peran: Some(Peran::BiroKerjaSama),
+    },
+    Transisi {
+        dari: &["diverifikasi_bks", "nonaktif"],
+        aksi: "aktifkan",
+        ke: "aktif",
+        peran: Some(Peran::BiroKerjaSama),
+    },
+    Transisi {
+        dari: &["aktif"],
+        aksi: "nonaktifkan",
+        ke: "nonaktif",
+        peran: None,
+    },
+];
+
+/// PKS: Draf → Ditandatangani → Berlaku → Kedaluwarsa (otomatis). Perpanjangan = PKS baru versi berikutnya.
+pub const PKS: &[Transisi] = &[
+    Transisi {
+        dari: &["draf"],
+        aksi: "tandatangani",
+        ke: "ditandatangani",
+        peran: Some(Peran::BiroKerjaSama),
+    },
+    Transisi {
+        dari: &["ditandatangani"],
+        aksi: "berlakukan",
+        ke: "berlaku",
+        peran: Some(Peran::BiroKerjaSama),
+    },
+    Transisi {
+        dari: &["berlaku"],
+        aksi: "kedaluwarsakan",
+        ke: "kedaluwarsa",
+        peran: None,
+    },
+];
+
+pub fn cari<'a>(tabel: &'a [Transisi], dari: &str, aksi: &str) -> Option<&'a Transisi> {
+    tabel
+        .iter()
+        .find(|t| t.aksi == aksi && t.dari.contains(&dari))
+}
+
+/// Aksi yang dapat dilakukan `peran` dari status ini (petunjuk tampilan; server memeriksa ulang).
+pub fn aksi_untuk(tabel: &[Transisi], dari: &str, peran: Peran) -> Vec<&'static str> {
+    tabel
+        .iter()
+        .filter(|t| t.dari.contains(&dari) && t.peran == Some(peran))
+        .map(|t| t.aksi)
+        .collect()
+}
+
+pub fn label_status(status: &str) -> String {
+    let t = match status {
+        "diundang" => "Diundang",
+        "mengisi_profil" => "Mengisi Profil",
+        "diverifikasi_bks" => "Diverifikasi BKS",
+        "aktif" => "Aktif",
+        "nonaktif" => "Nonaktif",
+        "draf" => "Draf",
+        "ditandatangani" => "Ditandatangani",
+        "berlaku" => "Berlaku",
+        "kedaluwarsa" => "Kedaluwarsa",
+        lain => return lain.replace('_', " "),
+    };
+    t.to_string()
+}
+
+pub struct Perpindahan<'a> {
+    pub entitas: &'static str,
+    pub id: Uuid,
+    pub dari: &'a str,
+    pub ke: &'a str,
+    pub aksi: &'a str,
+    pub pelaku_id: Option<Uuid>,
+    pub peran: Option<Peran>,
+}
+
+/// Menulis riwayat_status dan jejak_audit untuk satu perpindahan, di transaksi yang sama dengan perubahannya.
+pub async fn catat(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    p: Perpindahan<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::text::peran)",
+        p.entitas,
+        p.id,
+        p.dari,
+        p.ke,
+        p.aksi,
+        p.pelaku_id,
+        p.peran.map(Peran::sebagai_str)
+    )
+    .execute(&mut *tx)
+    .await?;
+    audit::catat(
+        tx,
+        konteks,
+        Entri {
+            aksi: p.aksi,
+            entitas: p.entitas,
+            entitas_id: Some(p.id),
+            peran: p.peran,
+            nilai_lama: Some(json!({ "status": p.dari })),
+            nilai_baru: Some(json!({ "status": p.ke })),
+            alasan: None,
+        },
+    )
+    .await
+}

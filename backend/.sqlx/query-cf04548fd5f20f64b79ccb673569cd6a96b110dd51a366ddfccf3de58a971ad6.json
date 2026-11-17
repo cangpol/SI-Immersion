@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status::text AS \"status!\", alamat, kontak_nama, kontak_email FROM mitra WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "alamat",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kontak_nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "kontak_email",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "cf04548fd5f20f64b79ccb673569cd6a96b110dd51a366ddfccf3de58a971ad6"
+}

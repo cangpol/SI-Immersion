@@ -1,5 +1,7 @@
 import { ChartNoAxesColumn, ClipboardList } from "lucide-react";
 import { useInbox, useSaya } from "../../api/kueri";
+import { useLihatPeringatanPks } from "../../api/mitra";
+import { PksAkanBerakhir } from "../mitra/PksAkanBerakhir";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
@@ -70,6 +72,7 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
 
 export function HalamanBeranda() {
   const saya = useSaya().data;
+  const lihatPks = useLihatPeringatanPks();
   if (!saya) return null;
   const mahasiswa = saya.peran.every((p) => p.peran === "mahasiswa");
   const dashboard = saya.peran.map((p) => DASHBOARD_PERAN[p.peran]).find(Boolean);
@@ -79,6 +82,7 @@ export function HalamanBeranda() {
       <h1 className="text-2xl font-extrabold text-navy">Halo, {saya.nama}</h1>
       <InboxTugas />
       <Ringkasan mahasiswa={mahasiswa} dashboard={dashboard} />
+      {lihatPks && <PksAkanBerakhir />}
     </div>
   );
 }
