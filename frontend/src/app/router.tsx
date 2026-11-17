@@ -3,6 +3,7 @@ import { HalamanBerkasSaya, HalamanDetailBerkas } from "../features/berkas/Halam
 import { HalamanMasuk } from "../features/auth/HalamanMasuk";
 import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
+import { HalamanMatching } from "../features/matching/HalamanMatching";
 import { HalamanModul } from "../features/modul/HalamanModul";
 import { HalamanDetailMitra } from "../features/mitra/HalamanDetailMitra";
 import { HalamanDetailLowongan } from "../features/mitra/HalamanDetailLowongan";
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: "/modul/mitra/lowongan", element: <HalamanLowongan /> },
       { path: "/modul/mitra/lowongan/:id", element: <HalamanDetailLowongan /> },
       { path: "/modul/mitra/:id", element: <HalamanDetailMitra /> },
+      { path: "/modul/matching", element: <HalamanMatching /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],
   },

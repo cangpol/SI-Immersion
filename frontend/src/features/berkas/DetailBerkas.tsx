@@ -17,11 +17,18 @@ import { DialogAksi } from "../beranda/DialogAksi";
 import { DokumenBerkas } from "./DokumenBerkas";
 import { Eligibilitas } from "./Eligibilitas";
 import { KartuAkademik } from "./KartuAkademik";
+import { KartuLa } from "../matching/KartuLa";
+import { KartuPreferensi } from "../matching/KartuPreferensi";
 import { useIsianOtomatis } from "./useIsianOtomatis";
 
 type Berkas = components["schemas"]["RingkasanBerkas"];
 type Pendaftaran = components["schemas"]["DetailPendaftaran"];
 type AksiTersedia = components["schemas"]["AksiTersedia"];
+
+/** Status berkas yang sudah punya penempatan (dan karenanya Learning Agreement). */
+const STATUS_DENGAN_LA = new Set<string>(["ditempatkan", "la_lengkap", "berjalan", "intervensi", "selesai", "dinilai", "direkognisi", "ditutup"]);
+/** Peran yang boleh membuka Learning Agreement (server tetap memeriksa peran dan cakupan). */
+const PERAN_LIHAT_LA = new Set<string>(["mahasiswa", "pic_mitra", "kaprodi", "staf_biro_immersion", "kepala_biro_immersion"]);
 
 const MAKS_MINAT = 500;
 const MAKS_MOTIVASI = 3000;
@@ -119,6 +126,8 @@ export function DetailBerkas({ id }: { id: string }) {
 function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
   const [terpilih, setTerpilih] = useState<AksiTersedia | null>(null);
   const [galatSimpan, setGalatSimpan] = useState<string>();
+  const saya = useSaya().data;
+  const bolehLihatLa = saya?.peran.some((r) => PERAN_LIHAT_LA.has(r.peran)) ?? false;
   const p = b.pendaftaran;
   const bolehUbah = p?.boleh_ubah ?? false;
   const isian = useIsianOtomatis(
@@ -187,6 +196,9 @@ function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
           <DokumenBerkas berkasId={b.id} dokumen={p.dokumen_wajib} boleh={bolehUbah} />
         </>
       )}
+
+      {pemilik && (b.status === "eligible" || b.status === "matching") && <KartuPreferensi berkasId={b.id} />}
+      {bolehLihatLa && STATUS_DENGAN_LA.has(b.status) && <KartuLa berkasId={b.id} />}
 
       {aksi.length > 0 && (
         <Card aria-labelledby="judul-tindakan">

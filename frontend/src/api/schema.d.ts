@@ -195,6 +195,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/berkas/{id}/la": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Learning Agreement berkas ini: versi terbaru, tanda tangan, dan giliran. Mahasiswa pemilik, PIC mitra
+         *     penempatan, Kaprodi prodinya, Staf Biro, dan Kepala Biro.
+         */
+        get: operations["la_lihat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/berkas/{id}/la/amandemen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staf Biro Immersion membuat amandemen: versi baru dibangkitkan ulang dari templat dan data terkini, lalu
+         *     menempuh urutan tanda tangan yang sama. Versi lama tetap Berlaku sampai versi baru Berlaku.
+         */
+        post: operations["la_amandemen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/berkas/{id}/preferensi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preferensi lowongan berkas ini, dan (untuk pemilik) lowongan yang bisa dipilih. */
+        get: operations["preferensi_lihat"];
+        /**
+         * Mengganti seluruh preferensi (maksimal 3, urut dari yang pertama). Hanya mahasiswa pemilik, hanya saat
+         *     berkas Eligible atau Matching; lowongan harus Dipublikasikan dan satu program dengan berkas.
+         */
+        put: operations["preferensi_simpan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dokumen/{id}/unduh": {
         parameters: {
             query?: never;
@@ -240,6 +301,46 @@ export interface paths {
         get: operations["inbox"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kandidat/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keputusan PIC Mitra atas satu kandidat. Menerima memindahkan berkas ke Diterima Mitra dan menarik kandidat
+         *     lain pada berkas yang sama, semuanya dalam satu transaksi. Menolak wajib beralasan dan berkas tetap Matching.
+         */
+        post: operations["kandidat_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/la/{id}/tandatangani": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Menandatangani LA sesuai giliran: mahasiswa, lalu PIC Mitra, lalu Kaprodi. Giliran ditentukan dari status LA.
+         *     Tanda tangan Kaprodi menjadikan LA Berlaku dan, untuk LA pertama, memindahkan berkas ke LA Lengkap.
+         */
+        post: operations["la_tandatangani"];
         delete?: never;
         options?: never;
         head?: never;
@@ -329,6 +430,127 @@ export interface paths {
         put?: never;
         /** PIC menandai titik absen baru pada lowongan Draf miliknya. */
         post: operations["tambah_titik_absen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matching/berkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Antrean Matching per tahap (`?tahap=shortlist|penetapan|la`, bawaan shortlist), disaring cakupan peran:
+         *     Staf dan Kepala Biro melihat semua; Kaprodi hanya prodinya; PIC Mitra hanya penempatan di mitranya.
+         */
+        get: operations["matching_daftar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matching/berkas/{id}/catatan-cpl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catatan kesesuaian CPL untuk kandidat yang diterima. Kaprodi prodinya, Staf Biro, dan Kepala Biro. */
+        get: operations["catatan_cpl_lihat"];
+        /**
+         * Kaprodi mencatat apakah penempatan di lowongan yang diterima mitra sesuai CPL prodinya. Hanya Kaprodi prodi
+         *     mahasiswa, hanya saat berkas Diterima Mitra; dapat diperbarui sampai penempatan ditetapkan. Ketidaksesuaian
+         *     memblokir penetapan dan wajib dijelaskan.
+         */
+        put: operations["catatan_cpl_simpan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matching/berkas/{id}/kandidat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kandidat (shortlist) sebuah berkas Matching beserta keputusan mitra. Hanya Staf dan Kepala Biro. */
+        get: operations["kandidat_per_berkas"];
+        put?: never;
+        /**
+         * Mengirim berkas Matching ke satu atau lebih lowongan sebagai kandidat. Lowongan yang sudah punya kandidat
+         *     berlaku untuk berkas ini dilewati (tidak digandakan). PIC mitra terkait diberi tahu. Hanya Staf dan Kepala Biro.
+         */
+        post: operations["kandidat_shortlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matching/berkas/{id}/penempatan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kepala Biro Immersion menetapkan penempatan. Syarat: berkas Diterima Mitra, kandidat diterima ada, catatan CPL
+         *     Kaprodi "sesuai", lowongan masih punya kuota, dan Aturan Skema memiliki templat LA. Mentor dan tanggal
+         *     diturunkan dari lowongan dan periode.
+         */
+        post: operations["penempatan_tetapkan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matching/berkas/{id}/rekomendasi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rekomendasi kecocokan lowongan untuk satu berkas Matching (minat, kompetensi, CPL prodi, dan preferensi
+         *     mahasiswa). Dihitung saat diminta dan tidak disimpan.
+         */
+        get: operations["matching_rekomendasi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/matching/kandidat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kandidat untuk lowongan mitra Anda; yang menunggu keputusan tampil lebih dulu. Hanya PIC Mitra. */
+        get: operations["kandidat_untuk_mitra"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -693,6 +915,8 @@ export interface components {
          */
         Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
         /** @enum {string} */
+        AksiKandidat: "terima" | "tolak";
+        /** @enum {string} */
         AksiLowongan: "ajukan" | "publikasikan" | "kembalikan" | "tutup";
         /** @enum {string} */
         AksiMitra: "verifikasi" | "aktifkan";
@@ -716,10 +940,39 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        BerkasMatching: {
+            /** @description Hasil catatan CPL Kaprodi: benar = sesuai, salah = tidak sesuai, kosong = belum dicatat (tahap penetapan). */
+            catatan_cpl?: boolean | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Jumlah preferensi lowongan yang dipilih mahasiswa (0 sampai 3).
+             */
+            jumlah_preferensi: number;
+            /** @description Peran yang berikutnya menandatangani LA: mahasiswa, pic_mitra, atau kaprodi (tahap LA). */
+            la_giliran?: string | null;
+            /** @description Status LA terbaru (tahap LA). */
+            la_status?: string | null;
+            /** @description Lowongan kandidat yang diterima atau tempat penempatan aktif (tahap penetapan dan LA). */
+            lowongan?: string | null;
+            mahasiswa: string;
+            mitra?: string | null;
+            nim: string;
+            prodi: string;
+            skema?: string | null;
+            /** @description Waktu berkas masuk status sekarang (UTC, ISO 8601); yang paling lama menunggu tampil lebih dulu. */
+            status_sejak: string;
+        };
         /** @description Isi permintaan aksi. Sengaja TANPA field status: klien hanya mengirim aksi. */
         BodyAksi: {
             aksi: components["schemas"]["Aksi"];
             /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
+            alasan?: string | null;
+        };
+        BodyAksiKandidat: {
+            aksi: components["schemas"]["AksiKandidat"];
+            /** @description Wajib untuk `tolak`; opsional untuk `terima`. */
             alasan?: string | null;
         };
         BodyAksiLowongan: {
@@ -733,6 +986,10 @@ export interface components {
         BodyAksiPks: {
             aksi: components["schemas"]["AksiPks"];
         };
+        BodyAmandemen: {
+            /** @description Alasan amandemen; wajib. */
+            alasan: string;
+        };
         BodyBuatLowongan: {
             deskripsi?: string | null;
             judul: string;
@@ -742,6 +999,12 @@ export interface components {
             lokasi?: string | null;
             /** Format: uuid */
             program_id: string;
+        };
+        BodyCatatanCpl: {
+            /** @description Wajib bila `sesuai` salah: jelaskan apa yang tidak sesuai. */
+            catatan?: string | null;
+            /** @description Apakah penempatan di lowongan ini sesuai dengan CPL prodi mahasiswa. */
+            sesuai: boolean;
         };
         BodyDaftar: {
             /**
@@ -787,6 +1050,10 @@ export interface components {
             /** @description YYYY-MM-DD */
             tanggal_mulai: string;
         };
+        BodyPreferensi: {
+            /** @description Lowongan yang dipilih, urut dari preferensi pertama. Maksimal 3, tanpa pengulangan; kosong = hapus semua. */
+            lowongan_ids: string[];
+        };
         BodyProfil: {
             alamat: string;
             kontak_email: string;
@@ -810,6 +1077,14 @@ export interface components {
             salin_dari_aturan_id?: string | null;
             /** Format: uuid */
             skema_id: string;
+        };
+        BodyShortlist: {
+            /** @description Lowongan tujuan shortlist. Minimal satu, tanpa pengulangan. */
+            lowongan_ids: string[];
+        };
+        BodyTandaTangan: {
+            /** @description Wajib benar bagi mahasiswa: persetujuan pemrosesan data pribadi (UU 27/2022). Diabaikan peran lain. */
+            setuju_data_pribadi?: boolean | null;
         };
         BodyTitik: {
             /**
@@ -862,6 +1137,21 @@ export interface components {
             /** Format: uuid */
             nilai: string;
         };
+        CatatanCpl: {
+            /** @description Kaprodi sudah mencatat kesesuaian CPL untuk kandidat yang diterima. */
+            ada: boolean;
+            catatan?: string | null;
+            diperbarui_pada?: string | null;
+            sesuai?: boolean | null;
+        };
+        DaftarKandidatBerkas: {
+            /** Format: uuid */
+            berkas_id: string;
+            kandidat: components["schemas"]["KandidatBiro"][];
+        };
+        DaftarKandidatMitra: {
+            kandidat: components["schemas"]["KandidatMitra"][];
+        };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
             /** @description Waktu sinkron SIAKAD terakhir (WIB), `YYYY-MM-DDTHH:MM:SS`. */
@@ -873,6 +1163,14 @@ export interface components {
             /** Format: int32 */
             sks_lulus: number;
             status_aktif: boolean;
+        };
+        DetailLa: {
+            ada: boolean;
+            /** Format: uuid */
+            berkas_id: string;
+            terbaru?: null | components["schemas"]["VersiLa"];
+            /** @description Seluruh versi, terbaru lebih dulu. */
+            versi: components["schemas"]["RingkasanVersiLa"][];
         };
         DetailLowongan: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
@@ -947,6 +1245,13 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        DokumenKandidat: {
+            /** Format: uuid */
+            id: string;
+            /** @description `cv` atau `portofolio`. */
+            jenis: string;
+            nama: string;
+        };
         DokumenWajib: {
             /** Format: uuid */
             dokumen_id?: string | null;
@@ -984,6 +1289,15 @@ export interface components {
             /** Format: int64 */
             ukuran: number;
         };
+        HalamanMatching: {
+            berkas: components["schemas"]["BerkasMatching"][];
+            /** Format: int64 */
+            halaman: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            ukuran: number;
+        };
         HalamanMitra: {
             /** Format: int64 */
             halaman: number;
@@ -992,6 +1306,35 @@ export interface components {
             total: number;
             /** Format: int64 */
             ukuran: number;
+        };
+        HasilAmandemen: {
+            /** Format: uuid */
+            la_id: string;
+            status: string;
+            /** Format: int32 */
+            versi: number;
+        };
+        HasilKandidat: {
+            /** Format: uuid */
+            kandidat_id: string;
+            status: string;
+            /** @description Status berkas sesudah aksi (`diterima_mitra` bila diterima; tetap `matching` bila ditolak). */
+            status_berkas: string;
+        };
+        HasilPenempatan: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** Format: uuid */
+            lowongan_id: string;
+            /** @description Kuota lowongan terisi sehingga lowongan menjadi Penuh. */
+            lowongan_penuh: boolean;
+            /** Format: uuid */
+            penempatan_id: string;
+            /** @description Selalu `ditempatkan` bila berhasil. */
+            status_berkas: string;
+            /** @description Tanggal ISO (YYYY-MM-DD). */
+            tanggal_mulai: string;
+            tanggal_selesai: string;
         };
         HasilSyaratDto: {
             /** @description Penjelasan bila tidak lolos. */
@@ -1002,6 +1345,14 @@ export interface components {
             lolos: boolean;
             nilai_dibaca?: string | null;
             nilai_syarat?: string | null;
+        };
+        HasilTandaTangan: {
+            berlaku: boolean;
+            /** Format: uuid */
+            la_id: string;
+            status: string;
+            /** @description Status berkas sesudah tanda tangan (`la_lengkap` setelah LA pertama berlaku). */
+            status_berkas: string;
         };
         HasilUndang: {
             /** @description Hanya tampil SEKALI di respons ini; tidak disimpan dan tidak dicatat. Serahkan ke PIC lewat jalur aman. */
@@ -1036,6 +1387,36 @@ export interface components {
             status: components["schemas"]["StatusBerkas"];
             status_label: string;
         };
+        KandidatBiro: {
+            /** @description Alasan penolakan atau penarikan. */
+            alasan?: string | null;
+            diajukan_pada: string;
+            /** Format: uuid */
+            id: string;
+            lowongan: string;
+            /** Format: uuid */
+            lowongan_id: string;
+            mitra: string;
+            /** @description diajukan, diterima, ditolak, atau ditarik. */
+            status: string;
+        };
+        /** @description Kandidat sebagaimana dilihat PIC Mitra. Sengaja TANPA IPK, SKS, nilai, dan NIM. */
+        KandidatMitra: {
+            alasan?: string | null;
+            diajukan_pada: string;
+            /** @description CV dan portofolio terbaru; hanya untuk kandidat yang masih diajukan atau diterima. */
+            dokumen: components["schemas"]["DokumenKandidat"][];
+            /** Format: uuid */
+            id: string;
+            lowongan: string;
+            /** Format: uuid */
+            lowongan_id: string;
+            mahasiswa: string;
+            minat?: string | null;
+            motivasi?: string | null;
+            prodi: string;
+            status: string;
+        };
         KomponenRubrik: {
             /**
              * Format: double
@@ -1043,6 +1424,44 @@ export interface components {
              */
             bobot: number;
             nama: string;
+        };
+        LowonganPilihan: {
+            /** Format: uuid */
+            id: string;
+            judul: string;
+            kompetensi?: string | null;
+            /** Format: int32 */
+            kuota: number;
+            lokasi?: string | null;
+            mitra: string;
+            /**
+             * Format: int32
+             * @description Urutan preferensi mahasiswa (1 sampai 3); kosong bila tidak dipilih.
+             */
+            urutan?: number | null;
+        };
+        LowonganRekomendasi: {
+            /** @description Istilah CPL prodi yang muncul di lowongan. */
+            istilah_cpl: string[];
+            /** @description Istilah minat atau motivasi mahasiswa yang muncul di lowongan. */
+            istilah_minat: string[];
+            judul: string;
+            /** Format: int32 */
+            kuota: number;
+            lokasi?: string | null;
+            /** Format: uuid */
+            lowongan_id: string;
+            mitra: string;
+            /**
+             * Format: int32
+             * @description 0 sampai 100. Hanya petunjuk; keputusan di tangan Staf Biro.
+             */
+            skor: number;
+            /**
+             * Format: int32
+             * @description Urutan preferensi bila mahasiswa memilih lowongan ini (1 sampai 3).
+             */
+            urutan_pilihan?: number | null;
         };
         MasukDev: {
             /** @description Email akun contoh, mis. `kaprodi@contoh.upitra.test` (lihat backend/seeds/dev.sql) */
@@ -1121,6 +1540,18 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        PreferensiBerkas: {
+            /** @description Pemilik berkas boleh mengubah preferensi selama berkas Eligible atau Matching. */
+            boleh_ubah: boolean;
+            /** @description Pilihan mahasiswa, urut dari preferensi pertama. */
+            dipilih: components["schemas"]["LowonganPilihan"][];
+            maks: number;
+            /**
+             * @description Lowongan yang bisa dipilih (Dipublikasikan, program yang sama dengan berkas). Hanya diisi untuk pemilik
+             *     yang boleh mengubah.
+             */
+            tersedia: components["schemas"]["LowonganPilihan"][];
+        };
         ProfilMahasiswa: components["schemas"]["DataAkademik"] & {
             nama: string;
             nim: string;
@@ -1160,6 +1591,17 @@ export interface components {
             id: string;
             periode: string;
             skema: string;
+        };
+        RekomendasiBerkas: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** Format: int64 */
+            jumlah_preferensi: number;
+            /** @description Lowongan Dipublikasikan untuk program berkas ini, skor tertinggi lebih dulu. */
+            lowongan: components["schemas"]["LowonganRekomendasi"][];
+            mahasiswa: string;
+            nim: string;
+            prodi: string;
         };
         RingkasanBerkas: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang saat aksi dikirim. */
@@ -1215,6 +1657,13 @@ export interface components {
             status: string;
             status_label: string;
         };
+        RingkasanVersiLa: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            /** Format: int32 */
+            versi: number;
+        };
         Saya: {
             email: string;
             /** Format: uuid */
@@ -1250,6 +1699,19 @@ export interface components {
             semester_minimum?: number | null;
             /** Format: int32 */
             sks_lulus_minimum?: number | null;
+        };
+        /**
+         * @description Tahap antrean Matching. Aksi M5 bersifat `hanya_modul` dan tidak muncul di Inbox, jadi tiap pihak menemukan
+         *     pekerjaannya di sini, disaring cakupan: Kaprodi prodinya, PIC mitra tempat penempatannya.
+         * @enum {string}
+         */
+        TahapMatching: "shortlist" | "penetapan" | "la";
+        TandaTanganLa: {
+            nama: string;
+            peran: string;
+            /** Format: int32 */
+            urutan: number;
+            waktu: string;
         };
         TantanganOtp: {
             /** Format: int32 */
@@ -1305,6 +1767,25 @@ export interface components {
             kode: string;
             /** Format: uuid */
             tantangan_id: string;
+        };
+        VersiLa: {
+            alasan_amandemen?: string | null;
+            berlaku_pada?: string | null;
+            /** @description Anda yang sedang membuka boleh menandatangani sekarang. */
+            boleh_tandatangani: boolean;
+            dibuat_pada: string;
+            /** @description Peran yang berikutnya menandatangani; kosong bila LA sudah Berlaku atau diarsipkan. */
+            giliran?: string | null;
+            /** @description SHA-256 isi (heksadesimal); sama dengan yang tercatat pada setiap tanda tangan. */
+            hash_isi: string;
+            /** Format: uuid */
+            id: string;
+            isi: string;
+            /** @description draf, ttd_mahasiswa, ttd_mitra, berlaku, atau diarsipkan. */
+            status: string;
+            tanda_tangan: components["schemas"]["TandaTanganLa"][];
+            /** Format: int32 */
+            versi: number;
         };
     };
     responses: never;
@@ -1888,6 +2369,246 @@ export interface operations {
             };
         };
     };
+    la_lihat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLa"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    la_amandemen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAmandemen"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilAmandemen"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Staf Biro Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum LA Lengkap atau masih ada versi berjalan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong atau templat tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    preferensi_lihat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferensiBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas di luar cakupan atau peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    preferensi_simpan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPreferensi"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferensiBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum Eligible atau sudah ditempatkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Daftar atau lowongan tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     dokumen_unduh: {
         parameters: {
             query?: never;
@@ -1991,6 +2712,148 @@ export interface operations {
             };
             /** @description Belum masuk */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    kandidat_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID kandidat */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiKandidat"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilKandidat"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan PIC mitra pemilik lowongan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kandidat tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kandidat sudah diputuskan atau berkas bukan Matching */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    la_tandatangani: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID Learning Agreement */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyTandaTangan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilTandaTangan"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan salah satu penandatangan LA ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description LA tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan giliran Anda, LA sudah berlaku, atau penempatan ditutup */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Persetujuan data pribadi belum diberikan */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2257,6 +3120,452 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    matching_daftar: {
+        parameters: {
+            query?: {
+                halaman?: number;
+                ukuran?: number;
+                /** @description Cari nama atau NIM mahasiswa. */
+                cari?: string;
+                /** @description Tahap antrean; bawaan `shortlist`. */
+                tahap?: components["schemas"]["TahapMatching"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanMatching"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak untuk tahap ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    catatan_cpl_lihat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatatanCpl"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak atau di luar prodi Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    catatan_cpl_simpan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyCatatanCpl"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatatanCpl"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Kaprodi prodi mahasiswa ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak berstatus Diterima Mitra */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penjelasan ketidaksesuaian kosong atau terlalu panjang */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    kandidat_per_berkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarKandidatBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    kandidat_shortlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyShortlist"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarKandidatBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak berstatus Matching */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Daftar atau lowongan tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    penempatan_tetapkan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilPenempatan"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Kepala Biro Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak berstatus Diterima Mitra atau sudah punya penempatan aktif */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Syarat penetapan belum terpenuhi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    matching_rekomendasi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RekomendasiBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak berstatus Matching */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    kandidat_untuk_mitra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarKandidatMitra"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan PIC Mitra */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

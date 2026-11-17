@@ -154,6 +154,13 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Pindah tempat (irisan E)** adalah fungsi domain `matching::pindah::pindah_tempat` **tanpa endpoint HTTP**: hanya penanggung jawab kasus yang boleh menutup penempatan, dan modul Kasus (Prompt 13) memanggilnya setelah memeriksa penanggung jawab kasus itu (di sini hanya peran menurut jenis kasus: akademik → Kaprodi, nonakademik → Biro Kemahasiswaan, mitra → Biro Kerja Sama). Dalam satu transaksi: aksi `pindah_tempat` lewat mesin status (alasan wajib), penempatan `ditutup`, LA berlaku diarsipkan, kandidat yang diterima `dibatalkan` (nilai enum baru; hanya `diterima` → `dibatalkan` yang ditambahkan ke trigger), dan lowongan `penuh` kembali `dipublikasikan` bila kuota tersisa dan PKS mitra masih berlaku. Berkas lalu menempuh lagi shortlist, penetapan, dan LA baru (versi 1 untuk penempatan baru); Kaprodi harus mencatat CPL lagi untuk kandidat yang baru. LA yang belum selesai ditandatangani pada penempatan lama dibiarkan, tetapi tidak bisa ditandatangani lagi.
 - **Batasan**: tanda tangan adalah persetujuan elektronik internal (siapa, kapan, hash isi). Integrasi tanda tangan elektronik resmi (layanan M0) belum ada.
 
+## Matching di frontend (M5, irisan F1)
+
+- `GET /api/matching/berkas?tahap=shortlist|penetapan|la` (bawaan `shortlist`, perilaku lama utuh): aksi M5 bersifat `hanya_modul` dan tidak muncul di Inbox, jadi tiap pihak menemukan pekerjaannya di antrean ini, disaring cakupan (Staf dan Kepala semua; Kaprodi hanya prodinya; PIC Mitra hanya penempatan di mitranya). Peran di luar tabel tiap tahap mendapat 403.
+- Halaman `/modul/matching` (F1: daftar Learning Agreement menunggu tanda tangan, dengan penanda giliran Anda). Kartu **Preferensi lowongan** (mahasiswa Eligible atau Matching) dan kartu **Learning Agreement** (tanda tangan sesuai giliran, persetujuan data pribadi bagi mahasiswa) berada di halaman berkas yang sudah ada. Frontend hanya mengirim data dan aksi, tidak pernah status; tombol hanya petunjuk, server tetap memeriksa.
+- Menyusul di F2: panel shortlist (Staf, Kepala), tab Kandidat (PIC), catatan CPL (Kaprodi), tombol Tetapkan penempatan (Kepala), dan amandemen LA (Staf).
+- Pemeriksaan visual dengan database sekali pakai `immersion_e2e` (setelah `npm run e2e:siapkan`) dan data uji yang digerakkan lewat API sungguhan.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

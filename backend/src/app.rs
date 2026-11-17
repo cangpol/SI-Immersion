@@ -188,6 +188,7 @@ impl Status {
         pref::PreferensiBerkas,
         pref::BodyPreferensi,
         rek::BerkasMatching,
+        rek::TahapMatching,
         rek::HalamanMatching,
         rek::LowonganRekomendasi,
         rek::RekomendasiBerkas,

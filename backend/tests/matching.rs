@@ -2927,3 +2927,131 @@ async fn basis_data_hanya_mengizinkan_diterima_menjadi_dibatalkan(pool: PgPool) 
     .await
     .is_ok());
 }
+
+// ============================================================ antrean per tahap (irisan F)
+
+async fn antrean(d: &Dunia, sesi: &Sesi, tahap: &str) -> common::Respons {
+    panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/matching/berkas?tahap={tahap}"),
+        sesi,
+        None,
+    )
+    .await
+}
+
+fn ids(j: &Value) -> Vec<String> {
+    j["berkas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[sqlx::test]
+async fn antrean_tahap_hanya_untuk_peran_yang_berhak_dan_tersaring_cakupan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let (_, pic_b) = mitra_b(&d).await;
+    let ky = kaprodi_y(&d).await;
+
+    // Bawaan tetap shortlist: berkas Matching, hanya Staf dan Kepala (perilaku lama tidak berubah).
+    let m = berkas_untuk(&d, id_pengguna(&d.pool, "budi@uji.test").await, "matching").await;
+    let r = panggil(&d.pool, "GET", "/api/matching/berkas", &d.staf, None).await;
+    assert_eq!(ids(&r.json()), [m.to_string()]);
+    for sesi in [&d.kaprodi_x, &d.pic_a, &d.ani] {
+        assert_eq!(antrean(&d, sesi, "shortlist").await.status, 403);
+    }
+    // Tahap tidak dikenal ditolak.
+    let r = antrean(&d, &d.staf, "lain").await;
+    assert!(r.status == 400 || r.status == 422, "{}", r.status);
+
+    // Tahap penetapan: berkas Diterima Mitra dengan lowongan, mitra, dan status catatan CPL.
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    for sesi in [&d.staf, &d.kepala, &d.kaprodi_x] {
+        let r = antrean(&d, sesi, "penetapan").await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+        let j = r.json();
+        assert_eq!(ids(&j), [b.to_string()]);
+        assert_eq!(j["berkas"][0]["lowongan"], "Analis Data");
+        assert_eq!(j["berkas"][0]["mitra"], "PT Alfa");
+        assert_eq!(j["berkas"][0]["catatan_cpl"], Value::Null);
+        assert_eq!(j["total"], 1);
+    }
+    // Kaprodi prodi lain tidak melihat berkas ini; PIC dan mahasiswa tidak berhak.
+    assert_eq!(ids(&antrean(&d, &ky, "penetapan").await.json()).len(), 0);
+    for sesi in [&d.pic_a, &d.ani] {
+        assert_eq!(antrean(&d, sesi, "penetapan").await.status, 403);
+    }
+    catat_cpl(&d, &d.kaprodi_x, b, false, Some("Tidak relevan")).await;
+    let j = antrean(&d, &d.kepala, "penetapan").await.json();
+    assert_eq!(j["berkas"][0]["catatan_cpl"], false);
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+    let j = antrean(&d, &d.kepala, "penetapan").await.json();
+    assert_eq!(j["berkas"][0]["catatan_cpl"], true);
+    // Pencarian bekerja.
+    let r = panggil(
+        &d.pool,
+        "GET",
+        "/api/matching/berkas?tahap=penetapan&cari=tidak-ada",
+        &d.staf,
+        None,
+    )
+    .await;
+    assert_eq!(r.json()["total"], 0);
+
+    // Tahap LA: berkas Ditempatkan, dengan status LA dan peran yang berikutnya menandatangani.
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 200);
+    assert_eq!(
+        ids(&antrean(&d, &d.kepala, "penetapan").await.json()).len(),
+        0,
+        "yang sudah ditetapkan keluar dari tahap penetapan"
+    );
+    for sesi in [&d.staf, &d.kepala, &d.kaprodi_x, &d.pic_a] {
+        let r = antrean(&d, sesi, "la").await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+        let j = r.json();
+        assert_eq!(ids(&j), [b.to_string()]);
+        assert_eq!(j["berkas"][0]["la_status"], "draf");
+        assert_eq!(j["berkas"][0]["la_giliran"], "mahasiswa");
+        assert_eq!(j["berkas"][0]["mitra"], "PT Alfa");
+    }
+    // PIC mitra lain dan Kaprodi prodi lain tidak melihatnya; mahasiswa tidak berhak.
+    for sesi in [&pic_b, &ky] {
+        assert_eq!(ids(&antrean(&d, sesi, "la").await.json()).len(), 0);
+    }
+    assert_eq!(antrean(&d, &d.ani, "la").await.status, 403);
+    // PIC mitra tidak boleh membuka tahap penetapan atau shortlist (tidak ada urusannya dengan CPL).
+    assert_eq!(antrean(&d, &pic_b, "penetapan").await.status, 403);
+
+    // Giliran berpindah sesuai tanda tangan; setelah selesai berkas keluar dari antrean.
+    let la = la_dari(&d.pool, b).await;
+    assert_eq!(ttd(&d, &d.ani, la, Some(true)).await.status, 200);
+    let j = antrean(&d, &d.pic_a, "la").await.json();
+    assert_eq!(j["berkas"][0]["la_giliran"], "pic_mitra");
+    assert_eq!(ttd(&d, &d.pic_a, la, None).await.status, 200);
+    let j = antrean(&d, &d.kaprodi_x, "la").await.json();
+    assert_eq!(j["berkas"][0]["la_giliran"], "kaprodi");
+    assert_eq!(ttd(&d, &d.kaprodi_x, la, None).await.status, 200);
+    assert_eq!(
+        antrean(&d, &d.kaprodi_x, "la").await.json()["total"],
+        0,
+        "LA lengkap tanpa amandemen tidak menunggu siapa pun"
+    );
+
+    // Amandemen berjalan membuat berkas La Lengkap muncul lagi.
+    let r = panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/berkas/{b}/la/amandemen"),
+        &d.staf,
+        Some(json!({ "alasan": "Ganti mentor" })),
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    let j = antrean(&d, &d.pic_a, "la").await.json();
+    assert_eq!(ids(&j), [b.to_string()]);
+    assert_eq!(j["berkas"][0]["la_status"], "draf");
+    assert_eq!(j["berkas"][0]["la_giliran"], "mahasiswa");
+}

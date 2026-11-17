@@ -299,3 +299,81 @@ describe("Berkas bagi peninjau", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("di luar cakupan akses Anda");
   });
 });
+
+describe("Berkas: kartu Matching (preferensi dan Learning Agreement)", () => {
+  const PREFERENSI = { boleh_ubah: true, maks: 3, dipilih: [], tersedia: [{ id: "l1", judul: "Analis Data", mitra: "PT Alfa", lokasi: "Jakarta", kompetensi: "Python", kuota: 2, urutan: null }] };
+  const LA = {
+    ada: true,
+    berkas_id: "b1",
+    versi: [{ id: "la1", versi: 1, status: "draf" }],
+    terbaru: {
+      id: "la1",
+      versi: 1,
+      status: "draf",
+      isi: "Isi LA",
+      hash_isi: "a".repeat(64),
+      alasan_amandemen: null,
+      tanda_tangan: [],
+      giliran: "mahasiswa",
+      boleh_tandatangani: true,
+      dibuat_pada: "2026-11-17T03:00:00Z",
+      berlaku_pada: null,
+    },
+  };
+  const SAYA_PIC = { ...SAYA_BASE, nama: "PIC Alfa", peran: [{ peran: "pic_mitra", cakupan: { jenis: "mitra", mitra_id: "m1" } }], menu: ["matching"] };
+
+  it("mahasiswa Eligible melihat kartu Preferensi lowongan, bukan Learning Agreement", async () => {
+    const panggilan = pasangServer(
+      dasar(SAYA_MAHASISWA, {
+        "GET /api/pendaftaran/saya": () => Response.json({ ...PENDAFTARAN_SAYA, berkas_id: "b1" }),
+        "GET /api/berkas/b1": () => Response.json(berkas({ status: "eligible", status_label: "Eligible", aksi_tersedia: [] }, { boleh_ubah: false })),
+        "GET /api/berkas/b1/preferensi": () => Response.json(PREFERENSI),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas");
+    expect(await screen.findByRole("heading", { name: "Preferensi lowongan" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Pilih Analis Data" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Learning Agreement" })).toBeNull();
+    expect(panggilan.some((p) => p.path === "/api/berkas/b1/la")).toBe(false);
+  });
+
+  it("berkas Draf tidak memuat preferensi maupun LA dari server", async () => {
+    const panggilan = pasangServer(
+      dasar(SAYA_MAHASISWA, {
+        "GET /api/pendaftaran/saya": () => Response.json({ ...PENDAFTARAN_SAYA, berkas_id: "b1" }),
+        "GET /api/berkas/b1": () => Response.json(berkas()),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas");
+    await screen.findByRole("heading", { level: 1, name: "Daftar Immersion" });
+    expect(screen.queryByRole("heading", { name: "Preferensi lowongan" })).toBeNull();
+    expect(panggilan.some((p) => p.path.endsWith("/preferensi") || p.path.endsWith("/la"))).toBe(false);
+  });
+
+  it("mahasiswa yang sudah Ditempatkan melihat Learning Agreement dengan tombol tanda tangan", async () => {
+    pasangServer(
+      dasar(SAYA_MAHASISWA, {
+        "GET /api/pendaftaran/saya": () => Response.json({ ...PENDAFTARAN_SAYA, berkas_id: "b1" }),
+        "GET /api/berkas/b1": () => Response.json(berkas({ status: "ditempatkan", status_label: "Ditempatkan", aksi_tersedia: [] }, { boleh_ubah: false })),
+        "GET /api/berkas/b1/la": () => Response.json(LA),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas");
+    expect(await screen.findByRole("heading", { name: "Learning Agreement" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tanda tangani" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Preferensi lowongan" })).toBeNull();
+  });
+
+  it("PIC Mitra (tanpa akses data pendaftaran) tetap melihat Learning Agreement penempatan mitranya", async () => {
+    pasangServer(
+      dasar(SAYA_PIC, {
+        "GET /api/berkas/b1": () => Response.json(berkas({ status: "ditempatkan", status_label: "Ditempatkan", aksi_tersedia: [] }, null)),
+        "GET /api/berkas/b1/la": () => Response.json({ ...LA, terbaru: { ...LA.terbaru, giliran: "pic_mitra", status: "ttd_mahasiswa", boleh_tandatangani: true } }),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("heading", { name: "Learning Agreement" })).toBeInTheDocument();
+    expect(screen.getByText("Peran Anda tidak mencakup data pendaftaran mahasiswa pada berkas ini.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tanda tangani" })).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, m.nama AS mahasiswa, m.nim, pr.nama AS prodi, sk.nama AS \"skema?\",\n                  (SELECT count(*) FROM preferensi p WHERE p.berkas_id = b.id) AS \"jumlah_preferensi!\",\n                  to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  l.judul AS \"lowongan?\", mt.nama AS \"mitra?\", cc.sesuai AS \"catatan_cpl?\", la.status::text AS \"la_status?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           LEFT JOIN program pg ON pg.id = b.program_id\n           LEFT JOIN skema sk ON sk.id = pg.skema_id\n           LEFT JOIN kandidat kd ON kd.berkas_id = b.id AND kd.status = 'diterima'\n           LEFT JOIN penempatan pn ON pn.berkas_id = b.id AND pn.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = COALESCE(pn.lowongan_id, kd.lowongan_id)\n           LEFT JOIN mitra mt ON mt.id = l.mitra_id\n           LEFT JOIN catatan_cpl cc ON cc.berkas_id = b.id AND cc.kandidat_id = kd.id\n           LEFT JOIN LATERAL (SELECT la.status FROM learning_agreement la WHERE la.penempatan_id = pn.id\n                              ORDER BY la.versi DESC LIMIT 1) la ON true\n           WHERE b.status::text = ANY($1)\n             AND ($2::text IS NULL OR m.nama ILIKE $2 OR m.nim ILIKE $2)\n             AND ($3 OR m.prodi_id = ANY($4) OR l.mitra_id = ANY($5))\n             AND (NOT $6 OR b.status = 'ditempatkan' OR la.status IN ('draf', 'ttd_mahasiswa', 'ttd_mitra'))\n           ORDER BY b.status_sejak, b.id LIMIT $7 OFFSET $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "prodi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "skema?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "jumlah_preferensi!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "status_sejak!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "lowongan?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "mitra?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "catatan_cpl?",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "la_status?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text",
+        "Bool",
+        "UuidArray",
+        "UuidArray",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "91e85ed795c229d586a26a0454ff3d3ebd8d1ba027ea8f8e9afc65259b45cab5"
+}

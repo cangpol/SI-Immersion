@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           LEFT JOIN kandidat kd ON kd.berkas_id = b.id AND kd.status = 'diterima'\n           LEFT JOIN penempatan pn ON pn.berkas_id = b.id AND pn.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = COALESCE(pn.lowongan_id, kd.lowongan_id)\n           LEFT JOIN LATERAL (SELECT la.status FROM learning_agreement la WHERE la.penempatan_id = pn.id\n                              ORDER BY la.versi DESC LIMIT 1) la ON true\n           WHERE b.status::text = ANY($1)\n             AND ($2::text IS NULL OR m.nama ILIKE $2 OR m.nim ILIKE $2)\n             AND ($3 OR m.prodi_id = ANY($4) OR l.mitra_id = ANY($5))\n             AND (NOT $6 OR b.status = 'ditempatkan' OR la.status IN ('draf', 'ttd_mahasiswa', 'ttd_mitra'))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text",
+        "Bool",
+        "UuidArray",
+        "UuidArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d0051059bf402017fc3402b1de87db3a959d674271b21fa2f3b104e8df84e4a6"
+}
