@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/api/aturan-skema/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Satu Aturan Skema beserta isinya. */
+        get: operations["lihat_aturan"];
+        /** Mengganti isi Aturan Skema yang belum terkunci. Yang sudah terkunci ditolak (409). */
+        put: operations["ubah_aturan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/dev/masuk": {
         parameters: {
             query?: never;
@@ -174,6 +192,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/periode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar periode, terbaru di atas. */
+        get: operations["daftar_periode"];
+        put?: never;
+        /** Membuat periode (angkatan) baru. */
+        post: operations["buat_periode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/periode/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mengubah nama dan tanggal periode. Status periode tidak diubah dari sini. */
+        put: operations["ubah_periode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Program per skema, opsional disaring per periode. */
+        get: operations["daftar_program"];
+        put?: never;
+        /** Membuka satu Program (satu skema pada satu periode) beserta Aturan Skema awalnya, dalam satu transaksi. */
+        post: operations["buat_program"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/program/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mengubah kuota. Hanya selama Program belum dibuka. */
+        put: operations["ubah_program"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ready": {
         parameters: {
             query?: never;
@@ -208,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Empat skema (data tetap). */
+        get: operations["daftar_skema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -222,6 +327,19 @@ export interface components {
             aksi: string;
             ke_status: components["schemas"]["StatusBerkas"];
             wajib_alasan: boolean;
+        };
+        AturanDto: {
+            /** @description Waktu penguncian (UTC, ISO 8601); kosong bila masih dapat diubah. */
+            dikunci_pada?: string | null;
+            /** Format: uuid */
+            id: string;
+            isi: components["schemas"]["IsiAturan"];
+            /** Format: uuid */
+            periode_id: string;
+            /** Format: uuid */
+            skema_id: string;
+            /** Format: int32 */
+            versi: number;
         };
         /** @description Isi permintaan aksi. Sengaja TANPA field status: klien hanya mengirim aksi. */
         BodyAksi: {
@@ -238,6 +356,30 @@ export interface components {
             kode: string;
             /** @description Penjelasan untuk pengguna. */
             pesan: string;
+        };
+        BodyKuota: {
+            /** Format: int32 */
+            kuota: number;
+        };
+        BodyPeriode: {
+            nama: string;
+            /** @description YYYY-MM-DD */
+            tanggal_buka: string;
+            tanggal_tutup: string;
+        };
+        BodyProgramBaru: {
+            /** Format: int32 */
+            kuota: number;
+            /** Format: uuid */
+            periode_id: string;
+            /**
+             * Format: uuid
+             * @description Salin isi aturan dari versi sebelumnya (periode lain, skema yang sama). Versi baru = versi tertinggi + 1.
+             *     Kosong: aturan kosong versi 1 (atau versi berikutnya bila skema ini sudah pernah punya aturan).
+             */
+            salin_dari_aturan_id?: string | null;
+            /** Format: uuid */
+            skema_id: string;
         };
         /** @description Cakupan satu peran. `Global` = tidak dibatasi prodi/fakultas/mitra (peran tingkat universitas). */
         Cakupan: {
@@ -258,6 +400,8 @@ export interface components {
             /** Format: uuid */
             nilai: string;
         };
+        /** @enum {string} */
+        Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         HalamanInbox: {
             /** Format: int64 */
             halaman: number;
@@ -272,11 +416,32 @@ export interface components {
             /** Format: int64 */
             ukuran: number;
         };
+        IsiAturan: {
+            /** @description Jenis dokumen yang wajib diunggah saat mengajukan, mis. `cv`, `portofolio`. */
+            dokumen_wajib?: string[];
+            jenis_laporan?: components["schemas"]["JenisLaporan"][];
+            /** @description Kosong selama masih disusun; bila diisi, bobotnya harus berjumlah 100. */
+            rubrik?: components["schemas"]["KomponenRubrik"][];
+            syarat_eligibilitas?: components["schemas"]["SyaratEligibilitas"];
+            templat_la?: string | null;
+        };
+        JenisLaporan: {
+            frekuensi: components["schemas"]["Frekuensi"];
+            nama: string;
+        };
         JumlahPerStatus: {
             /** Format: int64 */
             jumlah: number;
             status: components["schemas"]["StatusBerkas"];
             status_label: string;
+        };
+        KomponenRubrik: {
+            /**
+             * Format: double
+             * @description Persen. Seluruh komponen harus berjumlah 100.
+             */
+            bobot: number;
+            nama: string;
         };
         MasukDev: {
             /** @description Email akun contoh, mis. `kaprodi@contoh.upitra.test` (lihat backend/seeds/dev.sql) */
@@ -295,6 +460,34 @@ export interface components {
         PeranBerlaku: {
             cakupan: components["schemas"]["Cakupan"];
             peran: components["schemas"]["Peran"];
+        };
+        PeriodeDto: {
+            /** Format: uuid */
+            id: string;
+            nama: string;
+            status: string;
+            /** @description YYYY-MM-DD */
+            tanggal_buka: string;
+            tanggal_tutup: string;
+        };
+        ProgramDto: {
+            /** Format: uuid */
+            aturan_skema_id: string;
+            /** @description Terkunci setelah Gate Program Readiness lolos; tidak dapat diubah lagi. */
+            aturan_terkunci: boolean;
+            /** Format: int32 */
+            aturan_versi: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            kuota: number;
+            /** Format: uuid */
+            periode_id: string;
+            skema: string;
+            /** Format: uuid */
+            skema_id: string;
+            skema_jenis: string;
+            status: string;
         };
         RingkasanBerkas: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang saat aksi dikirim. */
@@ -331,6 +524,12 @@ export interface components {
             peran: components["schemas"]["PeranBerlaku"][];
             tipe: string;
         };
+        SkemaDto: {
+            /** Format: uuid */
+            id: string;
+            jenis: string;
+            nama: string;
+        };
         /**
          * @description Cermin ENUM `status_berkas` di PostgreSQL (urutan status: lihat spesifikasi "State machine tiap entitas").
          * @enum {string}
@@ -339,6 +538,17 @@ export interface components {
         StatusLayanan: {
             /** @description `sehat` atau `siap` */
             status: string;
+        };
+        SyaratEligibilitas: {
+            /**
+             * Format: double
+             * @description 0 sampai 4. Ditulis dengan titik di JSON, ditampilkan dengan koma.
+             */
+            ipk_minimum?: number | null;
+            /** Format: int32 */
+            semester_minimum?: number | null;
+            /** Format: int32 */
+            sks_lulus_minimum?: number | null;
         };
         TantanganOtp: {
             /** Format: int32 */
@@ -381,6 +591,101 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    lihat_aturan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AturanDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ubah_aturan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IsiAturan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AturanDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aturan sudah terkunci */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     masuk_dev: {
         parameters: {
             query?: never;
@@ -748,6 +1053,273 @@ export interface operations {
             };
         };
     };
+    daftar_periode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodeDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    buat_periode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPeriode"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodeDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nama periode sudah dipakai */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ubah_periode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPeriode"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodeDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    daftar_program: {
+        parameters: {
+            query?: {
+                periode_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    buat_program: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyProgramBaru"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Skema ini sudah punya Program di periode tersebut */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ubah_program: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyKuota"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program sudah dibuka */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     siap: {
         parameters: {
             query?: never;
@@ -794,6 +1366,33 @@ export interface operations {
             };
             /** @description Belum masuk */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    daftar_skema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkemaDto"][];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

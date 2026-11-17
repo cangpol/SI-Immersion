@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT skema_id, periode_id, syarat_eligibilitas, dokumen_wajib, templat_la, jenis_laporan, rubrik\n                 FROM aturan_skema WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "skema_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "syarat_eligibilitas",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "dokumen_wajib",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "templat_la",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "jenis_laporan",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "rubrik",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "de65d53bddfdfd3295f8bea24778c46412240097d1678104181be0117cf1cdc3"
+}

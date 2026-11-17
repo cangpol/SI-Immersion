@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE aturan_skema\n         SET syarat_eligibilitas = $2, dokumen_wajib = $3, templat_la = $4, jenis_laporan = $5, rubrik = $6\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "da1cdc3baf9bfec1fe29d2b7fa5c1ec2cf918dbad991f0ad781b538a586ad706"
+}

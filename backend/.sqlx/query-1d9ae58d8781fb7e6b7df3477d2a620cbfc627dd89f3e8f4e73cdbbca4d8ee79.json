@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.periode_id, p.skema_id, s.nama AS skema, s.jenis::text AS \"skema_jenis!\",\n                  p.kuota, p.status::text AS \"status!\", p.aturan_skema_id, a.versi AS aturan_versi,\n                  a.dikunci_pada IS NOT NULL AS \"terkunci!\"\n           FROM program p\n           JOIN skema s ON s.id = p.skema_id\n           JOIN aturan_skema a ON a.id = p.aturan_skema_id\n           WHERE ($1::uuid IS NULL OR p.periode_id = $1)\n           ORDER BY s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "skema_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "skema_jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "kuota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "aturan_skema_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "aturan_versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "terkunci!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1d9ae58d8781fb7e6b7df3477d2a620cbfc627dd89f3e8f4e73cdbbca4d8ee79"
+}

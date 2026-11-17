@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE aturan_skema SET dikunci_pada = now() WHERE periode_id = $1 AND dikunci_pada IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f1984853a7097914901dbae631dc1e6e6f6ae89466e9c70b77f603231ef7b05f"
+}

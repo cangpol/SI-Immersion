@@ -54,3 +54,12 @@ pub fn wajib_peran(pengguna: &Pengguna, diizinkan: &[Peran]) -> Result<(), Galat
         ))
     }
 }
+
+/// Peran (dari `diizinkan`) yang dipakai pelaku untuk sebuah aksi; dicatat di jejak audit.
+pub fn peran_pemakai(pengguna: &Pengguna, diizinkan: &[Peran]) -> Option<Peran> {
+    pengguna
+        .peran
+        .iter()
+        .map(|p| p.peran)
+        .find(|p| diizinkan.contains(p))
+}

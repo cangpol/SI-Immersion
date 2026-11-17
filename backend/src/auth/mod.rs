@@ -18,7 +18,7 @@ use axum::{
 };
 
 pub use cakupan::{muat_objek_berkas, wajib_dalam_cakupan, ObjekBerkas};
-pub use pengguna::{wajib_peran, Pengguna};
+pub use pengguna::{peran_pemakai, wajib_peran, Pengguna};
 pub use peran::{Cakupan, Peran, PeranBerlaku};
 
 use crate::{app::Status, config::Konfigurasi, middleware::dengan_pembatas};

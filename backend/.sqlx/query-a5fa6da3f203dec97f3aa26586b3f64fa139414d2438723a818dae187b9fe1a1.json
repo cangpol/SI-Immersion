@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE periode SET nama = $2, tanggal_buka = $3, tanggal_tutup = $4 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a5fa6da3f203dec97f3aa26586b3f64fa139414d2438723a818dae187b9fe1a1"
+}

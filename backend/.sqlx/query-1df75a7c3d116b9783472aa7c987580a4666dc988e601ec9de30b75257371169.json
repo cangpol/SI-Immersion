@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, skema_id, periode_id, versi, syarat_eligibilitas, dokumen_wajib, templat_la, jenis_laporan, rubrik,\n                  to_char(dikunci_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS dikunci_pada\n           FROM aturan_skema WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "skema_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "syarat_eligibilitas",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "dokumen_wajib",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "templat_la",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "jenis_laporan",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "rubrik",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "dikunci_pada",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1df75a7c3d116b9783472aa7c987580a4666dc988e601ec9de30b75257371169"
+}

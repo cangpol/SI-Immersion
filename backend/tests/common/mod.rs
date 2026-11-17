@@ -12,6 +12,10 @@ use immersion_backend::config::Konfigurasi;
 use tower::ServiceExt;
 use tracing_subscriber::fmt::MakeWriter;
 
+pub mod http;
+#[allow(unused_imports)]
+pub use http::{panggil, pengguna_dengan_sesi, Sesi};
+
 /// Memasang subscriber global yang membuang keluaran. Tanpa ini, tes yang berjalan paralel dapat membuat
 /// Callsite `tracing` tersimpan sebagai "tidak diminati" sebelum tes penangkap log memasang subscriber-nya,
 /// sehingga log yang diperiksa tes hilang secara acak.

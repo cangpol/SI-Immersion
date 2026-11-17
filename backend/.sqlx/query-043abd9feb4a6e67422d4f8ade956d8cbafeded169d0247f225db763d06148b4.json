@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO aturan_skema (skema_id, periode_id, versi, syarat_eligibilitas, dokumen_wajib, templat_la, jenis_laporan, rubrik)\n           VALUES ($1, $2,\n                   COALESCE((SELECT max(versi) FROM aturan_skema WHERE skema_id = $1), 0) + 1,\n                   $3, $4, $5, $6, $7)\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "043abd9feb4a6e67422d4f8ade956d8cbafeded169d0247f225db763d06148b4"
+}

@@ -33,6 +33,10 @@ use crate::{
         berkas::{self, BodyAksi, RingkasanBerkas},
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
+        program::{
+            self, aturan as aturan_skema, AturanDto, BodyKuota, BodyPeriode, BodyProgramBaru,
+            PeriodeDto, ProgramDto, SkemaDto,
+        },
     },
     workflow::{AksiTersedia, StatusBerkas},
 };
@@ -84,6 +88,15 @@ impl Status {
         berkas::lihat,
         berkas::jalankan,
         inbox::inbox,
+        program::daftar_skema,
+        program::daftar_periode,
+        program::buat_periode,
+        program::ubah_periode,
+        program::daftar_program,
+        program::buat_program,
+        program::ubah_program,
+        program::lihat_aturan,
+        program::ubah_aturan,
     ),
     components(schemas(
         StatusLayanan,
@@ -101,6 +114,18 @@ impl Status {
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
+        SkemaDto,
+        PeriodeDto,
+        BodyPeriode,
+        ProgramDto,
+        BodyProgramBaru,
+        BodyKuota,
+        AturanDto,
+        aturan_skema::IsiAturan,
+        aturan_skema::SyaratEligibilitas,
+        aturan_skema::JenisLaporan,
+        aturan_skema::KomponenRubrik,
+        aturan_skema::Frekuensi,
         AksiTersedia,
         StatusBerkas,
         crate::workflow::Aksi,
@@ -130,6 +155,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(auth::rute(&konfig))
         .merge(berkas::rute())
         .merge(inbox::rute())
+        .merge(program::rute())
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
         .fallback(tidak_ditemukan)

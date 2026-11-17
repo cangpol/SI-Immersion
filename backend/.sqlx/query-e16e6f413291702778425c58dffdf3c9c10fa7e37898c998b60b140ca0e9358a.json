@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, nama, to_char(tanggal_buka, 'YYYY-MM-DD') AS \"buka!\",\n                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS \"tutup!\", status::text AS \"status!\"\n           FROM periode WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "buka!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "tutup!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "e16e6f413291702778425c58dffdf3c9c10fa7e37898c998b60b140ca0e9358a"
+}

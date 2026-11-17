@@ -3,6 +3,8 @@ import { HalamanMasuk } from "../features/auth/HalamanMasuk";
 import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
 import { HalamanModul } from "../features/modul/HalamanModul";
+import { HalamanAturan } from "../features/program/HalamanAturan";
+import { HalamanProgram } from "../features/program/HalamanProgram";
 import { Layout } from "./Layout";
 
 export const router = createBrowserRouter([
@@ -12,6 +14,8 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: "/", element: <HalamanBeranda /> },
+      { path: "/modul/program", element: <HalamanProgram /> },
+      { path: "/modul/program/aturan/:id", element: <HalamanAturan /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],
   },
