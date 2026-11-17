@@ -1,10 +1,32 @@
-use axum::{http::HeaderValue, routing::get, Json, Router};
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    body::Body,
+    http::{header, HeaderName, Method, Request},
+    middleware::{from_fn, from_fn_with_state},
+    routing::get,
+    Json, Router,
+};
 use sqlx::PgPool;
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
+use tower_http::{
+    catch_panic::CatchPanicLayer,
+    cors::{AllowOrigin, CorsLayer},
+    limit::RequestBodyLimitLayer,
+    trace::{DefaultOnResponse, TraceLayer},
+};
+use tracing::Level;
 use utoipa::OpenApi;
 
 use crate::{
-    error::GalatApi,
+    audit,
+    config::Konfigurasi,
+    error::{BodyGalat, GalatApi},
+    konteks::KonteksPermintaan,
+    middleware::{
+        galat_pembatas_laju, header_keamanan, konteks_permintaan, normalisasi_galat, KunciIp,
+        X_REQUEST_ID,
+    },
     modules::kesehatan::{self, StatusLayanan},
 };
 
@@ -17,7 +39,7 @@ pub struct Status {
 #[openapi(
     info(title = "Portal Immersion UPITRA", version = "0.1.0"),
     paths(kesehatan::sehat, kesehatan::siap),
-    components(schemas(StatusLayanan, GalatApi))
+    components(schemas(StatusLayanan, BodyGalat))
 )]
 pub struct DokumenApi;
 
@@ -25,15 +47,87 @@ async fn openapi() -> Json<utoipa::openapi::OpenApi> {
     Json(DokumenApi::openapi())
 }
 
-pub fn bangun_router(status: Status, cors_origin: Option<&str>) -> Router {
-    let mut router = Router::new()
-        .merge(kesehatan::rute())
-        .route("/api/openapi.json", get(openapi))
-        .with_state(status)
-        .layer(TraceLayer::new_for_http());
+async fn tidak_ditemukan() -> GalatApi {
+    GalatApi::dari_status(axum::http::StatusCode::NOT_FOUND)
+}
 
-    if let Some(origin) = cors_origin.and_then(|o| o.parse::<HeaderValue>().ok()) {
-        router = router.layer(CorsLayer::new().allow_origin(origin));
-    }
+pub fn bangun_router(status: Status, konfig: &Konfigurasi) -> Router {
+    rakit(status, konfig, Router::new())
+}
+
+/// Merakit router + seluruh middleware. `tambahan` dipakai tes untuk memasang rute uji
+/// yang melewati middleware yang sama persis dengan produksi; produksi memanggil `bangun_router`.
+pub fn rakit(status: Status, konfig: &Konfigurasi, tambahan: Router<Status>) -> Router {
+    let db = status.db.clone();
+
+    let router = Router::new()
+        .merge(kesehatan::rute())
+        .route("/api/docs/openapi.json", get(openapi))
+        .merge(tambahan)
+        .fallback(tidak_ditemukan)
+        .with_state(status);
+
+    // Pembatas laju per IP: ember berisi `batas` permintaan, terisi ulang merata sepanjang satu menit.
+    let batas = konfig.batas_laju_per_menit;
+    let pembatas = GovernorConfigBuilder::default()
+        .period(Duration::from_secs_f64(60.0 / f64::from(batas)))
+        .burst_size(batas)
+        .key_extractor(KunciIp {
+            percaya_proxy: konfig.percaya_proxy,
+        })
+        .finish()
+        .expect("RATE_LIMIT_PER_MENIT sudah divalidasi minimal 1");
+    let pembatas = Arc::new(pembatas);
+    let limiter = pembatas.limiter().clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            limiter.retain_recent();
+        }
+    });
+
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate({
+            let sah = konfig.frontend_origin.clone();
+            move |asal, _| *asal == sah
+        }))
+        .allow_credentials(true)
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            HeaderName::from_static("x-csrf-token"),
+            X_REQUEST_ID,
+        ])
+        .expose_headers([X_REQUEST_ID, header::RETRY_AFTER])
+        .max_age(Duration::from_secs(600));
+
+    let jejak = TraceLayer::new_for_http()
+        .make_span_with(|req: &Request<Body>| {
+            let id = req
+                .extensions()
+                .get::<KonteksPermintaan>()
+                .map(|k| k.id_permintaan.as_str())
+                .unwrap_or("-");
+            // Hanya path, tanpa query string (bisa memuat token).
+            tracing::info_span!("http", id_permintaan = %id, metode = %req.method(), path = %req.uri().path())
+        })
+        .on_response(DefaultOnResponse::new().level(Level::INFO));
+
+    // Urutan: yang ditulis terakhir adalah yang terluar.
     router
+        .layer(from_fn_with_state(db, audit::jaga_audit_mutasi))
+        .layer(CatchPanicLayer::new())
+        .layer(RequestBodyLimitLayer::new(konfig.maks_body_byte))
+        .layer(GovernorLayer::new(pembatas).error_handler(galat_pembatas_laju))
+        .layer(jejak)
+        .layer(from_fn(normalisasi_galat))
+        .layer(cors)
+        .layer(from_fn_with_state(konfig.hsts_aktif, header_keamanan))
+        .layer(from_fn_with_state(konfig.percaya_proxy, konteks_permintaan))
 }

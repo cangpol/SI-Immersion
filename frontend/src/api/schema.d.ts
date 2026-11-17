@@ -42,9 +42,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Format galat API: `{ "kode": "...", "pesan": "..." }`. */
-        GalatApi: {
+        /**
+         * @description Isi semua respons galat API: `{ "kode": "...", "pesan": "..." }`.
+         *     Pesan berbahasa Indonesia dan menjelaskan cara memperbaiki.
+         */
+        BodyGalat: {
+            /** @description Kode stabil untuk dibaca program, snake_case. */
             kode: string;
+            /** @description Penjelasan untuk pengguna. */
             pesan: string;
         };
         StatusLayanan: {
@@ -101,7 +106,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GalatApi"];
+                    "application/json": components["schemas"]["BodyGalat"];
                 };
             };
         };

@@ -1,30 +1,207 @@
-use axum::{http::StatusCode, response::IntoResponse, response::Response, Json};
-use serde::Serialize;
+use axum::{
+    extract::{rejection::JsonRejection, FromRequest, Request},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::{de::DeserializeOwned, Serialize};
 use utoipa::ToSchema;
 
-/// Format galat API: `{ "kode": "...", "pesan": "..." }`.
+/// Isi semua respons galat API: `{ "kode": "...", "pesan": "..." }`.
+/// Pesan berbahasa Indonesia dan menjelaskan cara memperbaiki.
 #[derive(Debug, Serialize, ToSchema)]
-pub struct GalatApi {
+pub struct BodyGalat {
+    /// Kode stabil untuk dibaca program, snake_case.
     pub kode: String,
+    /// Penjelasan untuk pengguna.
     pub pesan: String,
-    #[serde(skip)]
-    #[schema(ignore)]
-    pub status: u16,
+}
+
+/// Satu-satunya tipe galat yang boleh keluar dari handler.
+#[derive(Debug)]
+pub enum GalatApi {
+    PermintaanTidakValid(String),
+    BelumMasuk,
+    Dilarang(String),
+    TidakDitemukan(String),
+    MetodeTidakDiizinkan,
+    Konflik(String),
+    IsiTerlaluBesar,
+    JenisIsiTidakDidukung,
+    DataTidakValid(String),
+    TerlaluBanyakPermintaan,
+    Internal,
+    DbTidakSiap,
+    LayananTidakTersedia,
 }
 
 impl GalatApi {
-    pub fn baru(status: StatusCode, kode: &str, pesan: &str) -> Self {
-        Self {
-            kode: kode.into(),
-            pesan: pesan.into(),
-            status: status.as_u16(),
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::PermintaanTidakValid(_) => StatusCode::BAD_REQUEST,
+            Self::BelumMasuk => StatusCode::UNAUTHORIZED,
+            Self::Dilarang(_) => StatusCode::FORBIDDEN,
+            Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
+            Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
+            Self::Konflik(_) => StatusCode::CONFLICT,
+            Self::IsiTerlaluBesar => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::JenisIsiTidakDidukung => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::DataTidakValid(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::TerlaluBanyakPermintaan => StatusCode::TOO_MANY_REQUESTS,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::DbTidakSiap | Self::LayananTidakTersedia => StatusCode::SERVICE_UNAVAILABLE,
+        }
+    }
+
+    pub fn kode(&self) -> &'static str {
+        match self {
+            Self::PermintaanTidakValid(_) => "permintaan_tidak_valid",
+            Self::BelumMasuk => "belum_masuk",
+            Self::Dilarang(_) => "dilarang",
+            Self::TidakDitemukan(_) => "tidak_ditemukan",
+            Self::MetodeTidakDiizinkan => "metode_tidak_diizinkan",
+            Self::Konflik(_) => "konflik",
+            Self::IsiTerlaluBesar => "isi_terlalu_besar",
+            Self::JenisIsiTidakDidukung => "jenis_isi_tidak_didukung",
+            Self::DataTidakValid(_) => "data_tidak_valid",
+            Self::TerlaluBanyakPermintaan => "terlalu_banyak_permintaan",
+            Self::Internal => "kesalahan_server",
+            Self::DbTidakSiap => "db_tidak_siap",
+            Self::LayananTidakTersedia => "layanan_tidak_tersedia",
+        }
+    }
+
+    pub fn pesan(&self) -> String {
+        match self {
+            Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::Konflik(p)
+            | Self::DataTidakValid(p) => p.clone(),
+            Self::BelumMasuk => "Sesi tidak ditemukan atau sudah berakhir. Masuk kembali lewat halaman login.".into(),
+            Self::MetodeTidakDiizinkan => {
+                "Metode HTTP ini tidak tersedia untuk alamat tersebut. Periksa dokumentasi API di /api/docs/openapi.json.".into()
+            }
+            Self::IsiTerlaluBesar => {
+                "Isi permintaan melebihi batas ukuran. Kecilkan data yang dikirim; untuk berkas, maksimal 5 MB.".into()
+            }
+            Self::JenisIsiTidakDidukung => {
+                "Jenis isi tidak didukung. Kirim data JSON dengan header Content-Type: application/json.".into()
+            }
+            Self::TerlaluBanyakPermintaan => {
+                "Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa saat lalu coba lagi.".into()
+            }
+            Self::Internal => {
+                "Terjadi kesalahan di server. Coba lagi sebentar lagi; bila berulang, hubungi Biro IT dengan menyebut kode permintaan (header X-Request-Id).".into()
+            }
+            Self::DbTidakSiap => {
+                "Database belum dapat dihubungi. Pastikan PostgreSQL berjalan dan DATABASE_URL benar, lalu coba lagi.".into()
+            }
+            Self::LayananTidakTersedia => "Layanan sedang tidak tersedia. Coba lagi beberapa saat lagi.".into(),
+        }
+    }
+
+    /// Galat generik untuk respons berstatus galat yang dibuat komponen lain (mis. pembatas laju, batas body).
+    pub fn dari_status(status: StatusCode) -> Self {
+        match status {
+            StatusCode::BAD_REQUEST => Self::PermintaanTidakValid(
+                "Permintaan tidak dapat dibaca. Periksa format data yang dikirim, lalu kirim ulang.".into(),
+            ),
+            StatusCode::UNAUTHORIZED => Self::BelumMasuk,
+            StatusCode::FORBIDDEN => Self::Dilarang("Anda tidak berhak melakukan aksi ini.".into()),
+            StatusCode::NOT_FOUND => Self::TidakDitemukan(
+                "Alamat atau data tidak ditemukan. Periksa kembali alamatnya atau kembali ke beranda.".into(),
+            ),
+            StatusCode::METHOD_NOT_ALLOWED => Self::MetodeTidakDiizinkan,
+            StatusCode::CONFLICT => Self::Konflik("Permintaan bertabrakan dengan data yang ada.".into()),
+            StatusCode::PAYLOAD_TOO_LARGE => Self::IsiTerlaluBesar,
+            StatusCode::UNSUPPORTED_MEDIA_TYPE => Self::JenisIsiTidakDidukung,
+            StatusCode::UNPROCESSABLE_ENTITY => {
+                Self::DataTidakValid("Data yang dikirim tidak memenuhi aturan. Periksa isian lalu kirim ulang.".into())
+            }
+            StatusCode::TOO_MANY_REQUESTS => Self::TerlaluBanyakPermintaan,
+            StatusCode::SERVICE_UNAVAILABLE => Self::LayananTidakTersedia,
+            s if s.is_client_error() => Self::PermintaanTidakValid(
+                "Permintaan tidak dapat diproses. Periksa data yang dikirim, lalu kirim ulang.".into(),
+            ),
+            _ => Self::Internal,
         }
     }
 }
 
 impl IntoResponse for GalatApi {
     fn into_response(self) -> Response {
-        let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-        (status, Json(self)).into_response()
+        let body = BodyGalat {
+            kode: self.kode().into(),
+            pesan: self.pesan(),
+        };
+        (self.status(), Json(body)).into_response()
+    }
+}
+
+impl From<sqlx::Error> for GalatApi {
+    fn from(e: sqlx::Error) -> Self {
+        // Detail teknis hanya ke log, tidak ke klien.
+        if let sqlx::Error::RowNotFound = e {
+            return Self::TidakDitemukan("Data yang dicari tidak ditemukan.".into());
+        }
+        if matches!(
+            e,
+            sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed | sqlx::Error::Io(_)
+        ) {
+            tracing::error!(error = %e, "database tidak terjangkau");
+            return Self::DbTidakSiap;
+        }
+        if let Some(db) = e.as_database_error() {
+            let kode = db.code().map(|c| c.to_string()).unwrap_or_default();
+            tracing::warn!(kode = %kode, constraint = ?db.constraint(), pesan = %db.message(), "galat database");
+            match kode.as_str() {
+                "23505" => {
+                    return Self::Konflik(
+                        "Data dengan nilai yang sama sudah ada. Periksa kembali isian, atau buka data yang sudah ada.".into(),
+                    )
+                }
+                "23503" | "23502" | "23514" | "23000" => {
+                    return Self::DataTidakValid(
+                        "Data melanggar aturan integritas. Periksa isian dan keterkaitannya dengan data lain, lalu coba lagi.".into(),
+                    )
+                }
+                _ => {}
+            }
+        }
+        tracing::error!(error = %e, "galat database tak terduga");
+        Self::Internal
+    }
+}
+
+impl From<JsonRejection> for GalatApi {
+    fn from(r: JsonRejection) -> Self {
+        match r {
+            JsonRejection::JsonDataError(e) => Self::DataTidakValid(format!(
+                "Isi permintaan tidak sesuai format yang diharapkan. Periksa nama dan tipe tiap field, lalu kirim ulang. Detail: {}",
+                e.body_text()
+            )),
+            JsonRejection::JsonSyntaxError(_) => Self::PermintaanTidakValid(
+                "JSON yang dikirim rusak. Periksa tanda kurung, koma, dan tanda kutipnya, lalu kirim ulang.".into(),
+            ),
+            JsonRejection::MissingJsonContentType(_) => Self::JenisIsiTidakDidukung,
+            other if other.status() == StatusCode::PAYLOAD_TOO_LARGE => Self::IsiTerlaluBesar,
+            _ => Self::PermintaanTidakValid("Isi permintaan tidak dapat dibaca. Kirim ulang datanya.".into()),
+        }
+    }
+}
+
+/// Pengganti `axum::Json` untuk masukan: galat parsing keluar dalam format `{kode, pesan}`.
+pub struct JsonAman<T>(pub T);
+
+impl<S, T> FromRequest<S> for JsonAman<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = GalatApi;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        match Json::<T>::from_request(req, state).await {
+            Ok(Json(v)) => Ok(Self(v)),
+            Err(r) => Err(r.into()),
+        }
     }
 }

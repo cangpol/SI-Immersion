@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jejak_audit\n             (pelaku_id, peran, aksi, entitas, entitas_id, nilai_lama, nilai_baru, alasan, ip, id_permintaan)\n         VALUES ($1, $2::text::peran, $3, $4, $5, $6, $7, $8, $9::text::inet, $10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07de26e15d38b669ac9cf101e9d3d7e5b381c6c5adc1d6ffb2e158ffd4db5617"
+}

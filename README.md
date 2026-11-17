@@ -36,6 +36,13 @@ docker exec -i immersion-dev-postgres-1 sh -c 'psql -U $POSTGRES_USER -d $POSTGR
 DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 ```
 
+## Fondasi backend
+
+- Semua galat API berformat `{ "kode", "pesan" }` (`error.rs`); handler mengembalikan `GalatApi`, masukan JSON memakai `JsonAman`.
+- Handler yang mengubah data wajib memanggil `audit::catat(&mut tx, &konteks, Entri{..})` di dalam transaksi yang sama dengan perubahannya. Request yang mengubah data tanpa catatan audit dilaporkan sebagai ERROR di log.
+- Dokumen OpenAPI: `GET /api/docs/openapi.json`. Setelah mengubah endpoint: jalankan backend lalu `npm run gen:api` di `frontend/`.
+- Setelah mengubah kueri `sqlx::query!`: `cargo sqlx prepare --database-url "$MIGRATOR_DATABASE_URL" -- --all-targets` dan komit `backend/.sqlx/` (dibutuhkan CI yang berjalan offline).
+
 ## Pemeriksaan sebelum komit
 
 ```bash
