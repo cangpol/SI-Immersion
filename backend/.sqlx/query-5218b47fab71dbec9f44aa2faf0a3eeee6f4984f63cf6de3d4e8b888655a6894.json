@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE berkas_immersion SET status = $2::text::status_berkas\n         WHERE id = $1 AND status = $3::text::status_berkas\n         RETURNING versi",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "versi",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5218b47fab71dbec9f44aa2faf0a3eeee6f4984f63cf6de3d4e8b888655a6894"
+}

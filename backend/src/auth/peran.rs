@@ -64,3 +64,27 @@ pub struct PeranBerlaku {
     pub peran: Peran,
     pub cakupan: Cakupan,
 }
+
+impl Peran {
+    /// Nama peran untuk pesan kepada pengguna.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Mahasiswa => "Mahasiswa",
+            Self::DosenPembimbing => "Dosen Pembimbing",
+            Self::Kaprodi => "Kaprodi",
+            Self::Dekan => "Dekan",
+            Self::PicMitra => "PIC Mitra",
+            Self::MentorMitra => "Mentor Mitra",
+            Self::StafBiroImmersion => "Staf Biro Layanan Immersion",
+            Self::KepalaBiroImmersion => "Kepala Biro Layanan Immersion",
+            Self::BiroKerjaSama => "Biro Kerja Sama",
+            Self::WrAkademik => "Wakil Rektor Akademik",
+            Self::Rektor => "Rektor",
+            Self::Baa => "BAA",
+            Self::BiroKeuangan => "Biro Keuangan",
+            Self::BiroKemahasiswaan => "Biro Kemahasiswaan",
+            Self::Lpm => "LPM",
+            Self::BiroIt => "Biro IT",
+        }
+    }
+}

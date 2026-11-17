@@ -30,6 +30,9 @@ pub enum GalatApi {
     TidakDitemukan(String),
     MetodeTidakDiizinkan,
     Konflik(String),
+    UrutanTidakSah(String),
+    AksiTidakTersedia(String),
+    PrasyaratBelumTerpenuhi(Vec<String>),
     IsiTerlaluBesar,
     JenisIsiTidakDidukung,
     DataTidakValid(String),
@@ -49,10 +52,14 @@ impl GalatApi {
             }
             Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
             Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
-            Self::Konflik(_) => StatusCode::CONFLICT,
+            Self::Konflik(_) | Self::UrutanTidakSah(_) | Self::AksiTidakTersedia(_) => {
+                StatusCode::CONFLICT
+            }
             Self::IsiTerlaluBesar => StatusCode::PAYLOAD_TOO_LARGE,
             Self::JenisIsiTidakDidukung => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            Self::DataTidakValid(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::DataTidakValid(_) | Self::PrasyaratBelumTerpenuhi(_) => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
             Self::TerlaluBanyakPermintaan => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             Self::DbTidakSiap | Self::LayananTidakTersedia => StatusCode::SERVICE_UNAVAILABLE,
@@ -71,6 +78,9 @@ impl GalatApi {
             Self::TidakDitemukan(_) => "tidak_ditemukan",
             Self::MetodeTidakDiizinkan => "metode_tidak_diizinkan",
             Self::Konflik(_) => "konflik",
+            Self::UrutanTidakSah(_) => "urutan_tidak_sah",
+            Self::AksiTidakTersedia(_) => "aksi_tidak_tersedia",
+            Self::PrasyaratBelumTerpenuhi(_) => "prasyarat_belum_terpenuhi",
             Self::IsiTerlaluBesar => "isi_terlalu_besar",
             Self::JenisIsiTidakDidukung => "jenis_isi_tidak_didukung",
             Self::DataTidakValid(_) => "data_tidak_valid",
@@ -84,7 +94,11 @@ impl GalatApi {
     pub fn pesan(&self) -> String {
         match self {
             Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::Konflik(p)
-            | Self::DataTidakValid(p) => p.clone(),
+            | Self::DataTidakValid(p) | Self::UrutanTidakSah(p) | Self::AksiTidakTersedia(p) => p.clone(),
+            Self::PrasyaratBelumTerpenuhi(daftar) => format!(
+                "Syarat belum terpenuhi: {}. Lengkapi syarat tersebut lalu ajukan kembali.",
+                daftar.join("; ")
+            ),
             Self::BelumMasuk => "Sesi tidak ditemukan atau sudah berakhir. Masuk kembali lewat halaman login.".into(),
             Self::KredensialSalah => "Email atau kata sandi salah. Periksa kembali; setelah 5 kali salah berturut-turut akun dikunci 15 menit.".into(),
             Self::OtpSalah => "Kode OTP salah atau sudah kedaluwarsa. Periksa kode di email Anda, atau masuk ulang untuk meminta kode baru.".into(),

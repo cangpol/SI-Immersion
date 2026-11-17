@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jenis FROM dokumen_berkas WHERE berkas_id = $1 AND status_verifikasi <> 'ditolak'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jenis",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dc0fef7cc45d10cd4fb8bb8482b6526554b73a58d84b2b5dbdea21d57d8e48bc"
+}

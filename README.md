@@ -14,6 +14,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d
 
 # 2. Backend (http://localhost:8080)
 cp backend/.env.example backend/.env      # samakan kata sandi dengan deploy/.env
+# (gunakan 127.0.0.1, bukan localhost, di URL basis data: lihat catatan di backend/.env.example)
 cd backend && cargo run
 
 # 3. Frontend (http://localhost:5173), terminal lain
@@ -50,6 +51,14 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Handler memakai extractor `Pengguna`, lalu `wajib_peran(...)` dan `wajib_dalam_cakupan(...)`. Aturan siapa boleh melihat berkas mana hanya ada di `backend/src/auth/cakupan.rs`.
 - Email OTP: di development kode ditulis ke log backend; di production belum ada pengirim email (login mitra menjawab 503) sampai SMTP dikonfigurasi.
 - Handler yang mengubah data wajib mengisi `peran` pada `audit::Entri` dengan peran yang dipakai untuk aksi itu.
+
+## Mesin status (workflow)
+
+- Status Berkas HANYA berubah lewat `workflow::jalankan_aksi` (satu transaksi: kunci baris, cek peran dan cakupan, alasan, pengaju ≠ penyetuju, prasyarat Aturan Skema, ubah status, `riwayat_status`, `jejak_audit`, `antrean_notifikasi`). Tidak ada endpoint yang menerima field status; klien hanya mengirim aksi.
+- Aturan "dari status apa, aksi apa, oleh siapa, menuju status apa" ada di tabel `transisi_berkas` (satu sumber). Menambah atau mengubah transisi = migrasi baru.
+- Endpoint publik: `GET /api/berkas/{id}` (memuat `aksi_tersedia`) dan `POST /api/berkas/{id}/aksi` (`{"aksi": "...", "alasan": "..."}`). Tidak semua aksi lewat endpoint ini: keputusan gate (`Pemicu::Gate`), job sistem (`Pemicu::Sistem`), penutupan kasus dan pindah tempat (`Pemicu::Kasus`), serta aksi matching/LA (`Pemicu::Modul`) dijalankan modul pemiliknya dengan memanggil `jalankan_aksi` dan dijawab 409 `aksi_tidak_tersedia` bila dicoba lewat endpoint publik (403 bila pelakunya memang tidak boleh melihat berkas, mis. Biro Kerja Sama). Untuk `Modul` dan `Kasus`, mesin status hanya memeriksa PERAN; cakupan (mis. penanggung jawab kasus yang ditetapkan saat triase) wajib sudah diperiksa modul pemanggil.
+- Kode galat: 404 berkas tidak ada, 403 peran/cakupan salah atau pengaju menyetujui sendiri, 409 `urutan_tidak_sah`, 422 alasan kosong atau `prasyarat_belum_terpenuhi`.
+- Prasyarat dibaca dari Aturan Skema: `syarat_eligibilitas` (`ipk_minimum`, `sks_lulus_minimum`, `semester_minimum`) dan `dokumen_wajib`. Kunci yang belum dikenal membuat aksi ditolak (gagal tertutup).
 
 ## Pemeriksaan sebelum komit
 

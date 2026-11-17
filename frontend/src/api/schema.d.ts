@@ -106,6 +106,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/berkas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan berkas beserta aksi yang tersedia bagi pengguna saat ini. */
+        get: operations["lihat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/berkas/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menjalankan satu aksi pada berkas, lalu mengembalikan ringkasan terbaru. */
+        post: operations["jalankan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -162,6 +196,23 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * @description Nama aksi yang dikenal sistem. Enum ini HANYA memvalidasi nama; status tujuan dan pemilik aksi
+         *     berasal dari tabel `transisi_berkas` (satu sumber, tidak ada pemetaan kedua di kode).
+         * @enum {string}
+         */
+        Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
+        AksiTersedia: {
+            aksi: string;
+            ke_status: components["schemas"]["StatusBerkas"];
+            wajib_alasan: boolean;
+        };
+        /** @description Isi permintaan aksi. Sengaja TANPA field status: klien hanya mengirim aksi. */
+        BodyAksi: {
+            aksi: components["schemas"]["Aksi"];
+            /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
+            alasan?: string | null;
+        };
+        /**
          * @description Isi semua respons galat API: `{ "kode": "...", "pesan": "..." }`.
          *     Pesan berbahasa Indonesia dan menjelaskan cara memperbaiki.
          */
@@ -208,6 +259,31 @@ export interface components {
             cakupan: components["schemas"]["Cakupan"];
             peran: components["schemas"]["Peran"];
         };
+        RingkasanBerkas: {
+            /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang saat aksi dikirim. */
+            aksi_tersedia: components["schemas"]["AksiTersedia"][];
+            /** Format: uuid */
+            id: string;
+            mahasiswa: string;
+            nim: string;
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            prodi: string;
+            /** Format: uuid */
+            program_id?: string | null;
+            status: components["schemas"]["StatusBerkas"];
+            /** @description Teks status untuk ditampilkan. */
+            status_label: string;
+            status_sejak: string;
+            /**
+             * Format: int32
+             * @description Tahap 3 sampai 8; kosong pada status akhir (tidak lolos, mengundurkan diri, dst.).
+             */
+            tahap?: number | null;
+            /** Format: int32 */
+            versi: number;
+        };
         Saya: {
             email: string;
             /** Format: uuid */
@@ -218,6 +294,11 @@ export interface components {
             peran: components["schemas"]["PeranBerlaku"][];
             tipe: string;
         };
+        /**
+         * @description Cermin ENUM `status_berkas` di PostgreSQL (urutan status: lihat spesifikasi "State machine tiap entitas").
+         * @enum {string}
+         */
+        StatusBerkas: "draf" | "diajukan" | "terverifikasi" | "eligible" | "matching" | "diterima_mitra" | "ditempatkan" | "la_lengkap" | "berjalan" | "intervensi" | "selesai" | "dinilai" | "direkognisi" | "ditutup" | "tidak_lolos" | "kedaluwarsa" | "mengundurkan_diri" | "dibatalkan";
         StatusLayanan: {
             /** @description `sehat` atau `siap` */
             status: string;
@@ -429,6 +510,126 @@ export interface operations {
             };
             /** @description SSO belum dikonfigurasi atau IdP tidak terjangkau */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    lihat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    jalankan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksi"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran atau cakupan tidak sesuai, atau pengaju menyetujui sendiri */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Urutan tidak sah, atau aksi tidak dijalankan lewat endpoint ini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong atau prasyarat belum terpenuhi */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

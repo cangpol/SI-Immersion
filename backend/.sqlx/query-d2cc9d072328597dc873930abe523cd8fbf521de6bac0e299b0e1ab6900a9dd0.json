@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ipk::float8 AS \"ipk!\", sks_lulus, semester, status_aktif\n               FROM mahasiswa_siakad WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ipk!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 1,
+        "name": "sks_lulus",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "semester",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "status_aktif",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d2cc9d072328597dc873930abe523cd8fbf521de6bac0e299b0e1ab6900a9dd0"
+}

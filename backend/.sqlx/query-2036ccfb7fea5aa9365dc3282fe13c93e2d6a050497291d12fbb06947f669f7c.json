@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan)\n           SELECT DISTINCT 'menunggu_tindakan', $1::uuid, peran,\n                  'Ada berkas berstatus ' || $3 || ' yang menunggu tindakan Anda.'\n           FROM transisi_berkas\n           WHERE dari_status = $2::text::status_berkas\n             AND peran IS NOT NULL AND peran <> 'mahasiswa'\n             AND aksi NOT IN ('mundur', 'batalkan', 'kedaluwarsa')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2036ccfb7fea5aa9365dc3282fe13c93e2d6a050497291d12fbb06947f669f7c"
+}

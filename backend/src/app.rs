@@ -29,7 +29,11 @@ use crate::{
     middleware::{
         dengan_pembatas, header_keamanan, konteks_permintaan, normalisasi_galat, X_REQUEST_ID,
     },
-    modules::kesehatan::{self, StatusLayanan},
+    modules::{
+        berkas::{self, BodyAksi, RingkasanBerkas},
+        kesehatan::{self, StatusLayanan},
+    },
+    workflow::{AksiTersedia, StatusBerkas},
 };
 
 /// State bersama semua handler.
@@ -76,6 +80,8 @@ impl Status {
         auth::mitra::verifikasi_otp,
         auth::oidc::masuk,
         auth::oidc::callback,
+        berkas::lihat,
+        berkas::jalankan,
     ),
     components(schemas(
         StatusLayanan,
@@ -88,6 +94,11 @@ impl Status {
         auth::mitra::MasukMitra,
         auth::mitra::TantanganOtp,
         auth::mitra::VerifikasiOtp,
+        BodyAksi,
+        RingkasanBerkas,
+        AksiTersedia,
+        StatusBerkas,
+        crate::workflow::Aksi,
     ))
 )]
 pub struct DokumenApi;
@@ -112,6 +123,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
     let router = Router::new()
         .merge(kesehatan::rute())
         .merge(auth::rute(&konfig))
+        .merge(berkas::rute())
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
         .fallback(tidak_ditemukan)

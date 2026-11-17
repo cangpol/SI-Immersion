@@ -1,0 +1,108 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.status AS \"status: StatusBerkas\", b.tahap AS \"tahap?\", b.versi, b.program_id,\n                  to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  p.id AS periode_id, p.nama AS periode,\n                  m.nim, m.nama AS mahasiswa, pr.nama AS prodi\n           FROM berkas_immersion b\n           JOIN periode p ON p.id = b.periode_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "status: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tahap?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "program_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "status_sejak!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "prodi",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fb93473fc9128ce76b05c846235186976424cc73ac9addb726eb4fc6a89ba978"
+}

@@ -1,7 +1,7 @@
 //! Aturan cakupan: siapa boleh melihat Berkas Immersion mana.
 //! Satu-satunya tempat aturan ini ditulis; modul lain memanggil `wajib_dalam_cakupan`.
 
-use sqlx::{types::Uuid, PgPool};
+use sqlx::types::Uuid;
 
 use super::{
     pengguna::Pengguna,
@@ -24,7 +24,10 @@ pub struct ObjekBerkas {
     pub mentor_pengguna_id: Option<Uuid>,
 }
 
-pub async fn muat_objek_berkas(db: &PgPool, berkas_id: Uuid) -> Result<ObjekBerkas, GalatApi> {
+pub async fn muat_objek_berkas<'e, E: sqlx::PgExecutor<'e>>(
+    db: E,
+    berkas_id: Uuid,
+) -> Result<ObjekBerkas, GalatApi> {
     let baris = sqlx::query!(
         r#"SELECT b.id AS berkas_id,
                   m.pengguna_id AS mahasiswa_pengguna_id,
