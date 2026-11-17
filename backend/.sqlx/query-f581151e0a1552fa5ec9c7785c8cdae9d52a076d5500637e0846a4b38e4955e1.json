@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM kandidat WHERE berkas_id = $1 AND lowongan_id = $2 AND status IN ('diajukan', 'diterima')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f581151e0a1552fa5ec9c7785c8cdae9d52a076d5500637e0846a4b38e4955e1"
+}

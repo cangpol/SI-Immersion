@@ -178,6 +178,20 @@ pub async fn jalankan_aksi(
     }
 }
 
+/// Sama dengan `jalankan_aksi`, tetapi di dalam transaksi milik pemanggil. Dipakai modul yang harus mengubah
+/// data modulnya dan status berkas secara atomik (mis. penerimaan kandidat). Pemanggil yang menerima `Err`
+/// WAJIB membatalkan transaksinya (cukup menjatuhkannya); perubahan sebagian tidak boleh di-commit.
+pub async fn jalankan_aksi_dalam(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    pemicu: Pemicu<'_>,
+    berkas_id: Uuid,
+    aksi: Aksi,
+    alasan: Option<&str>,
+) -> Result<HasilAksi, GalatApi> {
+    proses(tx, konteks, pemicu, berkas_id, aksi, alasan).await
+}
+
 async fn proses(
     tx: &mut PgConnection,
     konteks: &KonteksPermintaan,

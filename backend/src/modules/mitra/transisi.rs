@@ -97,6 +97,29 @@ pub const LOWONGAN: &[Transisi] = &[
     },
 ];
 
+/// Kandidat (M5): Diajukan (shortlist Staf Biro) → Diterima | Ditolak (PIC Mitra pemilik lowongan).
+/// "Ditarik" dilakukan sistem saat kandidat lain pada berkas yang sama diterima.
+pub const KANDIDAT: &[Transisi] = &[
+    Transisi {
+        dari: &["diajukan"],
+        aksi: "terima",
+        ke: "diterima",
+        peran: Some(Peran::PicMitra),
+    },
+    Transisi {
+        dari: &["diajukan"],
+        aksi: "tolak",
+        ke: "ditolak",
+        peran: Some(Peran::PicMitra),
+    },
+    Transisi {
+        dari: &["diajukan"],
+        aksi: "tarik",
+        ke: "ditarik",
+        peran: None,
+    },
+];
+
 pub fn cari<'a>(tabel: &'a [Transisi], dari: &str, aksi: &str) -> Option<&'a Transisi> {
     tabel
         .iter()
@@ -127,6 +150,9 @@ pub fn label_status(status: &str) -> String {
         "dipublikasikan" => "Dipublikasikan",
         "penuh" => "Penuh",
         "ditutup" => "Ditutup",
+        "diterima" => "Diterima",
+        "ditolak" => "Ditolak",
+        "ditarik" => "Ditarik",
         lain => return lain.replace('_', " "),
     };
     t.to_string()

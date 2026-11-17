@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id, k.lowongan_id, l.judul AS lowongan, m.nama AS mitra, k.status::text AS \"status!\", k.alasan,\n                  to_char(k.dibuat_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diajukan_pada!\"\n           FROM kandidat k\n           JOIN lowongan l ON l.id = k.lowongan_id\n           JOIN mitra m ON m.id = l.mitra_id\n           WHERE k.berkas_id = $1\n           ORDER BY k.dibuat_pada, k.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "lowongan_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "lowongan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "mitra",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "alasan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "diajukan_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "37d0e2427ff4e40311984d20d474188bc4b03430070e3307e5d3fad1ec523af2"
+}

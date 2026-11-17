@@ -301,12 +301,27 @@ pub async fn unduh(
     .ok_or_else(|| {
         GalatApi::TidakDitemukan("Dokumen tidak ditemukan. Muat ulang halaman berkasnya.".into())
     })?;
+    // Jalur sempit PIC Mitra: hanya CV dan portofolio kandidat shortlist mitranya sendiri.
+    let mitra = crate::modules::matching::kandidat::mitra_pic(&pengguna);
+    let sebagai_pic = !mitra.is_empty()
+        && crate::modules::matching::kandidat::JENIS_DOKUMEN_KANDIDAT.contains(&d.jenis.as_str())
+        && sqlx::query_scalar!(
+            "SELECT k.id FROM kandidat k JOIN lowongan l ON l.id = k.lowongan_id
+             WHERE k.berkas_id = $1 AND k.status IN ('diajukan', 'diterima') AND l.mitra_id = ANY($2) LIMIT 1",
+            d.berkas_id,
+            &mitra
+        )
+        .fetch_optional(&status.db)
+        .await?
+        .is_some();
     let objek = muat_objek_berkas(&status.db, d.berkas_id).await?;
-    wajib_dalam_cakupan(&pengguna, &objek)?;
-    if !super::detail::boleh_lihat_data_pendaftaran(&pengguna) {
-        return Err(GalatApi::Dilarang(
-            "Peran Anda tidak memiliki izin melihat dokumen pendaftaran mahasiswa.".into(),
-        ));
+    if !sebagai_pic {
+        wajib_dalam_cakupan(&pengguna, &objek)?;
+        if !super::detail::boleh_lihat_data_pendaftaran(&pengguna) {
+            return Err(GalatApi::Dilarang(
+                "Peran Anda tidak memiliki izin melihat dokumen pendaftaran mahasiswa.".into(),
+            ));
+        }
     }
     let url = simpanan
         .url_unduh(&d.kunci_objek, DETIK_TAUTAN)
@@ -317,11 +332,15 @@ pub async fn unduh(
         })?;
 
     // Akses ke data pribadi dicatat (UU PDP): siapa membuka dokumen mana, dengan peran apa.
-    let peran = pengguna
-        .peran
-        .iter()
-        .find(|p| peran_boleh_lihat_berkas(pengguna.id, p, &objek))
-        .map(|p| p.peran);
+    let peran = if sebagai_pic {
+        Some(crate::auth::Peran::PicMitra)
+    } else {
+        pengguna
+            .peran
+            .iter()
+            .find(|p| peran_boleh_lihat_berkas(pengguna.id, p, &objek))
+            .map(|p| p.peran)
+    };
     let mut tx = status.db.begin().await?;
     audit::catat(
         &mut tx,

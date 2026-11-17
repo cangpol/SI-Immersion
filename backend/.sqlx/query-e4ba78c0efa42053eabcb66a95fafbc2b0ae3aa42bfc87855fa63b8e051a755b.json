@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id FROM kandidat k JOIN lowongan l ON l.id = k.lowongan_id\n             WHERE k.berkas_id = $1 AND k.status IN ('diajukan', 'diterima') AND l.mitra_id = ANY($2) LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e4ba78c0efa42053eabcb66a95fafbc2b0ae3aa42bfc87855fa63b8e051a755b"
+}

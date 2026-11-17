@@ -132,6 +132,13 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - `GET /api/matching/berkas` (antrean berkas Matching) dan `GET /api/matching/berkas/{id}/rekomendasi` hanya untuk Staf Biro dan Kepala Biro Immersion. Rekomendasi = tumpang tindih kata kunci yang bisa dijelaskan (`modules/matching/kecocokan.rs`), bukan ML: minat dan motivasi mahasiswa lawan judul, kompetensi, dan deskripsi lowongan (maks. 70 poin); CPL prodi lawan lowongan (maks. 30); bonus 10/6/3 bila mahasiswa memilihnya sebagai preferensi urutan 1/2/3. Respons memuat skor, istilah yang cocok, dan urutan pilihan. Dihitung saat diminta, tidak disimpan, dan tidak mengubah apa pun.
 - Berkas hanya bisa menjadi `matching` lewat Gate Eligibility (belum dibangun; Prompt 10). Sampai itu, tes menggerakkan status langsung di basis data.
 
+## Matching: shortlist dan keputusan PIC (M5, irisan B)
+
+- `POST /api/matching/berkas/{id}/kandidat {lowongan_ids}` (Staf/Kepala Biro, berkas harus `matching`) mengirim shortlist; lowongan harus Dipublikasikan, satu program dengan berkas, mitra aktif. Yang sudah punya kandidat berlaku dilewati. PIC mitra terkait diberi notifikasi (`antrean_notifikasi`). `GET` pada alamat yang sama menampilkan kandidat dan keputusannya.
+- `GET /api/matching/kandidat` (PIC Mitra) menampilkan kandidat lowongan mitranya **tanpa IPK, SKS, nilai, atau NIM**; hanya nama, prodi, minat, motivasi, serta CV dan portofolio. `GET /api/dokumen/{id}/unduh` diperluas: PIC hanya boleh membuka CV dan portofolio kandidat berstatus diajukan atau diterima di lowongan mitranya (tautan tetap 5 menit dan tercatat di audit).
+- `POST /api/kandidat/{id}/aksi {aksi: terima|tolak, alasan}` (PIC pemilik lowongan). `tolak` wajib beralasan dan berkas tetap `matching`. `terima` dalam satu transaksi: kandidat diterima, kandidat lain berkas itu ditarik, berkas `matching` → `diterima_mitra` lewat `workflow::jalankan_aksi_dalam` (varian `jalankan_aksi` di dalam transaksi pemanggil).
+- Tabel `kandidat` dijaga constraint dan trigger basis data (satu kandidat berlaku per berkas+lowongan, satu diterima per berkas, program sama, status akhir tidak bisa diubah). Transisinya di `modules/mitra/transisi.rs` (`KANDIDAT`).
+
 ## Pemeriksaan sebelum komit
 
 ```bash

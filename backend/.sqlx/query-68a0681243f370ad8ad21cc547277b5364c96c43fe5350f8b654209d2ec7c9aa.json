@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran)\n             VALUES ('kandidat', $1, NULL, 'diajukan', 'shortlist', $2, $3::text::peran)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "68a0681243f370ad8ad21cc547277b5364c96c43fe5350f8b654209d2ec7c9aa"
+}

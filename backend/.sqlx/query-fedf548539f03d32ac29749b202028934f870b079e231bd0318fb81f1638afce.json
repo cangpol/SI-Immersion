@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kandidat SET status = $2::text::status_kandidat, alasan = $3, diputuskan_oleh = $4, diputuskan_pada = now()\n         WHERE id = $1 AND status = 'diajukan'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fedf548539f03d32ac29749b202028934f870b079e231bd0318fb81f1638afce"
+}

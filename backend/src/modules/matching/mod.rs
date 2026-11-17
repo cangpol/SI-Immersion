@@ -3,11 +3,15 @@
 //! penempatan setelah catatan CPL Kaprodi; Learning Agreement ditandatangani berurutan.
 //! Perpindahan status Berkas tetap HANYA lewat `workflow::jalankan_aksi`.
 
+pub mod kandidat;
 pub mod kecocokan;
 pub mod preferensi;
 pub mod rekomendasi;
 
-use axum::{routing::get, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 
 use crate::app::Status;
 
@@ -22,4 +26,10 @@ pub fn rute() -> Router<Status> {
             "/api/matching/berkas/{id}/rekomendasi",
             get(rekomendasi::rekomendasi),
         )
+        .route(
+            "/api/matching/berkas/{id}/kandidat",
+            get(kandidat::per_berkas).post(kandidat::shortlist),
+        )
+        .route("/api/matching/kandidat", get(kandidat::untuk_mitra))
+        .route("/api/kandidat/{id}/aksi", post(kandidat::aksi))
 }
