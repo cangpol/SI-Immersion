@@ -1,0 +1,19 @@
+# Rust
+backend/target/
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Rahasia lokal (file .example tetap dikomit)
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

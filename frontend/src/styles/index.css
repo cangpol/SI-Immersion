@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+:root {
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-navy: #0b2a5b;
+  --color-sky: #38bdf8;
+  --color-surface: #f4f8ff;
+  --color-card: #ffffff;
+  --color-border: #d6e2f5;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+}
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-navy: var(--color-navy);
+  --color-sky: var(--color-sky);
+  --color-surface: var(--color-surface);
+  --color-card: var(--color-card);
+  --color-border: var(--color-border);
+  --color-text: var(--color-text);
+  --color-text-muted: var(--color-text-muted);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-judul: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  --radius-kartu: 12px;
+  --shadow-kartu: 0 1px 2px rgb(11 42 91 / 0.05), 0 2px 8px rgb(11 42 91 / 0.04);
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
