@@ -2,11 +2,12 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/plus-jakarta-sans";
 
+/* Token desain (CLAUDE.md "Desain: biru dan putih"). Satu sumber: variabel CSS, dipakai juga oleh tema Tailwind. */
 :root {
   --color-primary: #1d4ed8;
   --color-primary-hover: #1e40af;
   --color-navy: #0b2a5b;
-  --color-sky: #38bdf8;
+  --color-sky: #38bdf8; /* aksen dekoratif, bukan warna teks */
   --color-surface: #f4f8ff;
   --color-card: #ffffff;
   --color-border: #d6e2f5;
@@ -36,10 +37,49 @@
   --shadow-kartu: 0 1px 2px rgb(11 42 91 / 0.05), 0 2px 8px rgb(11 42 91 / 0.04);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 16px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-judul);
+  letter-spacing: -0.01em;
+}
+
+/* Fokus keyboard selalu terlihat. */
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes geser-masuk {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }

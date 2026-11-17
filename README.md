@@ -60,6 +60,18 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Kode galat: 404 berkas tidak ada, 403 peran/cakupan salah atau pengaju menyetujui sendiri, 409 `urutan_tidak_sah`, 422 alasan kosong atau `prasyarat_belum_terpenuhi`.
 - Prasyarat dibaca dari Aturan Skema: `syarat_eligibilitas` (`ipk_minimum`, `sks_lulus_minimum`, `semester_minimum`) dan `dokumen_wajib`. Kunci yang belum dikenal membuat aksi ditolak (gagal tertutup).
 
+## Inbox dan frontend
+
+- `GET /api/inbox?halaman=&ukuran=&cari=`: tugas menunggu tindakan pengguna. Tugas **diturunkan dari status berkas**
+  (`transisi_berkas` + peran + cakupan, memakai `workflow::aksi_dari_data` dan `peran_boleh_lihat_berkas`), bukan dari
+  `antrean_notifikasi`, sehingga tugas hilang sendiri begitu status berpindah. Tenggat belum ada (menunggu M2);
+  yang tampil baru lama menunggu.
+- Frontend: token desain ada di `frontend/src/styles/index.css` (satu sumber, dibaca juga oleh tes kontras). Komponen di
+  `src/components/ui/`, kerangka di `src/app/`, fitur di `src/features/<modul>/`. Menu dan rute hanya dari `/api/saya`;
+  modul yang belum dibangun menampilkan halaman "belum dibuka", bukan jalur sementara.
+- Aksi dari Inbox memakai satu-satunya pintu `POST /api/berkas/{id}/aksi`; frontend tidak pernah mengirim status.
+- Masuk mode pengembangan (`npm run dev`) menampilkan panel "Masuk (pengembangan)"; tidak ikut build produksi.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

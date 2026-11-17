@@ -1,0 +1,209 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { axe } from "vitest-axe";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Layout } from "../../app/Layout";
+import { ToastProvider } from "../../components/ui/Toast";
+import { HalamanMasuk } from "../auth/HalamanMasuk";
+import { HalamanModul } from "../modul/HalamanModul";
+import { HalamanBeranda } from "./HalamanBeranda";
+
+const TUGAS = {
+  berkas_id: "11111111-1111-1111-1111-111111111111",
+  mahasiswa: "Ani Lestari",
+  nim: "2026001",
+  prodi: "Informatika",
+  status: "terverifikasi",
+  status_label: "Terverifikasi",
+  tahap: 3,
+  status_sejak: "2026-11-10T03:00:00Z",
+  aksi_tersedia: [
+    { aksi: "setujui_eligibilitas", ke_status: "eligible", wajib_alasan: false },
+    { aksi: "kembalikan", ke_status: "draf", wajib_alasan: true },
+  ],
+};
+
+function inbox(tugas: unknown[] = [TUGAS]) {
+  return {
+    tugas,
+    total: tugas.length,
+    halaman: 1,
+    ukuran: 10,
+    per_status: tugas.length ? [{ status: "terverifikasi", status_label: "Terverifikasi", jumlah: tugas.length }] : [],
+  };
+}
+
+type Peta = Record<string, (req: Request) => Response | Promise<Response>>;
+
+function pasangServer(peta: Peta) {
+  const panggilan: Array<{ metode: string; path: string; body: unknown }> = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (req: Request) => {
+      const url = new URL(req.url);
+      const teks = await req.clone().text();
+      panggilan.push({ metode: req.method, path: url.pathname, body: teks ? JSON.parse(teks) : undefined });
+      const penangan = peta[`${req.method} ${url.pathname}`];
+      return penangan ? penangan(req) : new Response(JSON.stringify({ kode: "tidak_ditemukan", pesan: "Tidak ada." }), { status: 404 });
+    }),
+  );
+  return panggilan;
+}
+
+function tampil(awal = "/") {
+  const router = createMemoryRouter(
+    [
+      { path: "/masuk", element: <HalamanMasuk /> },
+      {
+        element: <Layout />,
+        children: [
+          { path: "/", element: <HalamanBeranda /> },
+          { path: "/modul/:kode", element: <HalamanModul /> },
+        ],
+      },
+    ],
+    { initialEntries: [awal] },
+  );
+  const hasil = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  return { router, ...hasil };
+}
+
+const KAPRODI = {
+  id: "22222222-2222-2222-2222-222222222222",
+  nama: "Dr. Budi Santoso",
+  email: "kaprodi@contoh.upitra.test",
+  tipe: "kampus",
+  peran: [{ peran: "kaprodi", cakupan: { jenis: "prodi", prodi_id: "33333333-3333-3333-3333-333333333333" } }],
+  menu: ["berkas", "program", "laporan"],
+};
+const MAHASISWA = { ...KAPRODI, nama: "Ani Lestari", peran: [{ peran: "mahasiswa", cakupan: { jenis: "global" } }], menu: ["berkas", "pelaksanaan", "presensi", "outcome"] };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Beranda", () => {
+  it("menampilkan nama dan peran, menu hanya dari /api/saya, dan Inbox di atas ringkasan", async () => {
+    pasangServer({ "GET /api/saya": () => Response.json(KAPRODI), "GET /api/inbox": () => Response.json(inbox()) });
+    tampil();
+
+    expect(await screen.findByText("Halo, Dr. Budi Santoso")).toBeInTheDocument();
+    expect(screen.getAllByText("Kaprodi").length).toBeGreaterThan(0);
+
+    const menu = within(screen.getByRole("navigation", { name: "Menu" }));
+    expect(menu.getByRole("link", { name: "Beranda" })).toBeInTheDocument();
+    expect(menu.getByRole("link", { name: "Program" })).toBeInTheDocument();
+    expect(menu.queryByRole("link", { name: "Keuangan" })).toBeNull();
+    expect(menu.queryByRole("link", { name: "Gate" })).toBeNull();
+
+    expect(await screen.findByText("Ani Lestari")).toBeInTheDocument();
+    const judul = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(judul.indexOf("Inbox tugas")).toBeLessThan(judul.indexOf("Ringkasan tugas"));
+    expect(judul).toContain("Dashboard Prodi");
+  });
+
+  it("mengirim AKSI (tanpa status) ke satu-satunya endpoint dan menyegarkan Inbox", async () => {
+    let sudahDiproses = false;
+    const panggilan = pasangServer({
+      "GET /api/saya": () => Response.json(KAPRODI),
+      "GET /api/inbox": () => Response.json(inbox(sudahDiproses ? [] : [TUGAS])),
+      "POST /api/berkas/11111111-1111-1111-1111-111111111111/aksi": () => {
+        sudahDiproses = true;
+        return Response.json({ id: TUGAS.berkas_id });
+      },
+    });
+    tampil();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Setujui eligibilitas: Ani Lestari" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Setujui eligibilitas" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const kirim = panggilan.find((p) => p.metode === "POST")!;
+    expect(kirim.body).toEqual({ aksi: "setujui_eligibilitas" });
+    expect(kirim.body).not.toHaveProperty("status");
+    expect(await screen.findByText("Tidak ada tugas yang menunggu Anda")).toBeInTheDocument();
+    expect(screen.getByText("Setujui eligibilitas berhasil")).toBeInTheDocument();
+  });
+
+  it("aksi yang wajib alasan tidak dikirim sebelum alasan diisi", async () => {
+    const panggilan = pasangServer({
+      "GET /api/saya": () => Response.json(KAPRODI),
+      "GET /api/inbox": () => Response.json(inbox()),
+      "POST /api/berkas/11111111-1111-1111-1111-111111111111/aksi": () => Response.json({}),
+    });
+    tampil();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Kembalikan untuk revisi: Ani Lestari" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Kembalikan untuk revisi" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Tulis alasan singkat");
+    expect(panggilan.some((p) => p.metode === "POST")).toBe(false);
+
+    await userEvent.type(within(dialog).getByLabelText("Alasan"), "Dokumen CV belum jelas");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Kembalikan untuk revisi" }));
+    await waitFor(() => expect(panggilan.find((p) => p.metode === "POST")?.body).toEqual({ aksi: "kembalikan", alasan: "Dokumen CV belum jelas" }));
+  });
+
+  it("menampilkan pesan galat server apa adanya di dalam dialog", async () => {
+    pasangServer({
+      "GET /api/saya": () => Response.json(KAPRODI),
+      "GET /api/inbox": () => Response.json(inbox()),
+      "POST /api/berkas/11111111-1111-1111-1111-111111111111/aksi": () =>
+        Response.json({ kode: "prasyarat_belum_terpenuhi", pesan: "IPK 2,50 kurang dari minimum 2,75" }, { status: 422 }),
+    });
+    tampil();
+    await userEvent.click(await screen.findByRole("button", { name: "Setujui eligibilitas: Ani Lestari" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Setujui eligibilitas" }));
+    expect(await within(dialog).findByText("IPK 2,50 kurang dari minimum 2,75")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("mahasiswa mendapat bottom navigation dan Stepper berkasnya", async () => {
+    pasangServer({
+      "GET /api/saya": () => Response.json(MAHASISWA),
+      "GET /api/inbox": () => Response.json(inbox([{ ...TUGAS, mahasiswa: "Ani Lestari", status: "draf", status_label: "Draf", tahap: 3 }])),
+    });
+    tampil();
+    expect(await screen.findByText("Halo, Ani Lestari")).toBeInTheDocument();
+    const bawah = screen.getByRole("navigation", { name: "Menu mahasiswa" });
+    expect(within(bawah).getByRole("link", { name: "Berkas Saya" })).toBeInTheDocument();
+    expect(within(bawah).getAllByRole("link")).toHaveLength(5);
+    expect(await screen.findByRole("navigation", { name: "Posisi berkas pada 8 tahap" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Berkas Saya" })).toBeInTheDocument();
+  });
+
+  it("belum masuk: diarahkan ke halaman masuk", async () => {
+    pasangServer({ "GET /api/saya": () => Response.json({ kode: "belum_masuk", pesan: "Masuk dulu." }, { status: 401 }) });
+    const { router } = tampil();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/masuk"));
+    expect(await screen.findByRole("link", { name: "Masuk dengan SSO Kampus" })).toHaveAttribute("href", "/api/auth/oidc/masuk");
+  });
+
+  it("modul yang tidak diizinkan peran tidak dibuka", async () => {
+    pasangServer({ "GET /api/saya": () => Response.json(KAPRODI) });
+    tampil("/modul/keuangan");
+    expect(await screen.findByText("Anda tidak memiliki akses ke halaman ini")).toBeInTheDocument();
+  });
+
+  it("modul yang diizinkan tetapi belum dibangun menjelaskan keadaannya", async () => {
+    pasangServer({ "GET /api/saya": () => Response.json(KAPRODI) });
+    tampil("/modul/program");
+    expect(await screen.findByText("Modul Program belum dibuka")).toBeInTheDocument();
+  });
+
+  it("tidak memiliki pelanggaran aksesibilitas", async () => {
+    pasangServer({ "GET /api/saya": () => Response.json(KAPRODI), "GET /api/inbox": () => Response.json(inbox()) });
+    const { container } = tampil();
+    await screen.findByText("Ani Lestari");
+    const hasil = await axe(container, { rules: { "color-contrast": { enabled: false } } }); // jsdom tidak dapat menghitung warna; dicek di kontras.test.ts
+    expect(hasil.violations).toEqual([]);
+  });
+});

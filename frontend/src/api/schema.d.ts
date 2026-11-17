@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tugas menunggu tindakan Anda: berkas yang statusnya sedang menunggu aksi dari peran Anda, di dalam cakupan Anda. */
+        get: operations["inbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ready": {
         parameters: {
             query?: never;
@@ -241,6 +258,26 @@ export interface components {
             /** Format: uuid */
             nilai: string;
         };
+        HalamanInbox: {
+            /** Format: int64 */
+            halaman: number;
+            /** @description Rincian seluruh tugas per status, untuk ringkasan di Beranda. */
+            per_status: components["schemas"]["JumlahPerStatus"][];
+            /**
+             * Format: int64
+             * @description Seluruh tugas yang cocok dengan pencarian (bukan hanya halaman ini).
+             */
+            total: number;
+            tugas: components["schemas"]["TugasInbox"][];
+            /** Format: int64 */
+            ukuran: number;
+        };
+        JumlahPerStatus: {
+            /** Format: int64 */
+            jumlah: number;
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
+        };
         MasukDev: {
             /** @description Email akun contoh, mis. `kaprodi@contoh.upitra.test` (lihat backend/seeds/dev.sql) */
             email: string;
@@ -310,6 +347,24 @@ export interface components {
             langkah: string;
             /** Format: uuid */
             tantangan_id: string;
+        };
+        TugasInbox: {
+            /** @description Aksi yang boleh Anda lakukan sekarang pada berkas ini. */
+            aksi_tersedia: components["schemas"]["AksiTersedia"][];
+            /** Format: uuid */
+            berkas_id: string;
+            mahasiswa: string;
+            nim: string;
+            prodi: string;
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
+            /** @description Waktu (UTC, ISO 8601) berkas masuk ke status ini; tugas terlama tampil lebih dulu. */
+            status_sejak: string;
+            /**
+             * Format: int32
+             * @description Tahap 3 sampai 8; kosong pada status akhir.
+             */
+            tahap?: number | null;
         };
         VerifikasiOtp: {
             /** @description 6 digit dari email */
@@ -654,6 +709,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusLayanan"];
+                };
+            };
+        };
+    };
+    inbox: {
+        parameters: {
+            query?: {
+                /** @description Mulai dari 1. */
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 20). */
+                ukuran?: number;
+                /** @description Cari pada nama atau NIM mahasiswa. */
+                cari?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanInbox"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
                 };
             };
         };
