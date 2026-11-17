@@ -18,6 +18,8 @@ import { DokumenBerkas } from "./DokumenBerkas";
 import { Eligibilitas } from "./Eligibilitas";
 import { KartuAkademik } from "./KartuAkademik";
 import { KartuLa } from "../matching/KartuLa";
+import { KartuPenempatan } from "../matching/KartuPenempatan";
+import { PanelMatching } from "../matching/PanelMatching";
 import { KartuPreferensi } from "../matching/KartuPreferensi";
 import { useIsianOtomatis } from "./useIsianOtomatis";
 
@@ -128,6 +130,8 @@ function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
   const [galatSimpan, setGalatSimpan] = useState<string>();
   const saya = useSaya().data;
   const bolehLihatLa = saya?.peran.some((r) => PERAN_LIHAT_LA.has(r.peran)) ?? false;
+  const punya = (peran: string) => saya?.peran.some((r) => r.peran === peran) ?? false;
+  const biro = punya("staf_biro_immersion") || punya("kepala_biro_immersion");
   const p = b.pendaftaran;
   const bolehUbah = p?.boleh_ubah ?? false;
   const isian = useIsianOtomatis(
@@ -198,7 +202,9 @@ function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
       )}
 
       {pemilik && (b.status === "eligible" || b.status === "matching") && <KartuPreferensi berkasId={b.id} />}
-      {bolehLihatLa && STATUS_DENGAN_LA.has(b.status) && <KartuLa berkasId={b.id} />}
+      {biro && b.status === "matching" && <PanelMatching berkasId={b.id} />}
+      {b.status === "diterima_mitra" && (biro || punya("kaprodi")) && <KartuPenempatan berkasId={b.id} kaprodi={punya("kaprodi")} kepala={punya("kepala_biro_immersion")} />}
+      {bolehLihatLa && STATUS_DENGAN_LA.has(b.status) && <KartuLa berkasId={b.id} bolehAmandemen={punya("staf_biro_immersion") && b.status === "la_lengkap"} />}
 
       {aksi.length > 0 && (
         <Card aria-labelledby="judul-tindakan">

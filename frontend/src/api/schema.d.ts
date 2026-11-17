@@ -1142,6 +1142,7 @@ export interface components {
             ada: boolean;
             catatan?: string | null;
             diperbarui_pada?: string | null;
+            lowongan?: null | components["schemas"]["LowonganDiterima"];
             sesuai?: boolean | null;
         };
         DaftarKandidatBerkas: {
@@ -1424,6 +1425,14 @@ export interface components {
              */
             bobot: number;
             nama: string;
+        };
+        /** @description Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi. */
+        LowonganDiterima: {
+            deskripsi?: string | null;
+            judul: string;
+            kompetensi?: string | null;
+            lokasi?: string | null;
+            mitra: string;
         };
         LowonganPilihan: {
             /** Format: uuid */

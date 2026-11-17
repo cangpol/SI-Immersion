@@ -33,8 +33,20 @@ const PERAN_LIHAT: &[Peran] = &[
     Peran::KepalaBiroImmersion,
 ];
 
+/// Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi.
+#[derive(Serialize, ToSchema)]
+pub struct LowonganDiterima {
+    pub judul: String,
+    pub mitra: String,
+    pub kompetensi: Option<String>,
+    pub deskripsi: Option<String>,
+    pub lokasi: Option<String>,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct CatatanCpl {
+    /// Lowongan kandidat yang diterima; kosong bila belum ada kandidat yang diterima.
+    pub lowongan: Option<LowonganDiterima>,
     /// Kaprodi sudah mencatat kesesuaian CPL untuk kandidat yang diterima.
     pub ada: bool,
     pub sesuai: Option<bool>,
@@ -56,22 +68,34 @@ async fn muat_catatan(
     berkas_id: Uuid,
 ) -> Result<CatatanCpl, sqlx::Error> {
     let c = sqlx::query!(
-        r#"SELECT c.sesuai, c.catatan,
-                  to_char(c.diperbarui_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "diperbarui_pada!"
-           FROM catatan_cpl c JOIN kandidat k ON k.id = c.kandidat_id
-           WHERE c.berkas_id = $1 AND k.status = 'diterima'"#,
+        r#"SELECT l.judul, mt.nama AS mitra, l.kompetensi, l.deskripsi, l.lokasi,
+                  c.sesuai AS "sesuai?", c.catatan AS "catatan?",
+                  to_char(c.diperbarui_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "diperbarui_pada?"
+           FROM kandidat k
+           JOIN lowongan l ON l.id = k.lowongan_id
+           JOIN mitra mt ON mt.id = l.mitra_id
+           LEFT JOIN catatan_cpl c ON c.kandidat_id = k.id
+           WHERE k.berkas_id = $1 AND k.status = 'diterima'"#,
         berkas_id
     )
     .fetch_optional(db)
     .await?;
     Ok(match c {
         Some(c) => CatatanCpl {
-            ada: true,
-            sesuai: Some(c.sesuai),
+            lowongan: Some(LowonganDiterima {
+                judul: c.judul,
+                mitra: c.mitra,
+                kompetensi: c.kompetensi,
+                deskripsi: c.deskripsi,
+                lokasi: c.lokasi,
+            }),
+            ada: c.sesuai.is_some(),
+            sesuai: c.sesuai,
             catatan: c.catatan,
-            diperbarui_pada: Some(c.diperbarui_pada),
+            diperbarui_pada: c.diperbarui_pada,
         },
         None => CatatanCpl {
+            lowongan: None,
             ada: false,
             sesuai: None,
             catatan: None,

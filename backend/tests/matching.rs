@@ -1355,6 +1355,17 @@ async fn catatan_cpl_hanya_kaprodi_prodi_mahasiswa_saat_diterima_mitra(pool: PgP
         catat_cpl(&d, &d.kaprodi_x, awal, true, None).await.status,
         409
     );
+    // Belum ada kandidat yang diterima: tidak ada lowongan untuk dinilai.
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/matching/berkas/{awal}/catatan-cpl"),
+        &d.kaprodi_x,
+        None,
+    )
+    .await;
+    assert_eq!(r.json()["lowongan"], Value::Null);
+    assert_eq!(r.json()["ada"], false);
     sqlx::query("DELETE FROM berkas_immersion WHERE id = $1")
         .bind(awal)
         .execute(&d.pool)
@@ -1365,6 +1376,13 @@ async fn catatan_cpl_hanya_kaprodi_prodi_mahasiswa_saat_diterima_mitra(pool: PgP
     let url = format!("/api/matching/berkas/{b}/catatan-cpl");
     let r = panggil(&d.pool, "GET", &url, &d.kaprodi_x, None).await;
     assert_eq!(r.json()["ada"], false);
+    // Kaprodi melihat lowongan yang diterima mitra sebagai bahan penilaian CPL, sebelum menulis catatan.
+    let lowongan = &r.json()["lowongan"];
+    assert_eq!(lowongan["judul"], "Analis Data");
+    assert_eq!(lowongan["mitra"], "PT Alfa");
+    assert_eq!(lowongan["kompetensi"], "Python, SQL");
+    assert_eq!(lowongan["lokasi"], "Jakarta");
+    assert_eq!(lowongan["deskripsi"], "Deskripsi pekerjaan");
 
     // Peran dan cakupan: Staf, Kepala, PIC, mahasiswa, dan Kaprodi prodi lain tidak boleh menulis.
     for sesi in [&d.staf, &d.kepala, &d.pic_a, &d.ani, &d.budi, &ky] {

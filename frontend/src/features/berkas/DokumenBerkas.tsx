@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDashed, CircleX, Download, Hourglass, Upload, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { useUnduhDokumen } from "../../api/dokumen";
 import { klien } from "../../api/klien";
 import type { components } from "../../api/schema";
 import { Button } from "../../components/ui/Button";
@@ -8,7 +9,7 @@ import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Lencana, type Nada } from "../../components/ui/Lencana";
 import { formatUkuran, labelJenisDokumen } from "../../lib/format";
-import { GalatPermintaan, pastikan, pesanGalat } from "../../lib/galat";
+import { pastikan, pesanGalat } from "../../lib/galat";
 
 type Wajib = components["schemas"]["DokumenWajib"];
 
@@ -45,14 +46,7 @@ function BarisDokumen({ berkasId, d, boleh }: { berkasId: string; d: Wajib; bole
     },
   });
 
-  const unduh = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await klien.GET("/api/dokumen/{id}/unduh", { params: { path: { id: d.dokumen_id ?? "" } } });
-      if (!data) throw new GalatPermintaan(response.status, error as { kode?: string; pesan?: string });
-      // Tautan bertanda tangan berlaku 5 menit; berkas diunduh (Content-Disposition: attachment), halaman tidak berpindah.
-      window.location.assign(data.url);
-    },
-  });
+  const unduh = useUnduhDokumen(d.dokumen_id ?? "");
 
   const pilih = (berkas: File | undefined) => {
     if (!berkas) return;

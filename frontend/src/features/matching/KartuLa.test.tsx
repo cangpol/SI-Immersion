@@ -152,3 +152,53 @@ describe("Kartu Learning Agreement", () => {
     expect((await axe(dialog, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]); // kontras dicek di kontras.test.ts
   });
 });
+
+describe("Kartu Learning Agreement: amandemen (Staf Biro)", () => {
+  const BERLAKU = () => la({ status: "berlaku", giliran: null, boleh_tandatangani: false, berlaku_pada: "2026-11-18T02:00:00Z", tanda_tangan: [TTD_MAHASISWA] });
+  const tampilAmandemen = (boleh: boolean) => tampilRute([{ path: "/", element: <KartuLa berkasId="b1" bolehAmandemen={boleh} /> }], "/");
+
+  it("LA berlaku: tombol amandemen berupa outline; alasan wajib dan hanya alasan yang dikirim", async () => {
+    const panggilan = pasang(BERLAKU(), {
+      "POST /api/berkas/b1/la/amandemen": () => Response.json({ la_id: "la2", versi: 2, status: "draf" }),
+    });
+    tampilAmandemen(true);
+    await userEvent.click(await screen.findByRole("button", { name: "Buat amandemen" }));
+    const dialog = await screen.findByRole("dialog", { name: "Buat amandemen Learning Agreement" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Buat amandemen" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Alasan amandemen wajib diisi");
+    expect(post(panggilan)).toHaveLength(0);
+
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Alasan amandemen" }), "Ganti mentor");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Buat amandemen" }));
+    await waitFor(() => expect(post(panggilan)).toHaveLength(1));
+    expect(post(panggilan)[0]).toMatchObject({ path: "/api/berkas/b1/la/amandemen", body: { alasan: "Ganti mentor" } });
+    expect(await screen.findByText("Amandemen versi 2 dibuat")).toBeInTheDocument();
+  });
+
+  it("tanpa hak amandemen, atau LA belum berlaku: tombol tidak ada", async () => {
+    pasang(BERLAKU());
+    tampilAmandemen(false);
+    await screen.findByRole("heading", { name: "Learning Agreement" });
+    expect(screen.queryByRole("button", { name: "Buat amandemen" })).toBeNull();
+  });
+
+  it("LA masih berjalan (draf): tidak menawarkan amandemen walau Staf", async () => {
+    pasang(la());
+    tampilAmandemen(true);
+    await screen.findByRole("heading", { name: "Learning Agreement" });
+    expect(screen.queryByRole("button", { name: "Buat amandemen" })).toBeNull();
+  });
+
+  it("galat server pada amandemen tampil di dialog", async () => {
+    pasang(BERLAKU(), {
+      "POST /api/berkas/b1/la/amandemen": () =>
+        Response.json({ kode: "urutan_tidak_sah", pesan: "Masih ada amandemen yang sedang ditandatangani. Selesaikan versi itu sebelum membuat amandemen baru." }, { status: 409 }),
+    });
+    tampilAmandemen(true);
+    await userEvent.click(await screen.findByRole("button", { name: "Buat amandemen" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Ubah jadwal");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Buat amandemen" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Masih ada amandemen");
+  });
+});

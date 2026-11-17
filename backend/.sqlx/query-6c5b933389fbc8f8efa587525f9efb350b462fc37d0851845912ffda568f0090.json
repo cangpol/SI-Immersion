@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.judul, mt.nama AS mitra, l.kompetensi, l.deskripsi, l.lokasi,\n                  c.sesuai AS \"sesuai?\", c.catatan AS \"catatan?\",\n                  to_char(c.diperbarui_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diperbarui_pada?\"\n           FROM kandidat k\n           JOIN lowongan l ON l.id = k.lowongan_id\n           JOIN mitra mt ON mt.id = l.mitra_id\n           LEFT JOIN catatan_cpl c ON c.kandidat_id = k.id\n           WHERE k.berkas_id = $1 AND k.status = 'diterima'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "mitra",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kompetensi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "deskripsi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "lokasi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "sesuai?",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "catatan?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "diperbarui_pada?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "6c5b933389fbc8f8efa587525f9efb350b462fc37d0851845912ffda568f0090"
+}

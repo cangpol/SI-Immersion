@@ -1,10 +1,11 @@
 import { CircleCheck, CircleDashed, FileSignature } from "lucide-react";
 import { useState } from "react";
-import { useLa, useTandatangani } from "../../api/matching";
+import { useAmandemenLa, useLa, useTandatangani } from "../../api/matching";
 import type { components } from "../../api/schema";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { DialogForm } from "../../components/ui/DialogForm";
+import { Textarea } from "../../components/ui/Input";
 import { useToast } from "../../components/ui/Toast";
 import { formatTanggalJam } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
@@ -68,6 +69,41 @@ function DialogTandaTangan({ berkasId, la, onTutup }: { berkasId: string; la: Ve
   );
 }
 
+function DialogAmandemen({ berkasId, onTutup }: { berkasId: string; onTutup: () => void }) {
+  const amandemen = useAmandemenLa(berkasId);
+  const { tampilkan } = useToast();
+  const [alasan, setAlasan] = useState("");
+  const [galatLokal, setGalatLokal] = useState<string>();
+  return (
+    <DialogForm
+      judul="Buat amandemen Learning Agreement"
+      deskripsi="Versi baru dibangkitkan ulang dari templat dan data terkini, lalu ditandatangani lagi berurutan oleh mahasiswa, PIC Mitra, dan Kaprodi. Versi yang berlaku sekarang tetap berlaku sampai versi baru berlaku."
+      labelKirim="Buat amandemen"
+      onTutup={onTutup}
+      memproses={amandemen.isPending}
+      galat={galatLokal ?? (amandemen.isError ? pesanGalat(amandemen.error) : null)}
+      onKirim={() => {
+        if (!alasan.trim()) {
+          setGalatLokal("Alasan amandemen wajib diisi. Tulis apa yang berubah agar ketiga pihak tahu mengapa harus menandatangani ulang.");
+          return;
+        }
+        setGalatLokal(undefined);
+        amandemen.mutate(alasan.trim(), {
+          onSuccess: (h) => {
+            tampilkan({ judul: `Amandemen versi ${h.versi} dibuat`, pesan: "Mahasiswa diberi tahu untuk menandatangani." });
+            onTutup();
+          },
+        });
+      }}
+    >
+      <label className="flex flex-col gap-1.5 text-sm font-semibold text-text">
+        Alasan amandemen
+        <Textarea rows={3} maxLength={1000} value={alasan} onChange={(e) => setAlasan(e.target.value)} />
+      </label>
+    </DialogForm>
+  );
+}
+
 function Penandatangan({ la }: { la: Versi }) {
   return (
     <ol className="flex flex-col gap-2" aria-label="Penandatangan">
@@ -92,8 +128,9 @@ function Penandatangan({ la }: { la: Versi }) {
   );
 }
 
-function IsiLa({ berkasId, la }: { berkasId: string; la: Versi }) {
+function IsiLa({ berkasId, la, bolehAmandemen }: { berkasId: string; la: Versi; bolehAmandemen: boolean }) {
   const [dialog, setDialog] = useState(false);
+  const [amandemen, setAmandemen] = useState(false);
   // Penandatangan yang gilirannya tiba perlu membaca isinya: terbuka dari awal.
   const [terbuka, setTerbuka] = useState(la.boleh_tandatangani);
   return (
@@ -138,7 +175,15 @@ function IsiLa({ berkasId, la }: { berkasId: string; la: Versi }) {
       ) : (
         la.giliran && <p className="text-sm text-text-muted">Menunggu tanda tangan {labelPeran(la.giliran)}.</p>
       )}
+      {bolehAmandemen && la.status === "berlaku" && (
+        <div>
+          <Button varian="outline" onClick={() => setAmandemen(true)}>
+            Buat amandemen
+          </Button>
+        </div>
+      )}
       {dialog && <DialogTandaTangan berkasId={berkasId} la={la} onTutup={() => setDialog(false)} />}
+      {amandemen && <DialogAmandemen berkasId={berkasId} onTutup={() => setAmandemen(false)} />}
     </CardBody>
   );
 }
@@ -147,7 +192,7 @@ function IsiLa({ berkasId, la }: { berkasId: string; la: Versi }) {
  * Learning Agreement digital tiga pihak: mahasiswa, PIC Mitra, lalu Kaprodi. Tombol hanya petunjuk; server
  * menentukan giliran dari status LA dan menolak tanda tangan di luar urutan.
  */
-export function KartuLa({ berkasId }: { berkasId: string }) {
+export function KartuLa({ berkasId, bolehAmandemen = false }: { berkasId: string; bolehAmandemen?: boolean }) {
   const q = useLa(berkasId);
   if (q.isPending) {
     return (
@@ -174,7 +219,7 @@ export function KartuLa({ berkasId }: { berkasId: string }) {
         deskripsi={`Versi ${la.versi}${la.berlaku_pada ? ` · berlaku sejak ${formatTanggalJam(la.berlaku_pada)}` : ""}`}
         aksi={<LencanaLa status={la.status} />}
       />
-      <IsiLa key={`${la.id}-${la.status}`} berkasId={berkasId} la={la} />
+      <IsiLa key={`${la.id}-${la.status}`} berkasId={berkasId} la={la} bolehAmandemen={bolehAmandemen} />
       {lain.length > 0 && (
         <p className="border-t border-border px-4 py-3 text-sm text-text-muted sm:px-6">
           Versi lain: {lain.map((v) => `v${v.versi} (${v.status.replaceAll("_", " ")})`).join(", ")}

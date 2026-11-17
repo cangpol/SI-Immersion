@@ -377,3 +377,76 @@ describe("Berkas: kartu Matching (preferensi dan Learning Agreement)", () => {
     expect(screen.getByRole("button", { name: "Tanda tangani" })).toBeInTheDocument();
   });
 });
+
+describe("Berkas: kartu Matching bagi Biro Immersion dan Kaprodi", () => {
+  const SAYA_KEPALA = { ...SAYA_BASE, nama: "Kepala Biro", peran: [{ peran: "kepala_biro_immersion", cakupan: { jenis: "global" } }], menu: ["berkas", "matching"] };
+  const SAYA_KAPRODI = { ...SAYA_BASE, nama: "Kaprodi", peran: [{ peran: "kaprodi", cakupan: { jenis: "prodi", prodi_id: "pr1" } }], menu: ["berkas", "matching"] };
+  const LOWONGAN = { judul: "Analis Data", mitra: "PT Alfa", kompetensi: "Python", deskripsi: "Analisis data.", lokasi: "Jakarta" };
+  const CATATAN = { lowongan: LOWONGAN, ada: false, sesuai: null, catatan: null, diperbarui_pada: null };
+  const LA_BERLAKU = {
+    ada: true,
+    berkas_id: "b1",
+    versi: [{ id: "la1", versi: 1, status: "berlaku" }],
+    terbaru: { id: "la1", versi: 1, status: "berlaku", isi: "Isi LA", hash_isi: "a".repeat(64), alasan_amandemen: null, tanda_tangan: [], giliran: null, boleh_tandatangani: false, dibuat_pada: "2026-11-17T03:00:00Z", berlaku_pada: "2026-11-18T03:00:00Z" },
+  };
+  const berkasStatus = (status: string, label: string) => () => Response.json(berkas({ status, status_label: label, aksi_tersedia: [] }, { boleh_ubah: false }));
+
+  it("Staf pada berkas Matching melihat panel rekomendasi dan shortlist", async () => {
+    pasangServer(
+      dasar(SAYA_STAF, {
+        "GET /api/berkas/b1": berkasStatus("matching", "Matching"),
+        "GET /api/matching/berkas/b1/rekomendasi": () => Response.json({ berkas_id: "b1", mahasiswa: "Ani Lestari", nim: "2026001", prodi: "Informatika", jumlah_preferensi: 0, lowongan: [] }),
+        "GET /api/berkas/b1/preferensi": () => Response.json({ boleh_ubah: false, maks: 3, dipilih: [], tersedia: [] }),
+        "GET /api/matching/berkas/b1/kandidat": () => Response.json({ berkas_id: "b1", kandidat: [] }),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("heading", { name: "Matching: rekomendasi dan shortlist" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Penempatan" })).toBeNull();
+  });
+
+  it("Kaprodi pada berkas Diterima Mitra mengisi catatan CPL, tanpa panel shortlist dan tanpa tombol tetapkan", async () => {
+    pasangServer(
+      dasar(SAYA_KAPRODI, {
+        "GET /api/berkas/b1": berkasStatus("diterima_mitra", "Diterima Mitra"),
+        "GET /api/matching/berkas/b1/catatan-cpl": () => Response.json(CATATAN),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("heading", { name: "Penempatan" })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: "Sesuai" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Simpan catatan" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tetapkan penempatan" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Matching: rekomendasi dan shortlist" })).toBeNull();
+  });
+
+  it("Kepala pada berkas Diterima Mitra melihat tombol tetapkan, bukan formulir catatan", async () => {
+    pasangServer(
+      dasar(SAYA_KEPALA, {
+        "GET /api/berkas/b1": berkasStatus("diterima_mitra", "Diterima Mitra"),
+        "GET /api/matching/berkas/b1/catatan-cpl": () => Response.json({ ...CATATAN, ada: true, sesuai: true, catatan: "Sesuai.", diperbarui_pada: "2026-11-13T03:00:00Z" }),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("button", { name: "Tetapkan penempatan" })).toBeEnabled();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("Staf pada berkas LA Lengkap dapat membuat amandemen; Kepala tidak", async () => {
+    const server = (saya: object) =>
+      dasar(saya, {
+        "GET /api/berkas/b1": berkasStatus("la_lengkap", "LA Lengkap"),
+        "GET /api/berkas/b1/la": () => Response.json(LA_BERLAKU),
+      });
+    pasangServer(server(SAYA_STAF));
+    const { unmount } = tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("button", { name: "Buat amandemen" })).toBeInTheDocument();
+    unmount();
+    vi.unstubAllGlobals();
+
+    pasangServer(server(SAYA_KEPALA));
+    tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("heading", { name: "Learning Agreement" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buat amandemen" })).toBeNull();
+  });
+});

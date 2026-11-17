@@ -202,6 +202,7 @@ impl Status {
         kan::BodyAksiKandidat,
         kan::HasilKandidat,
         pen::CatatanCpl,
+        pen::LowonganDiterima,
         pen::BodyCatatanCpl,
         pen::HasilPenempatan,
         lear::TandaTanganLa,
