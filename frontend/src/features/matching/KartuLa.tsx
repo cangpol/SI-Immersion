@@ -46,15 +46,15 @@ function DialogTandaTangan({ berkasId, la, onTutup }: { berkasId: string; la: Ve
           return;
         }
         setGalatLokal(undefined);
-        tandatangani.mutate(
-          { laId: la.id, setujuDataPribadi: mahasiswa ? true : undefined },
-          {
-            onSuccess: () => {
-              tampilkan({ judul: "Learning Agreement ditandatangani", pesan: "Tanda tangan Anda sudah tercatat." });
-              onTutup();
-            },
-          },
-        );
+        // mutateAsync: sesudah tanda tangan data dimuat ulang dan dialog ini bisa terlepas lebih dulu; callback pada
+        // mutate() ikut hilang saat itu, sedangkan lanjutan promise tetap berjalan. Galat tampil lewat status mutasi.
+        tandatangani
+          .mutateAsync({ laId: la.id, setujuDataPribadi: mahasiswa ? true : undefined })
+          .then(() => {
+            tampilkan({ judul: "Learning Agreement ditandatangani", pesan: "Tanda tangan Anda sudah tercatat." });
+            onTutup();
+          })
+          .catch(() => undefined);
       }}
     >
       {mahasiswa && (
