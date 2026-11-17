@@ -31,6 +31,7 @@ use crate::{
     },
     modules::{
         berkas::{self, BodyAksi, RingkasanBerkas},
+        inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
     },
     workflow::{AksiTersedia, StatusBerkas},
@@ -82,6 +83,7 @@ impl Status {
         auth::oidc::callback,
         berkas::lihat,
         berkas::jalankan,
+        inbox::inbox,
     ),
     components(schemas(
         StatusLayanan,
@@ -96,6 +98,9 @@ impl Status {
         auth::mitra::VerifikasiOtp,
         BodyAksi,
         RingkasanBerkas,
+        HalamanInbox,
+        TugasInbox,
+        JumlahPerStatus,
         AksiTersedia,
         StatusBerkas,
         crate::workflow::Aksi,
@@ -124,6 +129,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(kesehatan::rute())
         .merge(auth::rute(&konfig))
         .merge(berkas::rute())
+        .merge(inbox::rute())
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
         .fallback(tidak_ditemukan)

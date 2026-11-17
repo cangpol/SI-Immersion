@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (entitas_id, aksi) entitas_id AS \"entitas_id!\", aksi, pelaku_id\n           FROM riwayat_status\n           WHERE entitas = 'berkas_immersion' AND entitas_id = ANY($1)\n           ORDER BY entitas_id, aksi, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "entitas_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "aksi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "pelaku_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "feff66e2fe58f41171952c698b19ca68a80b228b43568371c033a3e0d7d91daf"
+}

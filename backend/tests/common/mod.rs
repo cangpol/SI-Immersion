@@ -12,8 +12,24 @@ use immersion_backend::config::Konfigurasi;
 use tower::ServiceExt;
 use tracing_subscriber::fmt::MakeWriter;
 
+/// Memasang subscriber global yang membuang keluaran. Tanpa ini, tes yang berjalan paralel dapat membuat
+/// Callsite `tracing` tersimpan sebagai "tidak diminati" sebelum tes penangkap log memasang subscriber-nya,
+/// sehingga log yang diperiksa tes hilang secara acak.
+fn subscriber_global() {
+    static SEKALI: std::sync::Once = std::sync::Once::new();
+    SEKALI.call_once(|| {
+        let _ = tracing::subscriber::set_global_default(
+            tracing_subscriber::fmt()
+                .with_writer(std::io::sink)
+                .with_max_level(tracing::Level::INFO)
+                .finish(),
+        );
+    });
+}
+
 /// Konfigurasi tes: batas laju longgar kecuali diubah lewat `ubah`.
 pub fn konfig(ubah: &[(&str, &str)]) -> Konfigurasi {
+    subscriber_global();
     let mut peta: Vec<(String, String)> = vec![
         ("DATABASE_URL".into(), "postgres://x:x@127.0.0.1:1/x".into()),
         ("FRONTEND_ORIGIN".into(), "http://localhost:5173".into()),
@@ -98,6 +114,7 @@ impl<'a> MakeWriter<'a> for Tangkap {
 
 /// Pasang penangkap log untuk thread tes ini (runtime `sqlx::test` berjalan di satu thread).
 pub fn tangkap_log() -> (Tangkap, tracing::subscriber::DefaultGuard) {
+    subscriber_global();
     let t = Tangkap::default();
     let guard = tracing::subscriber::set_default(
         tracing_subscriber::fmt()

@@ -1,0 +1,150 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT dari_status AS \"dari: StatusBerkas\", aksi, ke_status AS \"ke: StatusBerkas\",\n                  peran AS \"peran?: Peran\", kondisi, oleh_sistem, melalui_paket_gate, hanya_modul,\n                  wajib_alasan, wajib_beda_dari AS \"wajib_beda_dari!\"\n           FROM transisi_berkas\n           ORDER BY dari_status, aksi",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "dari: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "aksi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "ke: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "peran?: Peran",
+        "type_info": {
+          "Custom": {
+            "name": "peran",
+            "kind": {
+              "Enum": [
+                "mahasiswa",
+                "dosen_pembimbing",
+                "kaprodi",
+                "dekan",
+                "pic_mitra",
+                "mentor_mitra",
+                "staf_biro_immersion",
+                "kepala_biro_immersion",
+                "biro_kerja_sama",
+                "wr_akademik",
+                "rektor",
+                "baa",
+                "biro_keuangan",
+                "biro_kemahasiswaan",
+                "lpm",
+                "biro_it"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "kondisi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "oleh_sistem",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "melalui_paket_gate",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "hanya_modul",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "wajib_alasan",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "wajib_beda_dari!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "64407ad3b06bef4cf880afe41bd28a8f841ec871a48eddd37603365d19ce0bc4"
+}

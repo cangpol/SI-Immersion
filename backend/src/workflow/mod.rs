@@ -8,6 +8,8 @@ pub mod notifikasi;
 pub mod prasyarat;
 pub mod status;
 
+use std::collections::HashMap;
+
 use serde::Serialize;
 use sqlx::{types::Uuid, PgConnection, PgPool};
 use utoipa::ToSchema;
@@ -450,6 +452,72 @@ pub async fn aksi_tersedia(
     .map(|r| (r.aksi, r.pelaku_id))
     .collect();
 
+    Ok(aksi_dari_data(pengguna, objek, &semua, &terakhir))
+}
+
+/// Pelaku terakhir tiap aksi, per berkas (untuk aturan pengaju != penyetuju).
+pub type PelakuTerakhir = Vec<(String, Option<Uuid>)>;
+
+/// Seluruh transisi yang boleh dipicu pengguna langsung (kategori biasa), dikelompokkan per status asal.
+/// Dipakai Inbox agar tidak mengulang kueri per berkas.
+pub async fn transisi_biasa_per_status(
+    db: &PgPool,
+) -> Result<HashMap<StatusBerkas, Vec<BarisTransisi>>, sqlx::Error> {
+    let semua = sqlx::query_as!(
+        BarisTransisi,
+        r#"SELECT dari_status AS "dari: StatusBerkas", aksi, ke_status AS "ke: StatusBerkas",
+                  peran AS "peran?: Peran", kondisi, oleh_sistem, melalui_paket_gate, hanya_modul,
+                  wajib_alasan, wajib_beda_dari AS "wajib_beda_dari!"
+           FROM transisi_berkas
+           ORDER BY dari_status, aksi"#
+    )
+    .fetch_all(db)
+    .await?;
+    let mut peta: HashMap<StatusBerkas, Vec<BarisTransisi>> = HashMap::new();
+    for b in semua
+        .into_iter()
+        .filter(|b| b.kategori() == Kategori::Biasa)
+    {
+        peta.entry(b.dari).or_default().push(b);
+    }
+    Ok(peta)
+}
+
+/// Pelaku terakhir tiap aksi untuk banyak berkas sekaligus.
+pub async fn pelaku_terakhir_banyak(
+    db: &PgPool,
+    berkas_ids: &[Uuid],
+) -> Result<HashMap<Uuid, PelakuTerakhir>, sqlx::Error> {
+    let baris = sqlx::query!(
+        r#"SELECT DISTINCT ON (entitas_id, aksi) entitas_id AS "entitas_id!", aksi, pelaku_id
+           FROM riwayat_status
+           WHERE entitas = 'berkas_immersion' AND entitas_id = ANY($1)
+           ORDER BY entitas_id, aksi, id DESC"#,
+        berkas_ids
+    )
+    .fetch_all(db)
+    .await?;
+    let mut peta: HashMap<Uuid, PelakuTerakhir> = HashMap::new();
+    for r in baris {
+        peta.entry(r.entitas_id)
+            .or_default()
+            .push((r.aksi, r.pelaku_id));
+    }
+    Ok(peta)
+}
+
+/// Aksi mundur/batal/kedaluwarsa adalah jalan keluar, bukan "tugas berikutnya" (sama dengan aturan notifikasi).
+pub fn adalah_tugas(a: &AksiTersedia) -> bool {
+    !matches!(a.aksi.as_str(), "mundur" | "batalkan" | "kedaluwarsa")
+}
+
+/// Inti aturan "aksi apa yang tersedia": satu tempat, dipakai detail berkas dan Inbox.
+pub fn aksi_dari_data(
+    pengguna: &Pengguna,
+    objek: &ObjekBerkas,
+    semua: &[BarisTransisi],
+    terakhir: &[(String, Option<Uuid>)],
+) -> Vec<AksiTersedia> {
     let mut hasil = Vec::new();
     for b in semua.iter().filter(|b| b.kategori() == Kategori::Biasa) {
         let Some(peran) = b.peran else { continue };
@@ -470,5 +538,5 @@ pub async fn aksi_tersedia(
             });
         }
     }
-    Ok(hasil)
+    hasil
 }
