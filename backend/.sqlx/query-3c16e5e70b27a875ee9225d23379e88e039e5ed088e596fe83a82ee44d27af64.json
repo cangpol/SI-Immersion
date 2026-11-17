@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.urutan, t.peran::text AS \"peran!\", u.nama,\n                  to_char(t.waktu AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"waktu!\"\n           FROM tanda_tangan_la t JOIN pengguna u ON u.id = t.penandatangan_id\n           WHERE t.la_id = $1 ORDER BY t.urutan",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "urutan",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "peran!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "waktu!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "3c16e5e70b27a875ee9225d23379e88e039e5ed088e596fe83a82ee44d27af64"
+}

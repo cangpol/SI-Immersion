@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE learning_agreement\n         SET status = $2::text::status_la, berlaku_pada = CASE WHEN $2 = 'berlaku' THEN now() ELSE berlaku_pada END\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ba59f1da1f9f02a6bd7cae714ba06d900e0283e343080d8adc18f8f644a223bb"
+}

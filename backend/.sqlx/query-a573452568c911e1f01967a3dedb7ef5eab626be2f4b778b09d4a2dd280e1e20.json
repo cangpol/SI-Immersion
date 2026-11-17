@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kode_mk, nama_mk, sks FROM pemetaan_sks\n         WHERE prodi_id = $1 AND skema_id = $2 AND disahkan_pada IS NOT NULL\n           AND versi = (SELECT max(versi) FROM pemetaan_sks\n                        WHERE prodi_id = $1 AND skema_id = $2 AND disahkan_pada IS NOT NULL)\n         ORDER BY kode_mk",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kode_mk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama_mk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "sks",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a573452568c911e1f01967a3dedb7ef5eab626be2f4b778b09d4a2dd280e1e20"
+}

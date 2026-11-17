@@ -371,6 +371,9 @@ pub async fn tetapkan(
     )
     .await?;
 
+    // LA Draf pertama dibuat sistem dari templat Aturan Skema; gagal di sini membatalkan seluruh penetapan.
+    super::la::buat_draf(&mut tx, &konteks, p.id, None, None).await?;
+
     workflow::jalankan_aksi_dalam(
         &mut tx,
         &konteks,

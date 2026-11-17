@@ -5,6 +5,7 @@
 
 pub mod kandidat;
 pub mod kecocokan;
+pub mod la;
 pub mod penempatan;
 pub mod preferensi;
 pub mod rekomendasi;
@@ -41,4 +42,7 @@ pub fn rute() -> Router<Status> {
             "/api/matching/berkas/{id}/penempatan",
             post(penempatan::tetapkan),
         )
+        .route("/api/berkas/{id}/la", get(la::lihat))
+        .route("/api/berkas/{id}/la/amandemen", post(la::amandemen))
+        .route("/api/la/{id}/tandatangani", post(la::tandatangani))
 }

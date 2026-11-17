@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id AS penempatan_id, p.berkas_id FROM learning_agreement la\n         JOIN penempatan p ON p.id = la.penempatan_id WHERE la.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "penempatan_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "2d957bf2f057cbf68f8bb25bbaf8296e6f31d229bc421a5ac633f416ae4081b4"
+}

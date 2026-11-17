@@ -143,7 +143,15 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 
 - `PUT /api/matching/berkas/{id}/catatan-cpl {sesuai, catatan}` (hanya Kaprodi prodi mahasiswa, berkas `diterima_mitra`): `sesuai=false` wajib dijelaskan dan memblokir penetapan; boleh diperbarui sampai ditetapkan (audit menyimpan nilai lama dan baru). `GET` untuk Kaprodi prodinya, Staf, dan Kepala Biro. Trigger basis data menjaga catatan hanya menempel pada kandidat yang diterima.
 - `POST /api/matching/berkas/{id}/penempatan` (hanya Kepala Biro) menetapkan penempatan bila: berkas `diterima_mitra`, ada kandidat diterima, catatan CPL "sesuai", lowongan masih berkuota, dan `aturan_skema.templat_la` terisi. Dalam satu transaksi: baris `penempatan` (mentor dari lowongan; mulai = yang lebih akhir antara awal periode dan hari ini WIB, selesai = akhir periode), berkas → `ditempatkan` lewat `jalankan_aksi_dalam`, dan lowongan → `penuh` (aksi sistem `penuhi`) bila kuota terisi. Kuota dihitung dari penempatan aktif, tanpa kolom hitungan kedua.
-- Pembuatan Learning Agreement Draf menyusul di irisan D; sampai itu berkas `ditempatkan` belum punya LA. Lowongan `penuh` kembali `dipublikasikan` di irisan E (pindah tempat).
+- Lowongan `penuh` kembali `dipublikasikan` di irisan E (pindah tempat).
+
+## Matching: Learning Agreement (M5, irisan D)
+
+- **LA Draf** dibuat sistem dalam transaksi penetapan penempatan, dari `aturan_skema.templat_la`. Isian yang dikenal: `{{nama_mahasiswa}} {{nim}} {{prodi}} {{skema}} {{periode}} {{mitra}} {{lowongan}} {{lokasi}} {{mentor}} {{tanggal_mulai}} {{tanggal_selesai}} {{cpl}} {{mata_kuliah}}` (`modules/matching/la.rs`). Isian lain membuat penetapan ditolak 422 dengan menyebut isiannya. CPL dan mata kuliah konversi dari pemetaan SKS prodi versi tertinggi yang sudah disahkan; tanpa pemetaan itu penetapan 422. IPK dan SKS lulus tidak pernah masuk LA.
+- **Tanda tangan berurutan**: `POST /api/la/{id}/tandatangani` (mahasiswa pemilik → PIC mitra tempat penempatan → Kaprodi prodinya). Giliran ditentukan server dari status LA (`transisi.rs`, `LA`); bukan gilirannya 409, bukan penandatangan LA itu 403, mahasiswa wajib `setuju_data_pribadi` (422). Tanda tangan Kaprodi: LA `berlaku`, versi lama `diarsipkan`, dan untuk LA pertama berkas `ditempatkan` → `la_lengkap` lewat `jalankan_aksi_dalam`, semuanya satu transaksi.
+- **Amandemen**: `POST /api/berkas/{id}/la/amandemen {alasan}` (hanya Staf Biro, berkas `la_lengkap`) membangkitkan versi baru dari templat dan data terkini; versi lama tetap `berlaku` sampai versi baru `berlaku`. `GET /api/berkas/{id}/la` menampilkan versi terbaru, tanda tangan, dan giliran (mahasiswa, PIC mitra penempatan, Kaprodi prodinya, Staf, Kepala Biro).
+- Basis data menjaga pagar terakhir: urutan tanda tangan, kecocokan hash, persetujuan data pribadi, isi LA yang beku, status yang hanya maju bersama tanda tangannya, tanda tangan yang tidak bisa diubah atau dihapus, dan satu LA berlaku serta satu berjalan per penempatan.
+- **Batasan**: tanda tangan adalah persetujuan elektronik internal (siapa, kapan, hash isi). Integrasi tanda tangan elektronik resmi (layanan M0) belum ada.
 
 ## Pemeriksaan sebelum komit
 

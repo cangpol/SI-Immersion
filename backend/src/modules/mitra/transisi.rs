@@ -127,6 +127,35 @@ pub const KANDIDAT: &[Transisi] = &[
     },
 ];
 
+/// Learning Agreement: Draf → TTD Mahasiswa → TTD Mitra → Berlaku (tanda tangan terakhir: Kaprodi). Versi lama
+/// diarsipkan oleh sistem saat versi amandemen Berlaku.
+pub const LA: &[Transisi] = &[
+    Transisi {
+        dari: &["draf"],
+        aksi: "tandatangani",
+        ke: "ttd_mahasiswa",
+        peran: Some(Peran::Mahasiswa),
+    },
+    Transisi {
+        dari: &["ttd_mahasiswa"],
+        aksi: "tandatangani",
+        ke: "ttd_mitra",
+        peran: Some(Peran::PicMitra),
+    },
+    Transisi {
+        dari: &["ttd_mitra"],
+        aksi: "tandatangani",
+        ke: "berlaku",
+        peran: Some(Peran::Kaprodi),
+    },
+    Transisi {
+        dari: &["berlaku"],
+        aksi: "arsipkan",
+        ke: "diarsipkan",
+        peran: None,
+    },
+];
+
 pub fn cari<'a>(tabel: &'a [Transisi], dari: &str, aksi: &str) -> Option<&'a Transisi> {
     tabel
         .iter()
@@ -157,6 +186,9 @@ pub fn label_status(status: &str) -> String {
         "dipublikasikan" => "Dipublikasikan",
         "penuh" => "Penuh",
         "ditutup" => "Ditutup",
+        "ttd_mahasiswa" => "Ditandatangani Mahasiswa",
+        "ttd_mitra" => "Ditandatangani Mitra",
+        "diarsipkan" => "Diarsipkan",
         "diterima" => "Diterima",
         "ditolak" => "Ditolak",
         "ditarik" => "Ditarik",

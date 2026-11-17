@@ -75,11 +75,13 @@ async fn dunia(pool: PgPool) -> Dunia {
     .fetch_one(&pool)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO cpl (prodi_id, kode, deskripsi) VALUES ($1, 'CPL-1', 'Mampu menerapkan analisis data dan pemrograman')")
-        .bind(prodi_x)
-        .execute(&pool)
-        .await
-        .unwrap();
+    let cpl_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO cpl (prodi_id, kode, deskripsi) VALUES ($1, 'CPL-1', 'Mampu menerapkan analisis data dan pemrograman') RETURNING id",
+    )
+    .bind(prodi_x)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     let periode: Uuid = sqlx::query_scalar(
         "INSERT INTO periode (nama, tanggal_buka, tanggal_tutup) VALUES ('P', current_date + 30, current_date + 395) RETURNING id",
     )
@@ -101,6 +103,22 @@ async fn dunia(pool: PgPool) -> Dunia {
         .fetch_one(&pool)
         .await
         .unwrap();
+        // Pemetaan SKS prodi untuk skema ini sudah disahkan WR Akademik; sumber mata kuliah konversi pada LA.
+        let pemetaan: Uuid = sqlx::query_scalar(
+            "INSERT INTO pemetaan_sks (prodi_id, skema_id, kode_mk, nama_mk, sks, versi, disahkan_pada)
+             VALUES ($1, $2, 'MK-101', 'Praktik Industri', 20, 1, now()) RETURNING id",
+        )
+        .bind(prodi_x)
+        .bind(skema)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO pemetaan_sks_cpl (pemetaan_sks_id, cpl_id) VALUES ($1, $2)")
+            .bind(pemetaan)
+            .bind(cpl_id)
+            .execute(&pool)
+            .await
+            .unwrap();
         let program: Uuid = sqlx::query_scalar(
             "INSERT INTO program (periode_id, skema_id, aturan_skema_id, kuota, status) VALUES ($1, $2, $3, 20, 'dibuka') RETURNING id",
         )
@@ -1712,4 +1730,645 @@ async fn kegagalan_workflow_saat_penetapan_membatalkan_penempatan_dan_lowongan(p
         .await,
         0
     );
+}
+
+// ============================================================ Learning Agreement (irisan D)
+
+const TEMPLAT_LENGKAP: &str = "LA {{nama_mahasiswa}} ({{nim}}) prodi {{prodi}} skema {{skema}} di {{mitra}} sebagai {{lowongan}}, {{lokasi}}. \
+Periode {{periode}}: {{tanggal_mulai}} s.d. {{tanggal_selesai}}. Mentor: {{mentor}}.\nCPL:\n{{cpl}}\nMata kuliah:\n{{mata_kuliah}}";
+
+/// Berkas `pengguna` yang sudah Ditempatkan (LA Draf v1 dibuat sistem saat penetapan).
+async fn ditempatkan(d: &Dunia, pengguna: Uuid, lowongan: Uuid) -> Uuid {
+    let b = diterima_mitra(d, pengguna, lowongan).await;
+    assert_eq!(catat_cpl(d, &d.kaprodi_x, b, true, None).await.status, 200);
+    let r = tetapkan(d, &d.kepala, b).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    b
+}
+
+async fn la_dari(pool: &PgPool, berkas: Uuid) -> Uuid {
+    sqlx::query_scalar(
+        "SELECT la.id FROM learning_agreement la JOIN penempatan p ON p.id = la.penempatan_id
+         WHERE p.berkas_id = $1 ORDER BY la.versi DESC LIMIT 1",
+    )
+    .bind(berkas)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+async fn status_la(pool: &PgPool, id: Uuid) -> String {
+    sqlx::query_scalar("SELECT status::text FROM learning_agreement WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn ttd(d: &Dunia, sesi: &Sesi, la: Uuid, setuju: Option<bool>) -> common::Respons {
+    let body = match setuju {
+        Some(s) => json!({ "setuju_data_pribadi": s }),
+        None => json!({}),
+    };
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/la/{la}/tandatangani"),
+        sesi,
+        Some(body),
+    )
+    .await
+}
+
+/// Tiga tanda tangan sah berurutan: mahasiswa, PIC mitra Alfa, Kaprodi prodi X.
+async fn tandatangani_semua(d: &Dunia, mahasiswa: &Sesi, la: Uuid) {
+    for (sesi, setuju) in [
+        (mahasiswa, Some(true)),
+        (&d.pic_a, None),
+        (&d.kaprodi_x, None),
+    ] {
+        let r = ttd(d, sesi, la, setuju).await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+    }
+}
+
+async fn la_json(d: &Dunia, sesi: &Sesi, berkas: Uuid) -> common::Respons {
+    panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/berkas/{berkas}/la"),
+        sesi,
+        None,
+    )
+    .await
+}
+
+#[sqlx::test]
+async fn la_draf_dibuat_otomatis_dari_templat_tanpa_data_akademik(pool: PgPool) {
+    let d = dunia(pool).await;
+    sqlx::query("UPDATE aturan_skema SET templat_la = $1")
+        .bind(TEMPLAT_LENGKAP)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+
+    let r = la_json(&d, &d.ani, b).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let j = r.json();
+    assert_eq!(j["ada"], true);
+    let la = &j["terbaru"];
+    assert_eq!(la["versi"], 1);
+    assert_eq!(la["status"], "draf");
+    assert_eq!(la["giliran"], "mahasiswa");
+    assert_eq!(la["boleh_tandatangani"], true);
+    assert_eq!(la["tanda_tangan"].as_array().unwrap().len(), 0);
+    let isi = la["isi"].as_str().unwrap();
+    for harus in [
+        "LA A1 (A1)",
+        "Prodi X",
+        "Internship/Co-op",
+        "PT Alfa",
+        "Analis Data",
+        "Jakarta",
+        "CPL-1: Mampu menerapkan analisis data dan pemrograman",
+        "MK-101 Praktik Industri (20 SKS)",
+        "akan ditetapkan mitra",
+    ] {
+        assert!(isi.contains(harus), "tidak memuat {harus:?}: {isi}");
+    }
+    assert!(!isi.contains("{{"), "isian mentah tersisa: {isi}");
+    // Data akademik (IPK, SKS lulus) tidak pernah masuk ke LA.
+    for terlarang in ["3.5", "3,5", "ipk", "sks lulus", "90"] {
+        assert!(
+            !isi.to_lowercase().contains(terlarang),
+            "bocor {terlarang}: {isi}"
+        );
+    }
+    // Tanggal gaya Indonesia dari periode: "17 Nov 2026".
+    let (h, bln, thn): (i32, i32, i32) = sqlx::query_as(
+        "SELECT EXTRACT(DAY FROM tanggal_buka)::int, EXTRACT(MONTH FROM tanggal_buka)::int,
+                EXTRACT(YEAR FROM tanggal_buka)::int FROM periode",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    let bulan = [
+        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+    ][(bln - 1) as usize];
+    assert!(isi.contains(&format!("{h} {bulan} {thn}")), "{isi}");
+
+    // Hash isi tersimpan dan cocok dengan hitungan basis data.
+    let hash_db: String = sqlx::query_scalar(
+        "SELECT encode(sha256(convert_to(isi, 'UTF8')), 'hex') FROM learning_agreement",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(la["hash_isi"], hash_db);
+
+    // Pihak yang bukan gilirannya melihat LA tetapi tidak boleh menandatangani.
+    let r = la_json(&d, &d.pic_a, b).await;
+    assert_eq!(r.json()["terbaru"]["boleh_tandatangani"], false);
+
+    // Dibuat sistem, tercatat di riwayat, dan mahasiswa diberi tahu.
+    let dibuat_oleh: Option<Uuid> =
+        sqlx::query_scalar("SELECT dibuat_oleh FROM learning_agreement")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert!(dibuat_oleh.is_none());
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'learning_agreement' AND aksi = 'buat'
+               AND dari_status IS NULL AND ke_status = 'draf'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM antrean_notifikasi n JOIN pengguna p ON p.id = n.penerima_pengguna_id
+             WHERE n.jenis = 'la_siap' AND p.email = 'ani@uji.test'"
+        )
+        .await,
+        1
+    );
+}
+
+#[sqlx::test]
+async fn templat_asing_atau_pemetaan_belum_disahkan_menggagalkan_penetapan_utuh(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+
+    // Isian yang tidak dikenal: 422 dan menyebut isiannya, bukan LA dengan {{...}} mentah.
+    sqlx::query("UPDATE aturan_skema SET templat_la = 'LA {{nama_mahasiswa}} bergaji {{gaji}}'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 422, "{:?}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("{{gaji}}"));
+
+    // Pemetaan SKS yang belum disahkan: tidak ada mata kuliah konversi.
+    sqlx::query("UPDATE aturan_skema SET templat_la = 'LA {{nama_mahasiswa}}'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE pemetaan_sks SET disahkan_pada = NULL")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 422, "{:?}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("Pemetaan SKS"));
+
+    // Tidak ada yang setengah jadi: penempatan, LA, riwayat, dan status berkas tidak berubah.
+    assert_eq!(status_berkas(&d.pool, b).await, "diterima_mitra");
+    for sql in [
+        "SELECT count(*) FROM penempatan",
+        "SELECT count(*) FROM learning_agreement",
+        "SELECT count(*) FROM riwayat_status WHERE entitas IN ('penempatan', 'learning_agreement')",
+    ] {
+        assert_eq!(hitung(&d.pool, sql).await, 0, "{sql}");
+    }
+
+    // Setelah diperbaiki, penetapan berhasil dan LA pertama terbentuk bersamanya.
+    sqlx::query("UPDATE pemetaan_sks SET disahkan_pada = now()")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 200);
+    assert_eq!(
+        hitung(&d.pool, "SELECT count(*) FROM learning_agreement").await,
+        1
+    );
+}
+
+#[sqlx::test]
+async fn la_hanya_bisa_ditandatangani_berurutan_lalu_berkas_la_lengkap(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la = la_dari(&d.pool, b).await;
+
+    // Di luar urutan: Kaprodi atau PIC sebelum gilirannya, 409. Tidak ada yang berubah.
+    for sesi in [&d.kaprodi_x, &d.pic_a] {
+        let r = ttd(&d, sesi, la, None).await;
+        assert_eq!(r.status, 409, "{:?}", r.json());
+        assert!(r.json()["pesan"].as_str().unwrap().contains("Mahasiswa"));
+    }
+    assert_eq!(status_la(&d.pool, la).await, "draf");
+    // Mahasiswa wajib menyetujui pemrosesan data pribadi: 422, tanpa tanda tangan.
+    for setuju in [None, Some(false)] {
+        assert_eq!(ttd(&d, &d.ani, la, setuju).await.status, 422);
+    }
+    assert_eq!(
+        hitung(&d.pool, "SELECT count(*) FROM tanda_tangan_la").await,
+        0
+    );
+
+    // 1. Mahasiswa.
+    let r = ttd(&d, &d.ani, la, Some(true)).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "ttd_mahasiswa");
+    assert_eq!(r.json()["berlaku"], false);
+    assert_eq!(status_berkas(&d.pool, b).await, "ditempatkan");
+    // Mahasiswa dan Kaprodi tidak bisa mengulang atau melompat; PIC mitra diberi tahu.
+    assert_eq!(ttd(&d, &d.ani, la, Some(true)).await.status, 409);
+    assert_eq!(ttd(&d, &d.kaprodi_x, la, None).await.status, 409);
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM antrean_notifikasi n JOIN pengguna p ON p.id = n.penerima_pengguna_id
+             WHERE n.jenis = 'la_menunggu_tanda_tangan' AND p.email = 'pic-a@uji.test'"
+        )
+        .await,
+        1
+    );
+
+    // 2. PIC mitra. Kaprodi diberi tahu.
+    let r = ttd(&d, &d.pic_a, la, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "ttd_mitra");
+    assert_eq!(status_berkas(&d.pool, b).await, "ditempatkan");
+    assert_eq!(ttd(&d, &d.pic_a, la, None).await.status, 409);
+    assert_eq!(ttd(&d, &d.ani, la, Some(true)).await.status, 409);
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM antrean_notifikasi n JOIN pengguna p ON p.id = n.penerima_pengguna_id
+             WHERE n.jenis = 'la_menunggu_tanda_tangan' AND p.email = 'kx@uji.test'"
+        )
+        .await,
+        1
+    );
+
+    // 3. Kaprodi: LA Berlaku dan berkas LA Lengkap dalam satu langkah.
+    let r = ttd(&d, &d.kaprodi_x, la, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "berlaku");
+    assert_eq!(r.json()["berlaku"], true);
+    assert_eq!(r.json()["status_berkas"], "la_lengkap");
+    assert_eq!(status_la(&d.pool, la).await, "berlaku");
+    assert_eq!(status_berkas(&d.pool, b).await, "la_lengkap");
+    // Sesudah selesai, siapa pun yang menandatangani lagi: 409.
+    for sesi in [&d.ani, &d.pic_a, &d.kaprodi_x] {
+        assert_eq!(ttd(&d, sesi, la, Some(true)).await.status, 409);
+    }
+
+    // Tiga tanda tangan: urutan, peran, penandatangan, dan hash yang sama dengan isi LA.
+    let baris: Vec<(i16, String, bool, bool)> = sqlx::query_as(
+        "SELECT t.urutan, t.peran::text, t.persetujuan_data_pribadi, t.hash_isi = la.hash_isi
+         FROM tanda_tangan_la t JOIN learning_agreement la ON la.id = t.la_id ORDER BY t.urutan",
+    )
+    .fetch_all(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        baris,
+        [
+            (1, "mahasiswa".to_string(), true, true),
+            (2, "pic_mitra".to_string(), false, true),
+            (3, "kaprodi".to_string(), false, true)
+        ]
+    );
+    let r = la_json(&d, &d.ani, b).await.json();
+    assert_eq!(r["terbaru"]["status"], "berlaku");
+    assert_eq!(r["terbaru"]["giliran"], Value::Null);
+    assert_eq!(r["terbaru"]["tanda_tangan"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'berkas_immersion' AND aksi = 'tandatangani_la'
+               AND dari_status = 'ditempatkan' AND ke_status = 'la_lengkap'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'learning_agreement' AND aksi = 'tandatangani'"
+        )
+        .await,
+        3
+    );
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM jejak_audit WHERE entitas = 'learning_agreement' AND aksi = 'tandatangani'"
+        )
+        .await,
+        3
+    );
+}
+
+#[sqlx::test]
+async fn penandatangan_hanya_tiga_pihak_la_ini(pool: PgPool) {
+    let d = dunia(pool).await;
+    let (_, pic_b) = mitra_b(&d).await;
+    let ky = kaprodi_y(&d).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la = la_dari(&d.pool, b).await;
+
+    // Staf, Kepala, mahasiswa lain, PIC mitra lain, dan Kaprodi prodi lain: 403, di setiap giliran.
+    for status_tujuan in ["draf", "ttd_mahasiswa", "ttd_mitra"] {
+        if status_tujuan == "ttd_mahasiswa" {
+            assert_eq!(ttd(&d, &d.ani, la, Some(true)).await.status, 200);
+        }
+        if status_tujuan == "ttd_mitra" {
+            assert_eq!(ttd(&d, &d.pic_a, la, None).await.status, 200);
+        }
+        for sesi in [&d.staf, &d.kepala, &d.budi, &pic_b, &ky] {
+            assert_eq!(
+                ttd(&d, sesi, la, Some(true)).await.status,
+                403,
+                "{status_tujuan}"
+            );
+        }
+        assert_eq!(status_la(&d.pool, la).await, status_tujuan);
+    }
+    assert_eq!(
+        ttd(&d, &d.kaprodi_x, Uuid::new_v4(), None).await.status,
+        404
+    );
+    // Status tidak pernah dikirim dari klien: bidang itu ditolak dan status LA tidak berubah.
+    let r = panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/la/{la}/tandatangani"),
+        &d.kaprodi_x,
+        Some(json!({ "status": "berlaku" })),
+    )
+    .await;
+    assert!(r.status == 400 || r.status == 422, "{}", r.status);
+    assert_eq!(status_la(&d.pool, la).await, "ttd_mitra");
+}
+
+#[sqlx::test]
+async fn kegagalan_pada_tanda_tangan_terakhir_membatalkan_semuanya(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la = la_dari(&d.pool, b).await;
+    assert_eq!(ttd(&d, &d.ani, la, Some(true)).await.status, 200);
+    assert_eq!(ttd(&d, &d.pic_a, la, None).await.status, 200);
+
+    sqlx::query("DELETE FROM transisi_berkas WHERE aksi = 'tandatangani_la'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = ttd(&d, &d.kaprodi_x, la, None).await;
+    assert_eq!(r.status, 409, "{:?}", r.json());
+
+    assert_eq!(status_la(&d.pool, la).await, "ttd_mitra");
+    assert_eq!(
+        hitung(&d.pool, "SELECT count(*) FROM tanda_tangan_la").await,
+        2
+    );
+    assert_eq!(status_berkas(&d.pool, b).await, "ditempatkan");
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'learning_agreement' AND ke_status = 'berlaku'"
+        )
+        .await,
+        0
+    );
+}
+
+#[sqlx::test]
+async fn penempatan_ditutup_menolak_tanda_tangan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la = la_dari(&d.pool, b).await;
+    sqlx::query(
+        "UPDATE penempatan SET status = 'ditutup', ditutup_pada = now(), alasan_tutup = 'uji' WHERE berkas_id = $1",
+    )
+    .bind(b)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let r = ttd(&d, &d.ani, la, Some(true)).await;
+    assert_eq!(r.status, 409, "{:?}", r.json());
+    assert_eq!(status_la(&d.pool, la).await, "draf");
+}
+
+#[sqlx::test]
+async fn basis_data_menjaga_urutan_isi_dan_tanda_tangan_la(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let la = la_dari(&d.pool, b).await;
+    let ani = id_pengguna(&d.pool, "ani@uji.test").await;
+    let pic = id_pengguna(&d.pool, "pic-a@uji.test").await;
+    let masuk = |urutan: i16, peran: &'static str, orang: Uuid, setuju: bool, hash_benar: bool| {
+        let pool = d.pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi)
+                 SELECT id, $2, $3, $4::peran, CASE WHEN $6 THEN hash_isi ELSE sha256('lain'::bytea) END, $5
+                 FROM learning_agreement WHERE id = $1",
+            )
+            .bind(la)
+            .bind(urutan)
+            .bind(orang)
+            .bind(peran)
+            .bind(setuju)
+            .bind(hash_benar)
+            .execute(&pool)
+            .await
+        }
+    };
+    // Di luar urutan, tanpa persetujuan, hash salah, atau peran tidak cocok dengan urutan: ditolak basis data.
+    assert!(masuk(2, "pic_mitra", pic, false, true).await.is_err());
+    assert!(masuk(3, "kaprodi", pic, false, true).await.is_err());
+    assert!(masuk(1, "mahasiswa", ani, false, true).await.is_err());
+    assert!(masuk(1, "mahasiswa", ani, true, false).await.is_err());
+    assert!(masuk(1, "pic_mitra", ani, true, true).await.is_err());
+    assert!(masuk(1, "mahasiswa", ani, true, true).await.is_ok());
+
+    // Status tidak boleh melompat atau berubah tanpa tanda tangannya; isi LA beku.
+    let ubah = |sql: &'static str| {
+        let pool = d.pool.clone();
+        async move { sqlx::query(sql).bind(la).execute(&pool).await }
+    };
+    assert!(ubah(
+        "UPDATE learning_agreement SET status = 'berlaku', berlaku_pada = now() WHERE id = $1"
+    )
+    .await
+    .is_err());
+    assert!(
+        ubah("UPDATE learning_agreement SET status = 'ttd_mitra' WHERE id = $1")
+            .await
+            .is_err()
+    );
+    assert!(
+        ubah("UPDATE learning_agreement SET isi = 'diubah diam-diam' WHERE id = $1")
+            .await
+            .is_err()
+    );
+    assert!(
+        ubah("UPDATE learning_agreement SET status = 'ttd_mahasiswa' WHERE id = $1")
+            .await
+            .is_ok()
+    );
+    // Tanda tangan urutan 3 sebelum urutan 2, dan perubahan atau penghapusan tanda tangan: ditolak.
+    assert!(masuk(3, "kaprodi", pic, false, true).await.is_err());
+    assert!(
+        ubah("UPDATE tanda_tangan_la SET persetujuan_data_pribadi = false WHERE la_id = $1")
+            .await
+            .is_err()
+    );
+    assert!(ubah("DELETE FROM tanda_tangan_la WHERE la_id = $1")
+        .await
+        .is_err());
+    // Hanya satu LA yang berjalan per penempatan.
+    let kedua = sqlx::query(
+        "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, alasan_amandemen)
+         SELECT penempatan_id, 2, 'isi', sha256('isi'::bytea), '[]', '[]', 'uji' FROM learning_agreement WHERE id = $1",
+    )
+    .bind(la)
+    .execute(&d.pool)
+    .await;
+    assert!(kedua.is_err());
+}
+
+#[sqlx::test]
+async fn amandemen_versi_baru_menempuh_urutan_sama_dan_arsip_saat_berlaku(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let v1 = la_dari(&d.pool, b).await;
+    let url = format!("/api/berkas/{b}/la/amandemen");
+    let ajukan = |sesi: &Sesi, alasan: &str| {
+        let pool = d.pool.clone();
+        let url = url.clone();
+        let sesi = Sesi {
+            token: sesi.token.clone(),
+            csrf: sesi.csrf.clone(),
+        };
+        let alasan = alasan.to_string();
+        async move {
+            panggil(
+                &pool,
+                "POST",
+                &url,
+                &sesi,
+                Some(json!({ "alasan": alasan })),
+            )
+            .await
+        }
+    };
+
+    // Belum LA Lengkap: urutan salah (409).
+    assert_eq!(ajukan(&d.staf, "Ganti mentor").await.status, 409);
+    tandatangani_semua(&d, &d.ani, v1).await;
+
+    // Peran lain 403; alasan kosong 422.
+    for sesi in [&d.kepala, &d.kaprodi_x, &d.pic_a, &d.ani] {
+        assert_eq!(ajukan(sesi, "Ganti mentor").await.status, 403);
+    }
+    assert_eq!(ajukan(&d.staf, "   ").await.status, 422);
+    assert_eq!(
+        hitung(&d.pool, "SELECT count(*) FROM learning_agreement").await,
+        1
+    );
+
+    // Staf membuat versi 2: Draf, versi 1 tetap Berlaku, berkas tetap LA Lengkap.
+    let r = ajukan(&d.staf, "Ganti mentor").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["versi"], 2);
+    assert_eq!(r.json()["status"], "draf");
+    let v2 = la_dari(&d.pool, b).await;
+    assert_ne!(v1, v2);
+    assert_eq!(status_la(&d.pool, v1).await, "berlaku");
+    assert_eq!(status_berkas(&d.pool, b).await, "la_lengkap");
+    let alasan: Option<String> =
+        sqlx::query_scalar("SELECT alasan_amandemen FROM learning_agreement WHERE id = $1")
+            .bind(v2)
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(alasan.as_deref(), Some("Ganti mentor"));
+    // Amandemen kedua saat yang pertama berjalan: 409. Tampilan menunjukkan kedua versi.
+    assert_eq!(ajukan(&d.staf, "Lagi").await.status, 409);
+    let j = la_json(&d, &d.ani, b).await.json();
+    assert_eq!(j["terbaru"]["versi"], 2);
+    assert_eq!(j["terbaru"]["giliran"], "mahasiswa");
+    let versi: Vec<(i64, String)> = j["versi"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| {
+            (
+                v["versi"].as_i64().unwrap(),
+                v["status"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(versi, [(2, "draf".to_string()), (1, "berlaku".to_string())]);
+
+    // Urutan yang sama dari awal: Kaprodi lebih dulu 409; sesudah tiga tanda tangan, v2 Berlaku dan v1 diarsipkan.
+    assert_eq!(ttd(&d, &d.kaprodi_x, v2, None).await.status, 409);
+    assert_eq!(ttd(&d, &d.ani, v2, Some(true)).await.status, 200);
+    assert_eq!(ttd(&d, &d.pic_a, v2, None).await.status, 200);
+    assert_eq!(
+        status_la(&d.pool, v1).await,
+        "berlaku",
+        "versi lama baru diarsipkan saat versi baru Berlaku"
+    );
+    let r = ttd(&d, &d.kaprodi_x, v2, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status_berkas"], "la_lengkap");
+    assert_eq!(status_la(&d.pool, v2).await, "berlaku");
+    assert_eq!(status_la(&d.pool, v1).await, "diarsipkan");
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'learning_agreement' AND aksi = 'arsipkan'
+               AND pelaku_id IS NULL"
+        )
+        .await,
+        1
+    );
+    // Berkas tidak berputar ulang: hanya satu transisi ke la_lengkap.
+    assert_eq!(
+        hitung(
+            &d.pool,
+            "SELECT count(*) FROM riwayat_status WHERE entitas = 'berkas_immersion' AND ke_status = 'la_lengkap'"
+        )
+        .await,
+        1
+    );
+    // Amandemen berikutnya dimungkinkan lagi (versi 3).
+    assert_eq!(ajukan(&d.staf, "Ubah jadwal").await.json()["versi"], 3);
+}
+
+#[sqlx::test]
+async fn la_hanya_dilihat_pihak_yang_berkepentingan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let (_, pic_b) = mitra_b(&d).await;
+    let ky = kaprodi_y(&d).await;
+
+    // Berkas yang belum ditempatkan: belum ada LA.
+    let belum = berkas_ani(&d, "matching").await;
+    let j = la_json(&d, &d.staf, belum).await.json();
+    assert_eq!(j["ada"], false);
+    sqlx::query("DELETE FROM berkas_immersion WHERE id = $1")
+        .bind(belum)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    for sesi in [&d.ani, &d.pic_a, &d.kaprodi_x, &d.staf, &d.kepala] {
+        let r = la_json(&d, sesi, b).await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+        assert_eq!(r.json()["ada"], true);
+    }
+    for sesi in [&d.budi, &pic_b, &ky] {
+        assert_eq!(la_json(&d, sesi, b).await.status, 403);
+    }
+    assert_eq!(la_json(&d, &d.staf, Uuid::new_v4()).await.status, 404);
 }
