@@ -2052,3 +2052,27 @@ async fn sk_meloloskan_karakter_khusus_dan_mengganti_aksara_di_luar_winansi(pool
     // Aksara di luar WinAnsi diganti tanda tanya, bukan dibuang atau merusak berkas.
     assert!(teks.contains("Li ??"));
 }
+
+#[sqlx::test]
+async fn menu_gate_hanya_untuk_peran_yang_terlibat_di_gate(pool: PgPool) {
+    let d = dunia(pool).await;
+    // Biro (Staf dan Kepala) menyusun dan mengajukan paket, jadi keduanya harus menemukan menunya.
+    for (nama, sesi, harus) in [
+        ("staf", &d.staf, true),
+        ("kepala", &d.kepala, true),
+        ("wr", &d.wr, true),
+        ("rektor", &d.rektor, true),
+        ("dekan", &d.dekan_f1, true),
+        ("kaprodi", &d.kaprodi, false),
+        ("mahasiswa", &d.mahasiswa, false),
+    ] {
+        let r = panggil(&d.pool, "GET", "/api/saya", sesi, None).await;
+        assert_eq!(r.status, 200, "{nama}");
+        let ada = r.json()["menu"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m == "gate");
+        assert_eq!(ada, harus, "menu gate untuk {nama}");
+    }
+}

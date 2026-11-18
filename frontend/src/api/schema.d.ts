@@ -273,6 +273,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/gate/konfigurasi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Siapa penetap tiap gate saat ini. Peran yang terlibat di gate (Biro, Dekan, WR Akademik, Rektor). */
+        get: operations["gate_konfigurasi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/konfigurasi/{jenis}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mengubah penetap sebuah gate. Hanya Rektor. Berlaku untuk paket yang diajukan sesudahnya. */
+        put: operations["gate_ubah_konfigurasi"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/paket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar paket gate, terbaru lebih dulu. Staf dan Kepala Biro, Dekan, WR Akademik, dan Rektor. */
+        get: operations["gate_daftar_paket"];
+        put?: never;
+        /**
+         * Biro menekan "Ajukan Paket Gate" langkah pertama: paket disusun otomatis dari berkas periode yang memenuhi
+         *     kriteria gate. Berkas yang tidak memenuhi kriteria tidak masuk dan dilaporkan beserta alasannya. Paket utama
+         *     hanya satu per jenis gate dan periode; berkas yang belum siap menunggu paket susulan. Hanya Staf dan Kepala Biro.
+         */
+        post: operations["gate_susun_paket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/paket/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rincian satu paket: berkas di dalamnya, catatan Dekan, dan butir yang belum tersedia. Dekan hanya melihat berkas
+         *     dan catatan fakultasnya.
+         */
+        get: operations["gate_detail_paket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/paket/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Menjalankan satu aksi pada paket gate. Peran dan urutan diperiksa di server: Biro mengajukan, WR Akademik
+         *     merekomendasikan, penetap (Rektor atau WR Akademik menurut konfigurasi, dibekukan saat diajukan) menetapkan.
+         *     Penetapan memindahkan status semua berkas dalam paket sekaligus dalam satu transaksi.
+         */
+        post: operations["gate_aksi_paket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/paket/{id}/catatan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dekan memberi catatan pada paket yang memuat berkas fakultasnya. Hanya catatan, bukan persetujuan: tidak ada
+         *     perpindahan status. Dapat diberikan saat paket diajukan atau direkomendasikan.
+         */
+        post: operations["gate_catatan_dekan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/paket/{id}/sk.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mengunduh SK gate dalam bentuk PDF. Hanya paket yang sudah ditetapkan. Staf dan Kepala Biro, WR Akademik,
+         *     dan Rektor; SK memuat nama dan NIM seluruh paket, jadi Dekan melihat berkas fakultasnya lewat rincian paket.
+         */
+        get: operations["gate_sk_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -921,6 +1058,8 @@ export interface components {
         /** @enum {string} */
         AksiMitra: "verifikasi" | "aktifkan";
         /** @enum {string} */
+        AksiPaket: "ajukan" | "rekomendasikan" | "kembalikan" | "tetapkan";
+        /** @enum {string} */
         AksiPks: "tandatangani" | "berlakukan";
         AksiTersedia: {
             aksi: string;
@@ -939,6 +1078,12 @@ export interface components {
             skema_id: string;
             /** Format: int32 */
             versi: number;
+        };
+        BerkasCoret: {
+            /** @description Alasan pencoretan; wajib dan tercatat di riwayat berkas. */
+            alasan: string;
+            /** Format: uuid */
+            berkas_id: string;
         };
         BerkasMatching: {
             /** @description Hasil catatan CPL Kaprodi: benar = sesuai, salah = tidak sesuai, kosong = belum dicatat (tahap penetapan). */
@@ -964,6 +1109,29 @@ export interface components {
             /** @description Waktu berkas masuk status sekarang (UTC, ISO 8601); yang paling lama menunggu tampil lebih dulu. */
             status_sejak: string;
         };
+        BerkasPaket: {
+            alasan_coret?: string | null;
+            /** Format: uuid */
+            berkas_id: string;
+            dicoret: boolean;
+            fakultas: string;
+            mahasiswa: string;
+            nim: string;
+            prodi: string;
+            /** @description Status berkas sekarang (berubah setelah paket ditetapkan). */
+            status_kini: string;
+            /** @description Status berkas saat paket disusun. */
+            status_saat_disusun: string;
+        };
+        BerkasTidakLayak: {
+            /** @description Semua alasan berkas ini belum dapat masuk paket. */
+            alasan: string[];
+            /** Format: uuid */
+            berkas_id: string;
+            mahasiswa: string;
+            nim: string;
+            status: string;
+        };
         /** @description Isi permintaan aksi. Sengaja TANPA field status: klien hanya mengirim aksi. */
         BodyAksi: {
             aksi: components["schemas"]["Aksi"];
@@ -982,6 +1150,13 @@ export interface components {
         };
         BodyAksiMitra: {
             aksi: components["schemas"]["AksiMitra"];
+        };
+        BodyAksiPaket: {
+            aksi: components["schemas"]["AksiPaket"];
+            /** @description Wajib untuk `kembalikan`. */
+            alasan?: string | null;
+            /** @description Hanya untuk `tetapkan`: nama yang dicoret pimpinan dari paket. */
+            coret?: components["schemas"]["BerkasCoret"][] | null;
         };
         BodyAksiPks: {
             aksi: components["schemas"]["AksiPks"];
@@ -1005,6 +1180,9 @@ export interface components {
             catatan?: string | null;
             /** @description Apakah penempatan di lowongan ini sesuai dengan CPL prodi mahasiswa. */
             sesuai: boolean;
+        };
+        BodyCatatanDekan: {
+            isi: string;
         };
         BodyDaftar: {
             /**
@@ -1033,9 +1211,21 @@ export interface components {
              */
             program_id?: string | null;
         };
+        BodyKonfigurasiGate: {
+            peran_penetap: components["schemas"]["PenetapGate"];
+        };
         BodyKuota: {
             /** Format: int32 */
             kuota: number;
+        };
+        BodyPaketBaru: {
+            /** @description Catatan Biro untuk pimpinan, opsional. */
+            catatan?: string | null;
+            jenis: components["schemas"]["JenisGate"];
+            /** Format: uuid */
+            periode_id: string;
+            /** @description Paket susulan hanya dapat disusun setelah paket utama jenis gate dan periode yang sama ditetapkan. */
+            susulan?: boolean;
         };
         BodyPeriode: {
             nama: string;
@@ -1145,6 +1335,12 @@ export interface components {
             lowongan?: null | components["schemas"]["LowonganDiterima"];
             sesuai?: boolean | null;
         };
+        CatatanDekanDto: {
+            dibuat_oleh: string;
+            dibuat_pada: string;
+            fakultas: string;
+            isi: string;
+        };
         DaftarKandidatBerkas: {
             /** Format: uuid */
             berkas_id: string;
@@ -1152,6 +1348,12 @@ export interface components {
         };
         DaftarKandidatMitra: {
             kandidat: components["schemas"]["KandidatMitra"][];
+        };
+        DaftarKonfigurasiGate: {
+            konfigurasi: components["schemas"]["KonfigurasiGate"][];
+        };
+        DaftarPaket: {
+            paket: components["schemas"]["RingkasanPaket"][];
         };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
@@ -1218,6 +1420,12 @@ export interface components {
             pks: components["schemas"]["PksDto"][];
             status: string;
             status_label: string;
+        };
+        DetailPaket: components["schemas"]["RingkasanPaket"] & {
+            /** @description Butir isi paket yang datanya belum ada di aplikasi; tidak dinilai. */
+            belum_tersedia: string[];
+            berkas: components["schemas"]["BerkasPaket"][];
+            catatan_dekan: components["schemas"]["CatatanDekanDto"][];
         };
         DetailPendaftaran: {
             akademik: components["schemas"]["DataAkademik"];
@@ -1337,6 +1545,10 @@ export interface components {
             tanggal_mulai: string;
             tanggal_selesai: string;
         };
+        HasilSusun: {
+            paket: components["schemas"]["DetailPaket"];
+            tidak_layak: components["schemas"]["BerkasTidakLayak"][];
+        };
         HasilSyaratDto: {
             /** @description Penjelasan bila tidak lolos. */
             keterangan?: string | null;
@@ -1376,6 +1588,8 @@ export interface components {
             /** @description Alasan dan tujuan mengikuti Immersion. */
             motivasi?: string | null;
         };
+        /** @enum {string} */
+        JenisGate: "eligibility" | "placement";
         JenisLaporan: {
             frekuensi: components["schemas"]["Frekuensi"];
             nama: string;
@@ -1425,6 +1639,11 @@ export interface components {
              */
             bobot: number;
             nama: string;
+        };
+        KonfigurasiGate: {
+            diubah_pada: string;
+            jenis: components["schemas"]["JenisGate"];
+            peran_penetap: string;
         };
         /** @description Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi. */
         LowonganDiterima: {
@@ -1490,6 +1709,8 @@ export interface components {
             /** @description Program yang sedang membuka pendaftaran. */
             program_tersedia: components["schemas"]["ProgramPendaftaran"][];
         };
+        /** @enum {string} */
+        PenetapGate: "rektor" | "wr_akademik";
         /**
          * @description Enam belas peran (spesifikasi: "Peran dan hak akses"). Cermin ENUM `peran` di PostgreSQL.
          * @enum {string}
@@ -1665,6 +1886,26 @@ export interface components {
             pks_berlaku_sampai?: string | null;
             status: string;
             status_label: string;
+        };
+        RingkasanPaket: {
+            catatan_biro?: string | null;
+            disusun_oleh: string;
+            disusun_pada: string;
+            /** Format: uuid */
+            id: string;
+            jenis: components["schemas"]["JenisGate"];
+            /** Format: int64 */
+            jumlah_berkas: number;
+            nomor_sk?: string | null;
+            /** @description Peran yang berwenang menetapkan; dibekukan saat paket diajukan (kosong sebelum itu). */
+            peran_penetap?: string | null;
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            /** @description `disusun`, `diajukan`, `direkomendasikan`, `ditetapkan`, atau `dikembalikan`. */
+            status: string;
+            /** @description Paket susulan: berkas yang belum siap saat paket utama diputuskan. */
+            susulan: boolean;
         };
         RingkasanVersiLa: {
             /** Format: uuid */
@@ -2667,6 +2908,454 @@ export interface operations {
             };
             /** @description Penyimpanan berkas belum tersedia */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_konfigurasi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarKonfigurasiGate"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_ubah_konfigurasi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Jenis gate */
+                jenis: components["schemas"]["JenisGate"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyKonfigurasiGate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarKonfigurasiGate"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Rektor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penetap tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_daftar_paket: {
+        parameters: {
+            query?: {
+                periode_id?: string;
+                jenis?: components["schemas"]["JenisGate"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarPaket"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_susun_paket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPaketBaru"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilSusun"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket utama sudah ada, atau susulan sebelum paket utama ditetapkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tidak ada berkas yang memenuhi kriteria */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_detail_paket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID paket */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPaket"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_aksi_paket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID paket */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiPaket"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPaket"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran bukan pemilik langkah ini, atau pelaku sama dengan penyusun atau peninjau */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sesuai status paket */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan atau daftar coret tidak valid, atau ada berkas yang tidak lagi memenuhi kriteria */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_catatan_dekan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID paket */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyCatatanDekan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPaket"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Dekan, atau paket tidak memuat berkas fakultas Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket belum diajukan atau sudah diputuskan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Catatan kosong atau terlalu panjang */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    gate_sk_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID paket */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Berkas PDF SK gate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": number[];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berhak mengunduh SK */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Paket belum ditetapkan */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

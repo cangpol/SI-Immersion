@@ -2,6 +2,8 @@ import { createBrowserRouter } from "react-router-dom";
 import { HalamanBerkasSaya, HalamanDetailBerkas } from "../features/berkas/HalamanBerkas";
 import { HalamanMasuk } from "../features/auth/HalamanMasuk";
 import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
+import { HalamanGate } from "../features/gate/HalamanGate";
+import { HalamanPaketGate } from "../features/gate/HalamanPaketGate";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
 import { HalamanMatching } from "../features/matching/HalamanMatching";
 import { HalamanModul } from "../features/modul/HalamanModul";
@@ -29,6 +31,8 @@ export const router = createBrowserRouter([
       { path: "/modul/mitra/lowongan/:id", element: <HalamanDetailLowongan /> },
       { path: "/modul/mitra/:id", element: <HalamanDetailMitra /> },
       { path: "/modul/matching", element: <HalamanMatching /> },
+      { path: "/modul/gate", element: <HalamanGate /> },
+      { path: "/modul/gate/paket/:id", element: <HalamanPaketGate /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],
   },

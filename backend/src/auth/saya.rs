@@ -52,6 +52,7 @@ fn menu_peran(peran: Peran) -> &'static [&'static str] {
             "pelaksanaan",
             "presensi",
             "monitoring",
+            "gate",
             "laporan",
         ],
         KepalaBiroImmersion => &[

@@ -162,6 +162,16 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - `GET /api/matching/berkas/{id}/catatan-cpl` kini memuat blok `lowongan` kandidat yang diterima, supaya Kaprodi dapat menilai kesesuaian CPL.
 - Pemeriksaan visual dengan database sekali pakai `immersion_e2e` (setelah `npm run e2e:siapkan`) dan data uji yang digerakkan lewat API sungguhan.
 
+## Gate dan keputusan pimpinan (M10, irisan A sampai D)
+
+- **Gate yang aktif**: Eligibility dan Placement. Program Readiness (butuh siklus status Program) dan Completion (butuh logbook, laporan, kasus) ditambahkan bersama modul pemiliknya lewat kerangka yang sama. KRS dan status biaya pada paket Placement ditampilkan sebagai "belum tersedia", tidak dinilai.
+- **Paket** disusun otomatis (`POST /api/gate/paket {jenis, periode_id, susulan}`) dari kriteria server (`gate/kriteria.rs`): Eligibility menghitung ulang syarat dari SIAKAD; Placement mensyaratkan penempatan aktif dan LA berlaku bertiga tanda tangan. Berkas tidak layak tidak ikut dan dilaporkan beserta alasannya. Satu paket utama per gate dan periode; susulan hanya setelah paket utama ditetapkan.
+- **Rantai keputusan** lewat satu pintu `POST /api/gate/paket/{id}/aksi` (`ajukan`, `rekomendasikan`, `kembalikan`, `tetapkan`); status tidak pernah dikirim klien. Dekan memberi catatan lewat `POST .../catatan` (bukan persetujuan). Penetap (Rektor atau WR Akademik) dikonfigurasi Rektor (`PUT /api/gate/konfigurasi/{jenis}`, tercatat di audit) dan dibekukan saat paket diajukan; bila WR yang menetapkan, langkah rekomendasi dilewati. Penyusun, pengaju, dan perekomendasi tidak boleh menetapkan paket yang sama.
+- **Penetapan** satu transaksi: hitung ulang kriteria, nomor SK dari server (`SK/GATE-ELIG/2026/0001`), lalu status semua berkas dipindahkan lewat `jalankan_aksi_dalam` (`Pemicu::Gate` membawa peran penetap). Eligibility yang dicoret menjadi `tidak_lolos` dengan alasan; Placement yang dicoret tetap di Tahap 4 dan masuk paket susulan.
+- **SK PDF**: `GET /api/gate/paket/{id}/sk.pdf` (paket `ditetapkan`; Biro, WR Akademik, Rektor), dibangkitkan dari data keputusan dengan `pdf-writer` (tata letak di `gate/pdf.rs`), deterministik, setiap unduhan masuk audit. Helvetica bawaan PDF: aksara di luar WinAnsi diganti `?`. Tanpa tanda tangan gambar atau stempel.
+- **Frontend** `/modul/gate`: tab Paket (daftar dengan penanda "Menunggu Anda", dialog Susun paket yang menampilkan berkas belum masuk) dan Penetap gate (hanya Rektor mengubah); `/modul/gate/paket/:id` memuat isi paket, tindakan menurut peran, dan tautan Unduh SK. Menu `gate` kini juga untuk Staf Biro.
+- Berkas masih menjadi `matching` lewat seed e2e (`seeds/e2e_m5.sql`) sampai irisan E mengganti seed itu dengan alur Gate lewat antarmuka.
+
 ## Pemeriksaan sebelum komit
 
 ```bash
