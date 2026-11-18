@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { AKUN, api, badgeStatus, masuk } from "./bantu";
 
 // Kriteria selesai Prompt 9: dari berkas Matching sampai LA Lengkap lewat antarmuka sungguhan, tiap langkah oleh peran
-// pemiliknya. Berkas Mahasiswa Contoh 6 sudah berstatus Matching dari seeds/e2e_m5.sql (pengganti Gate, Prompt 10).
+// pemiliknya. Berkas Mahasiswa Contoh 6 menjadi Matching lewat Gate Eligibility di spek 04 (spek ini bergantung padanya;
+// semua spek berbagi satu database dan berjalan berurutan).
 const MHS = "Mahasiswa Contoh 6";
 const AKUN_M5 = { mhs6: "mhs6@contoh.upitra.test", kaprodiMJ: "kaprodi.mj@contoh.upitra.test", kepala: "kepala.biro@contoh.upitra.test", pic: "pic@mitra-a.contoh.test" } as const;
 

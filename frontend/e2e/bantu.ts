@@ -12,6 +12,10 @@ export const AKUN = {
   mhs5: "mhs5@contoh.upitra.test", // MJ
   staf: "staf.biro@contoh.upitra.test",
   kaprodiTI: "kaprodi@contoh.upitra.test",
+  dekan: "dekan@contoh.upitra.test",
+  wr: "wr@contoh.upitra.test",
+  rektor: "rektor@contoh.upitra.test",
+  mhs6: "mhs6@contoh.upitra.test", // TI, IPK 3,55 (e2e_m5.sql)
 } as const;
 
 export const NAMA = {
@@ -75,4 +79,35 @@ export async function lakukan(halaman: Page, tombol: string, alasan?: string) {
 /** Status berkas pada kepala halaman (badge status). */
 export function badgeStatus(halaman: Page, teks: string) {
   return halaman.getByRole("main").getByText(teks, { exact: true }).first();
+}
+
+/**
+ * Mahasiswa mendaftar sampai berstatus Eligible, semuanya lewat antarmuka: isi formulir, unggah dokumen, ajukan;
+ * Staf Biro memverifikasi; Kaprodi prodinya menyetujui. Mengembalikan nomor berkas.
+ */
+export async function daftarSampaiEligible(browser: Browser, email: string, nama: string): Promise<string> {
+  const mhs = await masuk(browser, email);
+  const h = mhs.halaman;
+  const id = await mulaiPendaftaran(mhs);
+  await h.getByLabel("Minat").fill("analisis data");
+  await h.getByLabel("Motivasi").fill("Ingin menerapkan ilmu pada proyek nyata di industri.");
+  await expect(h.getByText("Draf tersimpan otomatis.")).toBeVisible();
+  await h.getByLabel("Berkas untuk CV").setInputFiles({ name: "cv.pdf", mimeType: "application/pdf", buffer: PDF });
+  await expect(h.getByText("cv.pdf")).toBeVisible();
+  await h.getByLabel("Berkas untuk Portofolio").setInputFiles({ name: "portofolio.pdf", mimeType: "application/pdf", buffer: PDF });
+  await expect(h.getByText("portofolio.pdf")).toBeVisible();
+  await lakukan(h, "Ajukan");
+  await expect(badgeStatus(h, "Diajukan")).toBeVisible();
+
+  const staf = await masuk(browser, AKUN.staf);
+  await bukaDariInbox(staf, nama);
+  await lakukan(staf.halaman, "Verifikasi");
+  const kaprodi = await masuk(browser, AKUN.kaprodiTI);
+  await bukaDariInbox(kaprodi, nama);
+  await lakukan(kaprodi.halaman, "Setujui eligibilitas");
+  await expect(badgeStatus(kaprodi.halaman, "Eligible")).toBeVisible();
+  const detail = await (await api(mhs.konteks, "GET", `/api/berkas/${id}`)).json();
+  expect(detail.status).toBe("eligible");
+  for (const s of [mhs, staf, kaprodi]) await s.konteks.close();
+  return id;
 }

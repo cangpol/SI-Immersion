@@ -1,11 +1,10 @@
--- Tambahan seed KHUSUS tes ujung ke ujung M5 (frontend/e2e/04-*). Dijalankan SETELAH dev.sql dan e2e.sql pada database
+-- Tambahan seed KHUSUS tes ujung ke ujung M5 (frontend/e2e/05-*). Dijalankan SETELAH dev.sql dan e2e.sql pada database
 -- sekali pakai `immersion_e2e`; jangan dipakai di database lain.
 --
--- Jalur produksi eligible -> matching baru ada setelah modul Gate (Prompt 10). Sampai saat itu satu-satunya cara
--- menyiapkan berkas berstatus `matching` adalah menulisnya langsung di sini, sebagai pengganti Gate. Semua langkah
--- sesudahnya (preferensi, shortlist, keputusan mitra, CPL, penetapan, tanda tangan LA) dijalankan tes lewat antarmuka.
--- Akun tambahan: Mahasiswa Contoh 6 (TI) dan Kaprodi MJ (untuk uji di luar cakupan). Akun mhs1 sampai mhs5 tidak dipakai
--- di sini supaya spek 01 sampai 03 tidak terganggu.
+-- Seed ini hanya menyiapkan data pendukung Matching: akun mahasiswa 6 (TI) dan Kaprodi MJ, templat LA, CPL, pemetaan SKS
+-- yang disahkan, dan dua lowongan. Berkas mahasiswa 6 TIDAK dibuat di sini: mahasiswa mendaftar sendiri sampai Eligible
+-- lalu Gate Eligibility (spek 04) memindahkannya ke Matching, semuanya lewat antarmuka. Akun mhs1 sampai mhs5 dipakai
+-- spek 01 sampai 03 dan tidak disentuh.
 BEGIN;
 
 INSERT INTO pengguna (tipe, nama, email, sso_subjek, email_terverifikasi_pada) VALUES
@@ -59,16 +58,5 @@ SELECT pp.mitra_id, pg.id, v.judul, v.deskripsi, v.kompetensi, v.kuota, v.lokasi
 FROM (SELECT mitra_id FROM peran_pengguna WHERE peran = 'pic_mitra' LIMIT 1) pp, program pg,
      (VALUES ('Analis Data Junior', 'Menganalisis data penjualan dan membuat dasbor.', 'Python, SQL, visualisasi data', 2, 'Jakarta Selatan'),
              ('Pengembang Web', 'Membangun fitur aplikasi web internal.', 'TypeScript, React, basis data', 1, 'Bandung')) AS v(judul, deskripsi, kompetensi, kuota, lokasi);
-
--- Pengganti Gate: berkas Mahasiswa Contoh 6 langsung berstatus matching.
-INSERT INTO berkas_immersion (mahasiswa_id, periode_id, program_id)
-SELECT m.id, pg.periode_id, pg.id FROM mahasiswa_siakad m, program pg WHERE m.nim = 'MHS-C-0006';
-INSERT INTO isian_berkas (berkas_id, isi)
-SELECT b.id, '{"minat":"analisis data","motivasi":"Ingin menerapkan ilmu pada proyek nyata di industri."}'::jsonb
-FROM berkas_immersion b JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id WHERE m.nim = 'MHS-C-0006';
-UPDATE berkas_immersion b SET status = 'diajukan' FROM mahasiswa_siakad m WHERE b.mahasiswa_id = m.id AND m.nim = 'MHS-C-0006';
-UPDATE berkas_immersion b SET status = 'terverifikasi' FROM mahasiswa_siakad m WHERE b.mahasiswa_id = m.id AND m.nim = 'MHS-C-0006';
-UPDATE berkas_immersion b SET status = 'eligible' FROM mahasiswa_siakad m WHERE b.mahasiswa_id = m.id AND m.nim = 'MHS-C-0006';
-UPDATE berkas_immersion b SET status = 'matching' FROM mahasiswa_siakad m WHERE b.mahasiswa_id = m.id AND m.nim = 'MHS-C-0006';
 
 COMMIT;
