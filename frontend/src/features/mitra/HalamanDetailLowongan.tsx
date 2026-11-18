@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { klien } from "../../api/klien";
 import { useLowongan } from "../../api/lowongan";
+import type { SlotJadwal } from "../../api/presensi";
 import type { components } from "../../api/schema";
 import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
@@ -15,6 +16,7 @@ import { Input, Textarea } from "../../components/ui/Input";
 import { Lencana } from "../../components/ui/Lencana";
 import { useToast } from "../../components/ui/Toast";
 import { pastikan, pesanGalat } from "../../lib/galat";
+import { JadwalKerja, ringkasJadwal } from "./JadwalKerja";
 import { LencanaLowongan, labelAksiLowongan } from "./lencana";
 
 const PetaTitik = lazy(() => import("./PetaTitik"));
@@ -43,6 +45,7 @@ function FormIsi({ l }: { l: Detail }) {
   const [kompetensi, setKompetensi] = useState(l.kompetensi ?? "");
   const [kuota, setKuota] = useState(String(l.kuota));
   const [lokasi, setLokasi] = useState(l.lokasi ?? "");
+  const [jadwal, setJadwal] = useState<SlotJadwal[]>(l.jadwal_kerja ?? []);
   const [galatLokal, setGalatLokal] = useState<string>();
 
   const simpan = useMutation({
@@ -50,7 +53,7 @@ function FormIsi({ l }: { l: Detail }) {
       pastikan(
         await klien.PUT("/api/lowongan/{id}", {
           params: { path: { id: l.id } },
-          body: { judul: judul.trim(), deskripsi: deskripsi.trim() || null, kompetensi: kompetensi.trim() || null, kuota: Number(kuota), lokasi: lokasi.trim() || null },
+          body: { judul: judul.trim(), deskripsi: deskripsi.trim() || null, kompetensi: kompetensi.trim() || null, kuota: Number(kuota), lokasi: lokasi.trim() || null, jadwal_kerja: jadwal.length ? jadwal : null },
         }),
       ),
     onSuccess: async () => {
@@ -79,6 +82,7 @@ function FormIsi({ l }: { l: Detail }) {
         <FormField label="Kuota">{(p) => <Input {...p} type="number" inputMode="numeric" min={1} value={kuota} onChange={(e) => setKuota(e.target.value)} />}</FormField>
         <FormField label="Lokasi">{(p) => <Input {...p} value={lokasi} onChange={(e) => setLokasi(e.target.value)} />}</FormField>
       </div>
+      <JadwalKerja nilai={jadwal} onUbah={setJadwal} />
       {(galatLokal || simpan.isError) && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
           {galatLokal ?? pesanGalat(simpan.error)}
@@ -109,6 +113,10 @@ function RingkasIsi({ l }: { l: Detail }) {
         <dd>
           {l.kuota} mahasiswa · {l.lokasi || "-"}
         </dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-sm text-text-muted">Jadwal kerja (WIB)</dt>
+        <dd>{ringkasJadwal(l.jadwal_kerja)}</dd>
       </div>
     </dl>
   );

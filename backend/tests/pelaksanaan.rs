@@ -2824,6 +2824,11 @@ async fn kalender_dibatasi_cakupan_dan_hari_ini_hanya_untuk_pemilik(pool: PgPool
     assert_eq!(h["bisa_pulang"], true);
     assert_eq!(k.json()["presensi"].as_array().unwrap().len(), 1);
     assert_eq!(k.json()["jadwal_kerja"], jadwal_sepanjang_minggu());
+    // Titik absen terverifikasi ikut untuk peta; peran yang berhak membaca kalender melihat yang sama.
+    assert_eq!(k.json()["titik"].as_array().unwrap().len(), 1);
+    assert_eq!(k.json()["titik"][0]["nama"], "Kantor");
+    assert_eq!(k.json()["titik"][0]["radius_m"], 100);
+    assert!((k.json()["titik"][0]["latitude"].as_f64().unwrap() - LAT).abs() < 1e-6);
     // Pembaca lain yang berhak melihat presensinya, tetapi tidak keadaan tombol hari ini.
     for (nama, sesi) in [
         ("mentor", &d.mentor),

@@ -181,7 +181,7 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Antrean pemeriksa** (irisan E): Mentor dan Dosen membuka `/modul/pelaksanaan` (daftar tugas gabungan, terlama dulu, badge tahap 7/10/14 hari) lalu halaman tinjauan hanya-baca (`/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu` dan `.../laporan/:berkasId/:laporanId`); tombol aksi mengikuti flag `boleh_*` dari server. e2e spek 07 menjalankan rantai penuh. **Catatan**: belum ada fitur yang menunjuk Dosen Pembimbing pada berkas (spesifikasi: Kaprodi menunjuk); `seeds/e2e_m6.sql` menutup celah itu hanya di database e2e lewat trigger, dan menggeser tanggal mulai penempatan 14 hari agar ada minggu logbook.
 - **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
 
-## Presensi foto berlokasi (M6, irisan A sampai C)
+## Presensi foto berlokasi (M6, irisan A sampai D)
 
 Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_presensi.sql` dan modul `modules/presensi/`.
 
@@ -206,6 +206,15 @@ Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_p
 - `POST /api/presensi/izin/{id}/aksi` (`setujui` atau `tolak` + alasan): hanya Mentor, hanya dari `diajukan`; yang ditolak boleh diajukan lagi untuk hari yang sama. `GET /api/presensi/izin/{id}/bukti`: tautan 5 menit untuk Mentor, Dosen, dan Biro saja (bukti sakit adalah data kesehatan), dicatat di audit.
 - Izin Lokasi Lain yang disetujui menjadi pembanding absen hari itu menggantikan titik absen.
 - Antrean Mentor memakai `GET /api/pelaksanaan/antrean` yang sama (jenis `presensi` dan `izin`, hanya untuk Mentor), diturunkan saat dibaca sehingga ikut pindah saat Mentor diganti. Tenggat 3 hari kerja (Senin sampai Jumat); hari libur nasional tidak dikenali karena tidak ada datanya. Hanya penanda: tidak ada keputusan otomatis.
+
+### Irisan D: layar presensi
+
+- **Mahasiswa**: tab Presensi di `/modul/pelaksanaan`. Kartu "Absen hari ini" (tombol aktif hanya sesuai `hari_ini` dari server), dialog absen dengan kamera depan (`getUserMedia`), lokasi sekali saat foto diambil (`enableHighAccuracy`), foto dikompres di klien (sisi terpanjang 1280 px, JPEG 0,7), peta titik dan posisi sebelum kirim, lalu kalender kehadiran bulanan dan dialog Ajukan izin. Tidak ada `<input type="file">` pada dialog absen; waktu tidak pernah dikirim.
+- **Mentor dan Dosen**: `/modul/pelaksanaan/kehadiran/:berkasId` (dari kartu antrean atau tautan "Lihat kehadiran mahasiswa" di tinjauan logbook): peta titik, kalender, foto per absen (tautan 5 menit, tidak disimpan), dan khusus Mentor tombol Konfirmasi/Tolak absen serta Setujui/Tolak izin. Dosen hanya membaca. Server tetap memeriksa peran, status, dan cakupan.
+- **PIC Mitra**: editor jadwal kerja di form lowongan (buat dan ubah). Form edit kini selalu mengirim `jadwal_kerja` karena `PUT` mengosongkannya bila tidak dikirim.
+- `GET /api/presensi/berkas/{id}` kini memuat `titik` (titik absen terverifikasi) untuk peta.
+- Kamera dan geolokasi hanya jalan di konteks aman (HTTPS atau `localhost`). Ubin peta dari tile.openstreetmap.org, jadi CSP produksi perlu mengizinkannya. Kontrol zoom peta dibesarkan ke 44 px; tautan atribusi Leaflet/OpenStreetMap tetap kecil (kewajiban atribusi).
+- Belum ada layar Biro dan Kaprodi untuk presensi (persentase kehadiran per program menunggu Prompt 13).
 
 ## Pemeriksaan sebelum komit
 

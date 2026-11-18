@@ -84,7 +84,7 @@ describe("Daftar lowongan", () => {
     await userEvent.type(within(dialog).getByLabelText("Kuota"), "3");
     await userEvent.click(within(dialog).getByRole("button", { name: "Buat lowongan" }));
     await waitFor(() =>
-      expect(panggilan.find((p) => p.metode === "POST")?.body).toEqual({ program_id: "p1", judul: "Analis Data", deskripsi: "Membantu tim analitik.", kompetensi: null, kuota: 3, lokasi: null }),
+      expect(panggilan.find((p) => p.metode === "POST")?.body).toEqual({ program_id: "p1", judul: "Analis Data", deskripsi: "Membantu tim analitik.", kompetensi: null, kuota: 3, lokasi: null, jadwal_kerja: null }),
     );
     // Pindah ke halaman detail lowongan yang baru dibuat.
     expect(await screen.findByRole("heading", { name: "Analis Data", level: 1 })).toBeInTheDocument();
@@ -137,6 +137,66 @@ describe("Detail lowongan", () => {
     await userEvent.type(within(dialog).getByLabelText("Nama titik"), "Kantor pusat");
     await userEvent.click(within(dialog).getByRole("button", { name: "Simpan titik" }));
     await waitFor(() => expect(panggilan.find((p) => p.metode === "POST")?.body).toEqual({ nama: "Kantor pusat", latitude: -6.2, longitude: 106.8, radius_m: 100 }));
+  });
+
+  it("PIC mengisi jadwal kerja: baris hari dan jam dikirim pada simpan; menyimpan tanpa menyentuh jadwal tidak menghapusnya", async () => {
+    const jadwal = [{ hari: 2, mulai: "09:00", selesai: "15:00" }];
+    const panggilan = pasangServer(
+      dasar(SAYA_PIC, {
+        "GET /api/lowongan/l1": () => Response.json({ ...DETAIL, jadwal_kerja: jadwal }),
+        "PUT /api/lowongan/l1": () => Response.json(DETAIL),
+      }),
+    );
+    tampilRute(RUTE, "/modul/mitra/lowongan/l1");
+    await userEvent.click(await screen.findByRole("button", { name: "Simpan isi lowongan" }));
+    await waitFor(() => expect(panggilan.find((p) => p.metode === "PUT")?.body).toMatchObject({ jadwal_kerja: jadwal }));
+
+    // Tambah jam kerja baru dan ubah harinya; preset Senin sampai Jumat mengganti isi.
+    await userEvent.click(screen.getByRole("button", { name: "Tambah jam kerja" }));
+    await userEvent.selectOptions(screen.getByLabelText("Hari jam kerja 2"), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan isi lowongan" }));
+    await waitFor(() => expect(panggilan.filter((p) => p.metode === "PUT")).toHaveLength(2));
+    expect(panggilan.filter((p) => p.metode === "PUT")[1]?.body).toMatchObject({
+      jadwal_kerja: [jadwal[0], { hari: 5, mulai: "08:00", selesai: "17:00" }],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Isi Senin sampai Jumat 08.00-17.00" }));
+    expect(screen.getAllByLabelText(/^Jam mulai/)).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "Hapus jam kerja 1" }));
+    expect(screen.getAllByLabelText(/^Jam mulai/)).toHaveLength(4);
+  });
+
+  it("jadwal kosong dikirim null (belum ditetapkan) dan galat validasi server ditampilkan", async () => {
+    const panggilan = pasangServer(
+      dasar(SAYA_PIC, {
+        "GET /api/lowongan/l1": () => Response.json(DETAIL),
+        "PUT /api/lowongan/l1": () =>
+          Response.json({ kode: "data_tidak_valid", pesan: "Jam selesai harus sesudah jam mulai pada hari yang sama." }, { status: 422 }),
+      }),
+    );
+    tampilRute(RUTE, "/modul/mitra/lowongan/l1");
+    await userEvent.click(await screen.findByRole("button", { name: "Simpan isi lowongan" }));
+    await waitFor(() => expect(panggilan.find((p) => p.metode === "PUT")?.body).toMatchObject({ jadwal_kerja: null }));
+    expect(await screen.findByText("Jam selesai harus sesudah jam mulai pada hari yang sama.")).toBeInTheDocument();
+    expect(screen.getByText("Belum ada jam kerja.")).toBeInTheDocument();
+  });
+
+  it("jadwal pada ringkasan lowongan (bukan Draf) ditulis per hari", async () => {
+    pasangServer(
+      dasar(SAYA_STAF, {
+        "GET /api/lowongan/l1": () =>
+          Response.json({
+            ...DETAIL,
+            boleh_ubah: false,
+            jadwal_kerja: [
+              { hari: 2, mulai: "13:00", selesai: "17:00" },
+              { hari: 1, mulai: "08:00", selesai: "17:00" },
+              { hari: 2, mulai: "08:00", selesai: "12:00" },
+            ],
+          }),
+      }),
+    );
+    tampilRute(RUTE, "/modul/mitra/lowongan/l1");
+    expect(await screen.findByText("Senin 08.00-17.00 · Selasa 08.00-12.00, 13.00-17.00")).toBeInTheDocument();
   });
 
   it("PIC mengajukan lewat aksi, bukan mengirim status", async () => {

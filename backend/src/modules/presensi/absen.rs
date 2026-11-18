@@ -139,6 +139,15 @@ pub struct HariIni {
     pub alasan: Option<String>,
 }
 
+/// Titik absen terverifikasi pada lowongan penempatan aktif, untuk peta.
+#[derive(Serialize, ToSchema)]
+pub struct TitikPresensi {
+    pub nama: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub radius_m: i32,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct DaftarPresensi {
     pub berkas_id: Uuid,
@@ -147,6 +156,8 @@ pub struct DaftarPresensi {
     /// Jadwal kerja pada Learning Agreement yang berlaku.
     pub jadwal_kerja: Option<Vec<SlotJadwal>>,
     pub hari_ini: Option<HariIni>,
+    /// Titik absen yang sudah diverifikasi Staf Biro (kosong bila belum ada penempatan aktif).
+    pub titik: Vec<TitikPresensi>,
     pub presensi: Vec<PresensiDto>,
     pub izin: Vec<IzinDto>,
 }
@@ -665,6 +676,24 @@ pub async fn daftar(
     })
     .collect();
 
+    let titik = match k.lowongan_id {
+        Some(lowongan_id) => sqlx::query!(
+            r#"SELECT nama, latitude::float8 AS "latitude!", longitude::float8 AS "longitude!", radius_m
+               FROM titik_absen WHERE lowongan_id = $1 AND diverifikasi_pada IS NOT NULL ORDER BY nama, id"#,
+            lowongan_id
+        )
+        .fetch_all(&mut *db)
+        .await?
+        .into_iter()
+        .map(|t| TitikPresensi {
+            nama: t.nama,
+            latitude: t.latitude,
+            longitude: t.longitude,
+            radius_m: t.radius_m,
+        })
+        .collect(),
+        None => Vec::new(),
+    };
     let hari_ini = if wajib_pemilik(&pengguna, &objek, "absen").is_ok() {
         let masuk = k.periksa(JenisPresensi::Masuk);
         let pulang = k.periksa(JenisPresensi::Pulang);
@@ -696,6 +725,7 @@ pub async fn daftar(
         bulan: format!("{:04}-{:02}", awal.year(), awal.month()),
         jadwal_kerja: k.jadwal,
         hari_ini,
+        titik,
         presensi,
         izin,
     }))

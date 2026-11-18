@@ -11,6 +11,10 @@ type Props = {
   onKlik?: (latitude: number, longitude: number) => void;
   /** Titik yang sedang dipilih (disorot dan menjadi pusat peta). */
   dipilihId?: string;
+  /** Posisi pengguna saat ini (mis. sebelum absen), ditandai terpisah dari titik absen. */
+  posisi?: { latitude: number; longitude: number };
+  /** Kelas tinggi peta; bawaannya peta besar untuk PIC. */
+  tinggi?: string;
 };
 
 // Pusat awal: tengah Indonesia, sampai ada titik yang bisa dijadikan pusat.
@@ -34,20 +38,31 @@ function Penangkap({ onKlik }: { onKlik: (lat: number, lng: number) => void }) {
  * (pihak ketiga; pengaturan CSP/Caddy produksi perlu mengizinkannya). Peta tidak dapat dipakai dengan papan ketik,
  * karena itu koordinat selalu bisa diisi lewat formulir.
  */
-export default function PetaTitik({ titik, onKlik, dipilihId }: Props) {
+export default function PetaTitik({ titik, onKlik, dipilihId, posisi, tinggi = "h-72 sm:h-96" }: Props) {
   const fokus = titik.find((t) => t.id === dipilihId) ?? titik[0];
-  const pusat: LatLngExpression | undefined = fokus ? [fokus.latitude, fokus.longitude] : undefined;
+  const pusat: LatLngExpression | undefined = fokus
+    ? [fokus.latitude, fokus.longitude]
+    : posisi
+      ? [posisi.latitude, posisi.longitude]
+      : undefined;
   return (
     <MapContainer
       center={pusat ?? PUSAT_BAWAAN}
       zoom={pusat ? 16 : 5}
       scrollWheelZoom={false}
-      className="z-0 h-72 w-full rounded-lg border border-border sm:h-96"
+      className={`z-0 w-full rounded-lg border border-border ${tinggi}`}
       aria-label="Peta titik absen"
     >
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Pengikut pusat={pusat} />
       {onKlik && <Penangkap onKlik={onKlik} />}
+      {posisi && (
+        <CircleMarker center={[posisi.latitude, posisi.longitude]} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: "#1D4ED8", fillOpacity: 1 }}>
+          <Tooltip permanent direction="top">
+            Posisi Anda
+          </Tooltip>
+        </CircleMarker>
+      )}
       {titik.map((t) => {
         const warna = t.terverifikasi ? "#15803D" : "#B45309";
         const posisi: LatLngExpression = [t.latitude, t.longitude];

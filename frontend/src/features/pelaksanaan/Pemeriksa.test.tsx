@@ -31,7 +31,7 @@ function tugas(ubah: Record<string, unknown> = {}) {
   };
 }
 
-const antrean = (daftar: object[]) => ({ total: daftar.length, tenggat_hari: 7, tugas: daftar });
+const antrean = (daftar: object[]) => ({ total: daftar.length, tenggat_hari: 7, tenggat_presensi_hari_kerja: 3, tugas: daftar });
 
 function detailLogbook(ubah: Record<string, unknown> = {}) {
   return {
@@ -131,6 +131,28 @@ describe("Antrean pemeriksa", () => {
     expect(within(kartu[3]!).queryByText(/Lewat tenggat|Eskalasi|Kasus/)).not.toBeInTheDocument();
     expect(within(kartu[3]!).getByRole("link", { name: "Tinjau Logbook Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/tinjau/logbook/b1/2026-11-09");
     expect(within(kartu[3]!).getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("menampilkan absen di luar titik dan izin dengan tenggat 3 hari kerja dan tautan ke halaman kehadiran", async () => {
+    pasang(MENTOR, {
+      "GET /api/pelaksanaan/antrean": () =>
+        Response.json(
+          antrean([
+            tugas({ jenis: "presensi", id: "p1", judul: "Absen masuk di luar titik", periode_mulai: "2026-11-12", periode_selesai: null, umur_hari: 6, tahap: "lewat_tenggat", status_label: "Menunggu konfirmasi Mentor" }),
+            tugas({ jenis: "izin", id: "i1", judul: "Izin sakit", periode_mulai: "2026-11-17", periode_selesai: null, umur_hari: 1, tahap: "normal", status_label: "Menunggu keputusan Mentor" }),
+          ]),
+        ),
+    });
+    tampilRute(rute, "/modul/pelaksanaan");
+    const daftar = await screen.findByRole("list", { name: "Antrean pemeriksaan" });
+    const kartu = within(daftar).getAllByRole("listitem");
+    expect(kartu).toHaveLength(2);
+    expect(screen.getByText(/absen dan izin 3 hari kerja/)).toBeInTheDocument();
+    expect(within(kartu[0]!).getByText("Lewat tenggat 3 hari kerja")).toBeInTheDocument();
+    expect(within(kartu[0]!).getByText("Menunggu konfirmasi Mentor")).toBeInTheDocument();
+    expect(within(kartu[0]!).getByRole("link", { name: "Tinjau Absen masuk di luar titik Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/kehadiran/b1?bulan=2026-11");
+    expect(within(kartu[1]!).queryByText(/Lewat tenggat/)).not.toBeInTheDocument();
+    expect(within(kartu[1]!).getByRole("link", { name: "Tinjau Izin sakit Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/kehadiran/b1?bulan=2026-11");
   });
 
   it("menampilkan empty state saat antrean kosong, juga untuk Dosen", async () => {

@@ -9,6 +9,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { cn } from "../../lib/cn";
 import { pesanGalat } from "../../lib/galat";
 import { HalamanModul } from "../modul/HalamanModul";
+import { TabPresensi } from "../presensi/TabPresensi";
 import { HalamanPemeriksa } from "./HalamanPemeriksa";
 import { TabLaporan } from "./TabLaporan";
 import { TabLogbook } from "./TabLogbook";
@@ -23,7 +24,7 @@ function HalamanMahasiswa() {
   return (
     <div>
       <h1 className="mb-1 text-2xl font-extrabold text-navy">Pelaksanaan</h1>
-      <p className="mb-4 text-sm text-text-muted">Logbook mingguan dan laporan berkala selama Immersion.</p>
+      <p className="mb-4 text-sm text-text-muted">Logbook mingguan, laporan berkala, dan presensi selama Immersion.</p>
       {pend.isPending ? (
         <p className="text-sm text-text-muted">Memuat…</p>
       ) : pend.isError ? (
@@ -54,12 +55,18 @@ function HalamanMahasiswa() {
             <Tabs.Trigger value="laporan" className={KELAS_TAB}>
               Laporan
             </Tabs.Trigger>
+            <Tabs.Trigger value="presensi" className={KELAS_TAB}>
+              Presensi
+            </Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="logbook" className="outline-none">
             <TabLogbook berkasId={berkasId} />
           </Tabs.Content>
           <Tabs.Content value="laporan" className="outline-none">
             <TabLaporan berkasId={berkasId} />
+          </Tabs.Content>
+          <Tabs.Content value="presensi" className="outline-none">
+            <TabPresensi berkasId={berkasId} />
           </Tabs.Content>
         </Tabs.Root>
       )}

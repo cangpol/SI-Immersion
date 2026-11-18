@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Info } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Download, Info } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAksiLogbookPemeriksa, useDetailLogbook, useUnduhBukti, type DetailLogbook } from "../../api/pelaksanaan";
 import { Button, kelasButton } from "../../components/ui/Button";
@@ -167,6 +167,10 @@ export function TinjauLogbook() {
   return (
     <div className="flex flex-col">
       {kembali}
+      <Link to={`/modul/pelaksanaan/kehadiran/${berkasId}`} className={kelasButton("ghost", "mb-2 -ml-3 self-start")}>
+        <CalendarCheck className="size-4" aria-hidden="true" />
+        Lihat kehadiran mahasiswa
+      </Link>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-2xl font-extrabold text-navy">Logbook minggu ke-{d.nomor}</h1>

@@ -289,6 +289,7 @@ impl Status {
         absn::IzinDto,
         absn::HariIni,
         absn::DaftarPresensi,
+        absn::TitikPresensi,
         kptsn::AksiPresensi,
         kptsn::BodyAksiPresensi,
         kptsn::HasilKeputusanPresensi,

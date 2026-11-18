@@ -1821,6 +1821,8 @@ export interface components {
             /** @description Jadwal kerja pada Learning Agreement yang berlaku. */
             jadwal_kerja?: components["schemas"]["SlotJadwal"][] | null;
             presensi: components["schemas"]["PresensiDto"][];
+            /** @description Titik absen yang sudah diverifikasi Staf Biro (kosong bila belum ada penempatan aktif). */
+            titik: components["schemas"]["TitikPresensi"][];
         };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
@@ -2677,6 +2679,16 @@ export interface components {
             /** Format: int32 */
             radius_m: number;
             terverifikasi: boolean;
+        };
+        /** @description Titik absen terverifikasi pada lowongan penempatan aktif, untuk peta. */
+        TitikPresensi: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            nama: string;
+            /** Format: int32 */
+            radius_m: number;
         };
         TugasInbox: {
             /** @description Aksi yang boleh Anda lakukan sekarang pada berkas ini. */

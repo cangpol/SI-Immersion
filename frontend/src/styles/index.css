@@ -83,3 +83,14 @@ h3 {
     opacity: 1;
   }
 }
+
+/* Kontrol zoom peta (Leaflet) memakai target sentuh minimal 44 px di semua layar. */
+.leaflet-container .leaflet-bar a[role="button"] {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+.leaflet-container .leaflet-bar a.leaflet-control-zoom-in,
+.leaflet-container .leaflet-bar a.leaflet-control-zoom-out {
+  font-size: 22px;
+}

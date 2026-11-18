@@ -10,6 +10,7 @@ import { HalamanModul } from "../features/modul/HalamanModul";
 import { HalamanLogbookMinggu } from "../features/pelaksanaan/HalamanLogbookMinggu";
 import { HalamanPelaksanaan } from "../features/pelaksanaan/HalamanPelaksanaan";
 import { TinjauLaporan } from "../features/pelaksanaan/TinjauLaporan";
+import { HalamanKehadiran } from "../features/presensi/HalamanKehadiran";
 import { TinjauLogbook } from "../features/pelaksanaan/TinjauLogbook";
 import { HalamanDetailMitra } from "../features/mitra/HalamanDetailMitra";
 import { HalamanDetailLowongan } from "../features/mitra/HalamanDetailLowongan";
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
       { path: "/modul/pelaksanaan/logbook/:minggu", element: <HalamanLogbookMinggu /> },
       { path: "/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu", element: <TinjauLogbook /> },
       { path: "/modul/pelaksanaan/tinjau/laporan/:berkasId/:laporanId", element: <TinjauLaporan /> },
+      { path: "/modul/pelaksanaan/kehadiran/:berkasId", element: <HalamanKehadiran /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],
   },
