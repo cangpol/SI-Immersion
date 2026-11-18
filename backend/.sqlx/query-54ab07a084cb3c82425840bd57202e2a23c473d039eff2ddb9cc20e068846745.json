@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ambang_peringatan (periode_id, logbook_telat_maks, nilai_formatif_min, kehadiran_min_persen, diubah_oleh)\n         VALUES ($1, $2, $3, $4, $5)\n         ON CONFLICT (periode_id) DO UPDATE SET logbook_telat_maks = EXCLUDED.logbook_telat_maks,\n             nilai_formatif_min = EXCLUDED.nilai_formatif_min,\n             kehadiran_min_persen = EXCLUDED.kehadiran_min_persen,\n             diubah_oleh = EXCLUDED.diubah_oleh, diubah_pada = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Int2",
+        "Int2",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "54ab07a084cb3c82425840bd57202e2a23c473d039eff2ddb9cc20e068846745"
+}

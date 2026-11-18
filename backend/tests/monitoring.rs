@@ -1715,3 +1715,575 @@ async fn pagar_basis_data_progress_report_menolak_nilai_di_luar_rentang_dan_bula
         assert!(r.is_err(), "{bulan} {nilai}");
     }
 }
+
+// ===============================================================================================================
+// Irisan C: ambang dan peringatan dini
+
+async fn periode_id(d: &Dunia) -> Uuid {
+    sqlx::query_scalar("SELECT periode_id FROM berkas_immersion WHERE id = $1")
+        .bind(d.berkas)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap()
+}
+
+async fn atur_ambang(d: &Dunia, sesi: &Sesi, periode: Uuid, isi: Value) -> common::Respons {
+    panggil(
+        &d.pool,
+        "PUT",
+        &format!("/api/monitoring/periode/{periode}/ambang"),
+        sesi,
+        Some(isi),
+    )
+    .await
+}
+
+async fn ambil_ambang(d: &Dunia, sesi: &Sesi, periode: Uuid) -> common::Respons {
+    panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/monitoring/periode/{periode}/ambang"),
+        sesi,
+        None,
+    )
+    .await
+}
+
+fn ambang_isi(logbook: i32, nilai: i32, hadir: i32) -> Value {
+    json!({ "logbook_telat_maks": logbook, "nilai_formatif_min": nilai, "kehadiran_min_persen": hadir })
+}
+
+async fn peringatan(d: &Dunia, sesi: &Sesi) -> Vec<Value> {
+    let r = panggil(&d.pool, "GET", "/api/monitoring/peringatan", sesi, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    r.json().as_array().unwrap().clone()
+}
+
+fn jenis_peringatan(p: &[Value]) -> Vec<String> {
+    p.iter()
+        .map(|x| x["jenis"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Mengisi logbook `Diajukan` untuk `n` minggu terakhir yang sudah jatuh tempo, dari yang terlama sejak penempatan mulai.
+async fn ajukan_logbook_lampau(d: &Dunia, jumlah: i32) {
+    sqlx::query(
+        "INSERT INTO logbook (berkas_id, penempatan_id, minggu_mulai)
+         SELECT pe.berkas_id, pe.id, g::date
+         FROM penempatan pe
+         CROSS JOIN LATERAL generate_series(date_trunc('week', pe.tanggal_mulai::timestamp)::date,
+                                            date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta')::date - 7,
+                                            interval '7 days') g
+         WHERE pe.berkas_id = $1 AND pe.status = 'aktif'
+         ORDER BY g LIMIT $2",
+    )
+    .bind(d.berkas)
+    .bind(i64::from(jumlah))
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    // Logbook baru wajib berstatus draf (dijaga trigger); pengajuan dilakukan sebagai perubahan status.
+    sqlx::query(
+        "UPDATE logbook SET status = 'diajukan', diajukan_pada = now(), pertama_diajukan_pada = now(), status_sejak = now()
+         WHERE berkas_id = $1 AND status = 'draf'",
+    )
+    .bind(d.berkas)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn ambang_per_periode_hanya_diatur_kepala_biro_dan_tercatat(pool: PgPool) {
+    let d = dunia(pool).await;
+    let periode = periode_id(&d).await;
+    // Belum diatur: nilai bawaan.
+    let r = ambil_ambang(&d, &d.staf, periode).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["bawaan"], true);
+    assert_eq!(r.json()["logbook_telat_maks"], 2);
+    assert_eq!(r.json()["nilai_formatif_min"], 60);
+    assert_eq!(r.json()["kehadiran_min_persen"], 75);
+    // Pembaca: Staf, Kepala, Kaprodi. Lainnya 403.
+    for sesi in [&d.kepala, &d.kaprodi] {
+        assert_eq!(ambil_ambang(&d, sesi, periode).await.status, 200);
+    }
+    for sesi in [&d.mhs, &d.mentor, &d.dosen, &d.pic] {
+        assert_eq!(ambil_ambang(&d, sesi, periode).await.status, 403);
+    }
+    // Mengubah: hanya Kepala Biro.
+    for sesi in [&d.staf, &d.dosen, &d.kaprodi, &d.mentor, &d.mhs] {
+        let r = atur_ambang(&d, sesi, periode, ambang_isi(3, 70, 80)).await;
+        assert_eq!(r.status, 403, "{:?}", r.json());
+    }
+    let r = atur_ambang(&d, &d.kepala, periode, ambang_isi(3, 70, 80)).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["bawaan"], false);
+    assert_eq!(r.json()["logbook_telat_maks"], 3);
+    assert_eq!(
+        ambil_ambang(&d, &d.staf, periode).await.json()["kehadiran_min_persen"],
+        80
+    );
+    // Audit memuat nilai lama (bawaan) dan nilai baru.
+    let (lama, baru): (Value, Value) = sqlx::query_as(
+        "SELECT nilai_lama, nilai_baru FROM jejak_audit WHERE aksi = 'atur_ambang_peringatan'",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(lama["logbook_telat_maks"], 2);
+    assert_eq!(lama["bawaan"], true);
+    assert_eq!(baru["logbook_telat_maks"], 3);
+    // Mengubah lagi memperbarui baris yang sama.
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(4, 65, 85))
+            .await
+            .status,
+        200
+    );
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM ambang_peringatan")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn ambang_di_luar_rentang_ditolak_dan_periode_harus_ada(pool: PgPool) {
+    let d = dunia(pool).await;
+    let periode = periode_id(&d).await;
+    for isi in [
+        ambang_isi(0, 60, 75),
+        ambang_isi(11, 60, 75),
+        ambang_isi(2, 0, 75),
+        ambang_isi(2, 101, 75),
+        ambang_isi(2, 60, 0),
+        ambang_isi(2, 60, 101),
+    ] {
+        let r = atur_ambang(&d, &d.kepala, periode, isi).await;
+        assert_eq!(r.status, 422, "{:?}", r.json());
+    }
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, Uuid::new_v4(), ambang_isi(2, 60, 75))
+            .await
+            .status,
+        404
+    );
+    assert_eq!(ambil_ambang(&d, &d.staf, Uuid::new_v4()).await.status, 404);
+    // Batas yang sah.
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(1, 1, 1))
+            .await
+            .status,
+        200
+    );
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(10, 100, 100))
+            .await
+            .status,
+        200
+    );
+    // Basis data ikut menolak.
+    assert!(
+        sqlx::query("UPDATE ambang_peringatan SET nilai_formatif_min = 0")
+            .execute(&d.pool)
+            .await
+            .is_err()
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn peringatan_logbook_muncul_di_ambang_dan_hilang_saat_diajukan_atau_ambang_dinaikkan(
+    pool: PgPool,
+) {
+    let d = dunia(pool).await;
+    // Penempatan mulai 35 hari lalu: sedikitnya empat minggu sudah lewat tenggat dan belum ada logbook.
+    let p = peringatan(&d, &d.staf).await;
+    let lb: Vec<&Value> = p.iter().filter(|x| x["jenis"] == "logbook_telat").collect();
+    assert_eq!(lb.len(), 1, "{p:?}");
+    let belum = lb[0]["nilai"].as_f64().unwrap();
+    assert!(belum >= 4.0, "{belum}");
+    assert_eq!(lb[0]["ambang"], 2);
+    assert_eq!(lb[0]["mahasiswa"], "M1");
+    assert!(lb[0]["keterangan"]
+        .as_str()
+        .unwrap()
+        .contains("belum diajukan"));
+    // Mahasiswa menyusul sehingga tersisa satu: di bawah ambang 2, peringatan hilang.
+    ajukan_logbook_lampau(&d, belum as i32 - 1).await;
+    let p = peringatan(&d, &d.staf).await;
+    assert!(
+        !jenis_peringatan(&p).contains(&"logbook_telat".to_string()),
+        "{p:?}"
+    );
+    // Menurunkan ambang ke 1 memunculkannya lagi (satu logbook masih tertinggal); menaikkan ke 10 menghilangkannya.
+    let periode = periode_id(&d).await;
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(1, 60, 75))
+            .await
+            .status,
+        200
+    );
+    let p = peringatan(&d, &d.staf).await;
+    assert!(jenis_peringatan(&p).contains(&"logbook_telat".to_string()));
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(10, 60, 75))
+            .await
+            .status,
+        200
+    );
+    let p = peringatan(&d, &d.staf).await;
+    assert!(!jenis_peringatan(&p).contains(&"logbook_telat".to_string()));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn ambang_periode_lain_tidak_memengaruhi_berkas_ini(pool: PgPool) {
+    let d = dunia(pool).await;
+    let lain: Uuid = sqlx::query_scalar(
+        "INSERT INTO periode (nama, tanggal_buka, tanggal_tutup) VALUES ('Periode Lain', current_date, current_date + 100) RETURNING id",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    // Ambang periode lain sangat longgar; berkas ini tetap memakai ambangnya sendiri (bawaan).
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, lain, ambang_isi(10, 1, 1))
+            .await
+            .status,
+        200
+    );
+    let p = peringatan(&d, &d.staf).await;
+    assert!(
+        jenis_peringatan(&p).contains(&"logbook_telat".to_string()),
+        "{p:?}"
+    );
+    // Dan sebaliknya: mengatur periode berkas ini tidak mengubah periode lain.
+    let periode = periode_id(&d).await;
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(5, 50, 50))
+            .await
+            .status,
+        200
+    );
+    assert_eq!(
+        ambil_ambang(&d, &d.staf, lain).await.json()["logbook_telat_maks"],
+        10
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn peringatan_nilai_formatif_memakai_versi_terbaru(pool: PgPool) {
+    let d = dunia(pool).await;
+    // Tanpa progress report: tidak ada peringatan nilai.
+    assert!(!jenis_peringatan(&peringatan(&d, &d.staf).await)
+        .contains(&"nilai_formatif_rendah".to_string()));
+    let ini = bulan(&d, 0).await;
+    assert_eq!(isi_laporan(&d, &d.mentor, &ini, 50).await.status, 201);
+    let p = peringatan(&d, &d.dosen).await;
+    let nf: Vec<&Value> = p
+        .iter()
+        .filter(|x| x["jenis"] == "nilai_formatif_rendah")
+        .collect();
+    assert_eq!(nf.len(), 1, "{p:?}");
+    assert_eq!(nf[0]["nilai"], 50.0);
+    assert_eq!(nf[0]["ambang"], 60);
+    // Tepat di ambang lolos; koreksi versi 2 (80) menggantikan versi 1.
+    assert_eq!(isi_laporan(&d, &d.mentor, &ini, 60).await.status, 201);
+    assert!(!jenis_peringatan(&peringatan(&d, &d.staf).await)
+        .contains(&"nilai_formatif_rendah".to_string()));
+    assert_eq!(isi_laporan(&d, &d.mentor, &ini, 59).await.status, 201);
+    assert!(jenis_peringatan(&peringatan(&d, &d.staf).await)
+        .contains(&"nilai_formatif_rendah".to_string()));
+    assert_eq!(isi_laporan(&d, &d.mentor, &ini, 80).await.status, 201);
+    assert!(!jenis_peringatan(&peringatan(&d, &d.staf).await)
+        .contains(&"nilai_formatif_rendah".to_string()));
+    // Menaikkan ambang periode memunculkannya lagi.
+    let periode = periode_id(&d).await;
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(2, 90, 75))
+            .await
+            .status,
+        200
+    );
+    let p = peringatan(&d, &d.staf).await;
+    let nf = p
+        .iter()
+        .find(|x| x["jenis"] == "nilai_formatif_rendah")
+        .unwrap();
+    assert_eq!(nf["ambang"], 90);
+}
+
+async fn la_berlaku(d: &Dunia, jadwal: Value) {
+    let pen: Uuid =
+        sqlx::query_scalar("SELECT id FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'")
+            .bind(d.berkas)
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    let la: Uuid = sqlx::query_scalar(
+        "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, jadwal_kerja)
+         VALUES ($1, 1, 'Isi LA', sha256('Isi LA'::bytea), '[]', '[]', $2) RETURNING id",
+    )
+    .bind(pen)
+    .bind(jadwal)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    let pelaku = [
+        (id_pengguna(d, "mhs@uji.test").await, "mahasiswa"),
+        (id_pengguna(d, "pic@uji.test").await, "pic_mitra"),
+        (id_pengguna(d, "kaprodi@uji.test").await, "kaprodi"),
+    ];
+    for (i, (orang, peran)) in pelaku.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi, persetujuan_lokasi)
+             VALUES ($1, $2, $3, $4::peran, sha256('Isi LA'::bytea), true, true)",
+        )
+        .bind(la)
+        .bind(i16::try_from(i + 1).unwrap())
+        .bind(orang)
+        .bind(peran)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE learning_agreement SET status = $2::status_la,
+                    berlaku_pada = CASE WHEN $2 = 'berlaku' THEN now() END WHERE id = $1",
+        )
+        .bind(la)
+        .bind(["ttd_mahasiswa", "ttd_mitra", "berlaku"][i])
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    }
+}
+
+fn jadwal_tujuh_hari() -> Value {
+    Value::Array(
+        (1..=7)
+            .map(|h| json!({ "hari": h, "mulai": "00:00", "selesai": "23:59" }))
+            .collect(),
+    )
+}
+
+/// Jumlah hari dari mulai penempatan sampai kemarin (WIB), dengan jadwal tujuh hari = hari wajib.
+async fn hari_wajib(d: &Dunia) -> i32 {
+    sqlx::query_scalar(
+        "SELECT ((now() AT TIME ZONE 'Asia/Jakarta')::date - tanggal_mulai)::int FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+    )
+    .bind(d.berkas)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap()
+}
+
+fn persen(hadir: i32, wajib: i32) -> f64 {
+    (f64::from(hadir) * 1000.0 / f64::from(wajib)).round() / 10.0
+}
+
+/// Presensi masuk tervalidasi pada tanggal WIB `hari_lalu` hari sebelum hari ini.
+async fn hadir_pada(d: &Dunia, hari_lalu: i32) {
+    sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m,
+                               jarak_m, hasil, konfirmasi)
+         SELECT pe.berkas_id, pe.id, (now() AT TIME ZONE 'Asia/Jakarta')::date - $2::int, 'masuk', 'presensi/acak',
+                -6.175392, 106.827153, 12.5, 30, 'sesuai_titik', 'tidak_perlu'
+         FROM penempatan pe WHERE pe.berkas_id = $1 AND pe.status = 'aktif'",
+    )
+    .bind(d.berkas)
+    .bind(hari_lalu)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn peringatan_kehadiran_dari_presensi_tervalidasi_dan_jadwal_la(pool: PgPool) {
+    let d = dunia(pool).await;
+    let jenis = |p: &[Value]| jenis_peringatan(p).contains(&"kehadiran_rendah".to_string());
+    // Tanpa LA berlaku tidak ada jadwal: tidak dinilai.
+    assert!(!jenis(&peringatan(&d, &d.staf).await));
+    la_berlaku(&d, jadwal_tujuh_hari()).await;
+    // Jadwal setiap hari sejak penempatan mulai sampai kemarin, tanpa satu pun absen: 0%.
+    let p = peringatan(&d, &d.staf).await;
+    let h = p
+        .iter()
+        .find(|x| x["jenis"] == "kehadiran_rendah")
+        .expect("peringatan kehadiran");
+    assert_eq!(h["nilai"], 0.0);
+    assert_eq!(h["ambang"], 75);
+    assert!(h["keterangan"].as_str().unwrap().contains("0,0%"), "{h}");
+    // Hadir 30 dari seluruh hari wajib (35 atau 36): lolos 75%. Hari yang hadir adalah 1..=30 hari lalu.
+    let wajib = hari_wajib(&d).await;
+    for n in 1..=30 {
+        hadir_pada(&d, n).await;
+    }
+    assert!(!jenis(&peringatan(&d, &d.staf).await));
+    let periode = periode_id(&d).await;
+    // Ambang 90%: 30 dari 35 atau 36 hari ada di bawahnya.
+    assert_eq!(
+        atur_ambang(&d, &d.kepala, periode, ambang_isi(2, 60, 90))
+            .await
+            .status,
+        200
+    );
+    let p = peringatan(&d, &d.staf).await;
+    let h = p.iter().find(|x| x["jenis"] == "kehadiran_rendah").unwrap();
+    assert_eq!(h["nilai"], persen(30, wajib));
+    assert!(
+        h["keterangan"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("30 dari {wajib}")),
+        "{h}"
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn presensi_belum_diputuskan_atau_ditolak_tidak_dihitung_hadir_dan_izin_sakit_dikeluarkan(
+    pool: PgPool,
+) {
+    let d = dunia(pool).await;
+    la_berlaku(&d, jadwal_tujuh_hari()).await;
+    let penempatan: Uuid =
+        sqlx::query_scalar("SELECT id FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'")
+            .bind(d.berkas)
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    // 20 hari lalu hadir (tervalidasi); 10 hari menunggu Mentor, tidak dihitung.
+    for n in 1..=20 {
+        hadir_pada(&d, n).await;
+    }
+    for n in 21..=30 {
+        sqlx::query(
+            "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m,
+                                   jarak_m, hasil, konfirmasi)
+             VALUES ($1, $2, (now() AT TIME ZONE 'Asia/Jakarta')::date - $3::int, 'masuk', 'presensi/acak',
+                     -6.165392, 106.827153, 12.5, 1100, 'di_luar_titik', 'menunggu')",
+        )
+        .bind(d.berkas)
+        .bind(penempatan)
+        .bind(n)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    }
+    // 20 dari seluruh hari wajib (35 atau 36): di bawah 75.
+    let wajib = hari_wajib(&d).await;
+    let p = peringatan(&d, &d.staf).await;
+    assert_eq!(
+        p.iter().find(|x| x["jenis"] == "kehadiran_rendah").unwrap()["nilai"],
+        persen(20, wajib)
+    );
+    // Mentor mengonfirmasi tiga di antaranya: ikut dihitung.
+    sqlx::query(
+        "UPDATE presensi SET konfirmasi = 'dikonfirmasi', dikonfirmasi_oleh = (SELECT id FROM pengguna WHERE email = 'mentor@uji.test'),
+                dikonfirmasi_pada = now()
+         WHERE tanggal >= (now() AT TIME ZONE 'Asia/Jakarta')::date - 23 AND konfirmasi = 'menunggu'",
+    )
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let p = peringatan(&d, &d.staf).await;
+    assert_eq!(
+        p.iter().find(|x| x["jenis"] == "kehadiran_rendah").unwrap()["nilai"],
+        persen(23, wajib)
+    );
+    // Izin sakit yang disetujui pada 7 hari tanpa absen mengeluarkannya dari penyebut: 23 dari (wajib - 7) >= 75%.
+    for n in 24..=30 {
+        sqlx::query(
+            "INSERT INTO izin_presensi (berkas_id, penempatan_id, jenis, tanggal, keterangan, kunci_bukti, status,
+                                        diajukan_oleh, diputuskan_oleh, diputuskan_pada)
+             SELECT $1, $2, 'sakit', (now() AT TIME ZONE 'Asia/Jakarta')::date - $3::int, 'Sakit', 'izin/acak', 'disetujui',
+                    u.id, u.id, now() FROM pengguna u WHERE u.email = 'mentor@uji.test'",
+        )
+        .bind(d.berkas)
+        .bind(penempatan)
+        .bind(n)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    }
+    let p = peringatan(&d, &d.staf).await;
+    assert!(
+        !jenis_peringatan(&p).contains(&"kehadiran_rendah".to_string()),
+        "{p:?}"
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn peringatan_hanya_untuk_yang_berwenang_dan_disaring_cakupan(pool: PgPool) {
+    let d = dunia(pool).await;
+    // Berwenang: Dosen berkas, Kaprodi prodi mahasiswa, Staf, dan Kepala Biro.
+    for sesi in [&d.dosen, &d.kaprodi, &d.staf, &d.kepala] {
+        assert!(!peringatan(&d, sesi).await.is_empty());
+    }
+    // Kaprodi prodi lain tidak melihat apa pun.
+    assert!(peringatan(&d, &d.kaprodi_lain).await.is_empty());
+    // Dosen lain (tanpa berkas bimbingan) tidak melihat apa pun.
+    let prodi: Uuid = sqlx::query_scalar("SELECT id FROM prodi WHERE kode = 'P1'")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let (_, dosen_lain) = pengguna_dengan_sesi(
+        &d.pool,
+        "dosen2@uji.test",
+        "kampus",
+        &[("dosen_pembimbing", Some(prodi), None)],
+    )
+    .await;
+    assert!(peringatan(&d, &dosen_lain).await.is_empty());
+    // Mahasiswa, Mentor, dan PIC: 403.
+    for sesi in [&d.mhs, &d.mentor, &d.pic, &d.mentor_lain, &d.mhs_lain] {
+        let r = panggil(&d.pool, "GET", "/api/monitoring/peringatan", sesi, None).await;
+        assert_eq!(r.status, 403, "{:?}", r.json());
+    }
+    // Filter berkas: berkas yang ada vs berkas yang tidak ada.
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/monitoring/peringatan?berkas_id={}", d.berkas),
+        &d.staf,
+        None,
+    )
+    .await;
+    assert!(!r.json().as_array().unwrap().is_empty());
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/monitoring/peringatan?berkas_id={}", Uuid::new_v4()),
+        &d.staf,
+        None,
+    )
+    .await;
+    assert!(r.json().as_array().unwrap().is_empty());
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn hanya_berkas_berjalan_atau_intervensi_dinilai(pool: PgPool) {
+    let d = dunia(pool).await;
+    assert!(!peringatan(&d, &d.staf).await.is_empty());
+    sqlx::query("UPDATE berkas_immersion SET status = 'intervensi' WHERE id = $1")
+        .bind(d.berkas)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert!(
+        !peringatan(&d, &d.staf).await.is_empty(),
+        "Intervensi tetap dinilai"
+    );
+    for s in ["berjalan", "selesai"] {
+        sqlx::query(&format!(
+            "UPDATE berkas_immersion SET status = '{s}' WHERE id = $1"
+        ))
+        .bind(d.berkas)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    }
+    assert!(
+        peringatan(&d, &d.staf).await.is_empty(),
+        "berkas yang sudah selesai tidak dinilai lagi"
+    );
+}

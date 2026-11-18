@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT logbook_telat_maks, nilai_formatif_min, kehadiran_min_persen,\n                  to_char(diubah_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diubah_pada!\"\n           FROM ambang_peringatan WHERE periode_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "logbook_telat_maks",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "nilai_formatif_min",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "kehadiran_min_persen",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "diubah_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "a8d6336f750db8e4a6051f093f360e6fc85ab1c6dfc7913fadccf21df2c11b77"
+}
