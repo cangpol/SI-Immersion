@@ -35,6 +35,21 @@ export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 
 
 export type Sesi = { konteks: BrowserContext; halaman: Page };
 
+export type Lokasi = { latitude: number; longitude: number; accuracy: number };
+
+/**
+ * Seperti `masuk`, tetapi dengan izin kamera dan lokasi palsu (mahasiswa memakai HP). Kamera berasal dari argumen peluncur
+ * di playwright.config.ts; lokasi dapat digeser lewat `konteks.setGeolocation`. Ubin peta OpenStreetMap diblokir supaya tes
+ * tidak bergantung pada internet.
+ */
+export async function masukDenganPerangkat(browser: Browser, email: string, viewport: { width: number; height: number }, lokasi: Lokasi): Promise<Sesi> {
+  const konteks = await browser.newContext({ baseURL: WEB, viewport, permissions: ["geolocation", "camera"], geolocation: lokasi });
+  await konteks.route("**/tile.openstreetmap.org/**", (r) => r.abort());
+  const r = await konteks.request.post("/api/auth/dev/masuk", { data: { email } });
+  expect(r.ok(), `masuk sebagai ${email}`).toBeTruthy();
+  return { konteks, halaman: await konteks.newPage() };
+}
+
 /** Masuk lewat satu-satunya jalur pengembangan (POST /api/auth/dev/masuk); cookie sesi dan CSRF tersimpan di konteks. */
 export async function masuk(browser: Browser, email: string, viewport = { width: 1280, height: 900 }): Promise<Sesi> {
   const konteks = await browser.newContext({ baseURL: WEB, viewport });

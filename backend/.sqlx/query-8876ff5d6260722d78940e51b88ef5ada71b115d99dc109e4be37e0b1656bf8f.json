@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT berkas_id, kunci_bukti, to_char(tanggal, 'YYYY-MM-DD') AS \"tanggal!\", jenis::text AS \"jenis!\"\n           FROM izin_presensi WHERE id = $1",
+  "query": "SELECT berkas_id, kunci_bukti, to_char(tanggal, 'YYYY-MM-DD') AS \"tanggal!\", jenis::text AS \"jenis!\",\n                  bukti_dihapus_pada IS NOT NULL AS \"dihapus!\"\n           FROM izin_presensi WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -22,6 +22,11 @@
         "ordinal": 3,
         "name": "jenis!",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "dihapus!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -33,8 +38,9 @@
       false,
       true,
       null,
+      null,
       null
     ]
   },
-  "hash": "dd9e914b060e0ce14df94850068e150b2a41a581f38f501a2f7aad29b9b8f8e5"
+  "hash": "8876ff5d6260722d78940e51b88ef5ada71b115d99dc109e4be37e0b1656bf8f"
 }

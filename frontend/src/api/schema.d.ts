@@ -1867,7 +1867,9 @@ export interface components {
             dikembalikan_pada?: string | null;
             /**
              * Format: double
-             * @description Jam kegiatan dihitung dari presensi; belum tersedia sampai modul presensi aktif.
+             * @description Jam hadir tervalidasi minggu ini (jumlah selisih absen pulang dan masuk per hari, istirahat tidak dipotong),
+             *     dihitung saat dibaca dari presensi yang sesuai titik atau dikonfirmasi Mentor. Kosong bila belum ada hari
+             *     yang lengkap (masuk dan pulang) dan tervalidasi.
              */
             jam?: number | null;
             jam_tersedia: boolean;
@@ -2148,7 +2150,10 @@ export interface components {
             motivasi?: string | null;
         };
         IzinDto: {
-            /** @description Ada bukti terunggah (sakit atau izin). Bukti hanya dapat dibuka Mentor, Dosen, dan Biro. */
+            /**
+             * @description Ada bukti yang masih tersimpan (sakit atau izin); false bila tidak ada atau sudah dihapus setelah masa simpan.
+             *     Bukti hanya dapat dibuka Mentor, Dosen, dan Biro.
+             */
             ada_bukti: boolean;
             alasan?: string | null;
             /** Format: uuid */
@@ -6932,6 +6937,15 @@ export interface operations {
             };
             /** @description Izin atau bukti tidak ada */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukti sudah dihapus setelah masa simpan */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

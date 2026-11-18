@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.kunci_bukti AS \"kunci_bukti!\" FROM izin_presensi i\n           WHERE i.bukti_dihapus_pada IS NULL AND i.kunci_bukti IS NOT NULL\n             AND EXISTS (SELECT 1 FROM riwayat_status r\n                         WHERE r.entitas = 'berkas_immersion' AND r.entitas_id = i.berkas_id\n                           AND r.ke_status IN ('direkognisi', 'ditutup')\n                           AND r.waktu < now() - make_interval(days => $1))\n           ORDER BY i.id LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kunci_bukti!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "bcde9e989be869e4bdac7ff0606510129e2adf6694e7c586eff8e80e70b3eb13"
+}

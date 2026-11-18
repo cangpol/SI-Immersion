@@ -181,7 +181,7 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Antrean pemeriksa** (irisan E): Mentor dan Dosen membuka `/modul/pelaksanaan` (daftar tugas gabungan, terlama dulu, badge tahap 7/10/14 hari) lalu halaman tinjauan hanya-baca (`/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu` dan `.../laporan/:berkasId/:laporanId`); tombol aksi mengikuti flag `boleh_*` dari server. e2e spek 07 menjalankan rantai penuh. **Catatan**: belum ada fitur yang menunjuk Dosen Pembimbing pada berkas (spesifikasi: Kaprodi menunjuk); `seeds/e2e_m6.sql` menutup celah itu hanya di database e2e lewat trigger, dan menggeser tanggal mulai penempatan 14 hari agar ada minggu logbook.
 - **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
 
-## Presensi foto berlokasi (M6, irisan A sampai D)
+## Presensi foto berlokasi (M6, irisan A sampai E)
 
 Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_presensi.sql` dan modul `modules/presensi/`.
 
@@ -215,6 +215,12 @@ Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_p
 - `GET /api/presensi/berkas/{id}` kini memuat `titik` (titik absen terverifikasi) untuk peta.
 - Kamera dan geolokasi hanya jalan di konteks aman (HTTPS atau `localhost`). Ubin peta dari tile.openstreetmap.org, jadi CSP produksi perlu mengizinkannya. Kontrol zoom peta dibesarkan ke 44 px; tautan atribusi Leaflet/OpenStreetMap tetap kecil (kewajiban atribusi).
 - Belum ada layar Biro dan Kaprodi untuk presensi (persentase kehadiran per program menunggu Prompt 13).
+
+### Irisan E: masa simpan, jam logbook, dan e2e
+
+- **Penghapusan otomatis** (`jobs/presensi.rs`): foto presensi dan bukti izin (data kesehatan) dihapus dari penyimpanan setelah `PRESENSI_MASA_SIMPAN_HARI` (bawaan 365, rentang 30 sampai 3650) sejak berkas masuk `direkognisi` atau `ditutup`. Berjalan sekali saat server mulai lalu tiap 6 jam, idempoten, `FOR UPDATE SKIP LOCKED`, pelaku sistem di audit. Baris presensi dan izin tetap; hanya penanda `foto_dihapus_pada` / `bukti_dihapus_pada` (sekali) yang diisi, dan foto atau bukti yang dihapus dijawab 410. Tahap rekognisi belum ada, jadi di produksi belum ada yang terhapus sampai berkas mencapai tahap itu.
+- **Jam logbook** (`jam`, `jam_tersedia`): jumlah selisih absen pulang dan masuk per hari dalam minggu itu, hanya dari presensi sesuai titik atau dikonfirmasi Mentor; hari yang hanya punya masuk atau pulang tidak dihitung, istirahat tidak dipotong. Dihitung saat dibaca (bukan disalin), jadi konfirmasi Mentor yang menyusul setelah logbook divalidasi ikut mengubah angkanya.
+- **e2e** `08-presensi-foto-berlokasi.spec.ts`: kamera dan lokasi palsu Playwright (argumen peluncur di `playwright.config.ts`, `masukDenganPerangkat` di `bantu.ts`); seed `e2e_m6.sql` memberi lowongan jadwal kerja sepanjang pekan dan satu titik absen terverifikasi. Bukan perangkat nyata.
 
 ## Pemeriksaan sebelum komit
 

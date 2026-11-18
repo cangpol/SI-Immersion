@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, jenis::text AS \"jenis!\", to_char(tanggal, 'YYYY-MM-DD') AS \"tanggal!\",\n                  status::text AS \"status!\", keterangan, lokasi_nama, alasan,\n                  kunci_bukti IS NOT NULL AS \"ada_bukti!\"\n           FROM izin_presensi WHERE berkas_id = $1 AND tanggal >= $2 AND tanggal < $3\n           ORDER BY tanggal, diajukan_pada",
+  "query": "SELECT id, jenis::text AS \"jenis!\", to_char(tanggal, 'YYYY-MM-DD') AS \"tanggal!\",\n                  status::text AS \"status!\", keterangan, lokasi_nama, alasan,\n                  (kunci_bukti IS NOT NULL AND bukti_dihapus_pada IS NULL) AS \"ada_bukti!\"\n           FROM izin_presensi WHERE berkas_id = $1 AND tanggal >= $2 AND tanggal < $3\n           ORDER BY tanggal, diajukan_pada",
   "describe": {
     "columns": [
       {
@@ -62,5 +62,5 @@
       null
     ]
   },
-  "hash": "d24f0d4f075803f0c406e8b80e51ef31333c43b6ffd27162f2a232516f7ba208"
+  "hash": "e3918c45bfeb7eb36c31588d476804660a3ffa6a8ea6b179147c620a8f2b7424"
 }

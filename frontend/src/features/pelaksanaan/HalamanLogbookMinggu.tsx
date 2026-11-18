@@ -22,6 +22,7 @@ import { useToast } from "../../components/ui/Toast";
 import { formatTanggal, formatTanggalJam, formatUkuran } from "../../lib/format";
 import { GalatPermintaan, pesanGalat } from "../../lib/galat";
 import { bacaDraf, hapusDraf, simpanDraf, type DrafLokal } from "./drafLokal";
+import { JamKegiatan } from "./JamKegiatan";
 import { LencanaLogbook, LencanaTerlambat } from "./lencana";
 
 const MAKS_BYTE = 5 * 1024 * 1024;
@@ -279,9 +280,7 @@ function FormLogbook({
               )}
             </FormField>
           ))}
-          <p className="rounded-lg bg-surface px-3 py-2 text-sm text-text-muted">
-            Jam kegiatan: belum tersedia. Jam terisi otomatis dari presensi, jadi tidak perlu Anda isi.
-          </p>
+          <JamKegiatan jam={detail.jam} tersedia={detail.jam_tersedia} untukMahasiswa />
         </CardBody>
       </Card>
 

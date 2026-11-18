@@ -271,7 +271,9 @@ pub struct DetailLogbook {
     pub kendala: String,
     pub refleksi: String,
     pub bukti: Vec<BuktiLogbook>,
-    /// Jam kegiatan dihitung dari presensi; belum tersedia sampai modul presensi aktif.
+    /// Jam hadir tervalidasi minggu ini (jumlah selisih absen pulang dan masuk per hari, istirahat tidak dipotong),
+    /// dihitung saat dibaca dari presensi yang sesuai titik atau dikonfirmasi Mentor. Kosong bila belum ada hari
+    /// yang lengkap (masuk dan pulang) dan tervalidasi.
     pub jam: Option<f64>,
     pub jam_tersedia: bool,
     /// CPL milik prodi mahasiswa yang bisa dipilih.
@@ -464,6 +466,22 @@ async fn muat_detail(
         _ => None,
     };
 
+    // Jam hadir dari presensi tervalidasi: hanya hari yang punya masuk dan pulang sama-sama sesuai titik atau dikonfirmasi.
+    let jam = sqlx::query_scalar!(
+        r#"SELECT (SUM(EXTRACT(EPOCH FROM (pulang.waktu - masuk.waktu))) / 3600.0)::float8 AS "jam?"
+           FROM presensi masuk
+           JOIN presensi pulang ON pulang.penempatan_id = masuk.penempatan_id
+                               AND pulang.tanggal = masuk.tanggal AND pulang.jenis = 'pulang'
+           WHERE masuk.berkas_id = $1 AND masuk.jenis = 'masuk' AND masuk.tanggal BETWEEN $2 AND $2 + 6
+             AND masuk.konfirmasi IN ('tidak_perlu', 'dikonfirmasi')
+             AND pulang.konfirmasi IN ('tidak_perlu', 'dikonfirmasi')"#,
+        objek.berkas_id,
+        minggu
+    )
+    .fetch_one(&mut *koneksi)
+    .await?
+    .map(|j| (j * 10.0).round() / 10.0);
+
     let pilihan_cpl = sqlx::query_as!(
         PilihanCpl,
         "SELECT id, kode, deskripsi FROM cpl WHERE prodi_id = $1 ORDER BY kode",
@@ -502,8 +520,8 @@ async fn muat_detail(
         kendala,
         refleksi,
         bukti,
-        jam: None,
-        jam_tersedia: false,
+        jam_tersedia: jam.is_some(),
+        jam,
         pilihan_cpl,
         boleh_diisi: boleh_isi,
         boleh_diajukan: boleh_isi && st == StatusLogbook::Draf,

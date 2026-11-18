@@ -50,7 +50,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    let router = bangun_router(Status::baru(db, konfig.clone()));
+    let status = Status::baru(db, konfig.clone());
+    // Penghapusan foto presensi dan bukti izin yang melewati masa simpan: sekali saat mulai, lalu tiap 6 jam.
+    immersion_backend::jobs::presensi::jalankan_berkala(
+        status.db.clone(),
+        status.penyimpanan.clone(),
+        konfig.presensi_masa_simpan_hari,
+        std::time::Duration::from_secs(6 * 3600),
+    );
+    let router = bangun_router(status);
     let listener = TcpListener::bind(konfig.alamat_bind).await?;
     tracing::info!(alamat = %konfig.alamat_bind, "server berjalan");
     axum::serve(

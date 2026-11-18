@@ -3618,3 +3618,273 @@ async fn bukti_izin_hanya_untuk_mentor_dosen_dan_biro_dengan_audit(pool: PgPool)
         404
     );
 }
+
+// ---------------------------------------------------------------- presensi (irisan E): masa simpan dan jam logbook
+
+use immersion_backend::jobs::presensi::{hapus_kedaluwarsa, HasilPenghapusan};
+
+/// Berkas uji masuk status akhir (`direkognisi` atau `ditutup`) `hari` hari yang lalu menurut riwayat.
+async fn catat_status_akhir(d: &Dunia, ke: &str, hari: i32) {
+    sqlx::query(
+        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, waktu)
+         VALUES ('berkas_immersion', $1, 'berjalan', $2, 'uji', now() - ($3::int * interval '1 day'))",
+    )
+    .bind(d.berkas)
+    .bind(ke)
+    .bind(hari)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+}
+
+async fn jalankan_penghapusan(d: &Dunia, masa: u32) -> HasilPenghapusan {
+    hapus_kedaluwarsa(&d.pool, &d.toko, masa).await.unwrap()
+}
+
+#[sqlx::test]
+async fn foto_dan_bukti_dihapus_setelah_masa_simpan_sejak_rekognisi_dan_idempoten(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let presensi_id = id_json(&absen(&d, &d.mhs, "masuk", LAT, LON, 5.0).await);
+    let izin_id = id_json(&ajukan_sakit(&d, &d.mhs, "sakit", &tgl(&d, -1).await).await);
+    let kunci_foto: String = skalar(&d.pool, "SELECT kunci_foto FROM presensi").await;
+    let kunci_bukti: String = skalar(&d.pool, "SELECT kunci_bukti FROM izin_presensi").await;
+
+    // Berkas masih berjalan (belum direkognisi): tidak ada yang dihapus.
+    assert_eq!(
+        jalankan_penghapusan(&d, 365).await,
+        HasilPenghapusan::default()
+    );
+    assert!(d.toko.ambil(&kunci_foto).await.is_ok());
+    // Direkognisi 364 hari lalu: masih dalam masa simpan 365 hari.
+    catat_status_akhir(&d, "direkognisi", 364).await;
+    assert_eq!(
+        jalankan_penghapusan(&d, 365).await,
+        HasilPenghapusan::default()
+    );
+    assert!(d.toko.ambil(&kunci_foto).await.is_ok() && d.toko.ambil(&kunci_bukti).await.is_ok());
+    // Direkognisi 366 hari lalu: melewati masa simpan 365 hari, jadi dihapus.
+    catat_status_akhir(&d, "direkognisi", 366).await;
+    assert_eq!(
+        jalankan_penghapusan(&d, 365).await,
+        HasilPenghapusan { foto: 1, bukti: 1 }
+    );
+    assert!(
+        d.toko.ambil(&kunci_foto).await.is_err(),
+        "objek foto harus terhapus"
+    );
+    assert!(
+        d.toko.ambil(&kunci_bukti).await.is_err(),
+        "objek bukti harus terhapus"
+    );
+
+    // Baris tetap ada; hanya penandanya yang terisi, dan kalender menunjukkannya.
+    assert_eq!(
+        skalar(
+            &d.pool,
+            "SELECT count(*)::text FROM presensi WHERE foto_dihapus_pada IS NOT NULL"
+        )
+        .await,
+        "1"
+    );
+    assert_eq!(
+        skalar(
+            &d.pool,
+            "SELECT count(*)::text FROM izin_presensi WHERE bukti_dihapus_pada IS NOT NULL"
+        )
+        .await,
+        "1"
+    );
+    let k = kalender(&d, &d.mentor, "").await.json();
+    assert_eq!(k["presensi"][0]["foto_tersedia"], false);
+    assert_eq!(k["presensi"][0]["hasil"], "sesuai_titik");
+    assert_eq!(k["izin"][0]["ada_bukti"], false);
+    // Foto dan bukti yang sudah dihapus dijawab 410 dengan penjelasan.
+    let r = foto_get(&d, &d.mentor, &format!("/api/presensi/{presensi_id}/foto")).await;
+    assert_eq!(r.status, 410, "{:?}", r.json());
+    let r = foto_get(
+        &d,
+        &d.mentor,
+        &format!("/api/presensi/izin/{izin_id}/bukti"),
+    )
+    .await;
+    assert_eq!(r.status, 410, "{:?}", r.json());
+    assert_eq!(r.json()["kode"], "sudah_dihapus");
+    // Audit tercatat atas nama sistem.
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM jejak_audit WHERE aksi IN ('hapus_foto_presensi', 'hapus_bukti_izin_presensi') AND pelaku_id IS NULL").await,
+        "2"
+    );
+    // Idempoten: putaran berikutnya tidak menghapus atau mengaudit lagi.
+    assert_eq!(
+        jalankan_penghapusan(&d, 365).await,
+        HasilPenghapusan::default()
+    );
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM jejak_audit WHERE aksi IN ('hapus_foto_presensi', 'hapus_bukti_izin_presensi')").await,
+        "2"
+    );
+    // Penanda tidak bisa diubah lagi dan baris tidak bisa dihapus (pagar basis data).
+    assert!(sqlx::query("UPDATE presensi SET foto_dihapus_pada = NULL")
+        .execute(&d.pool)
+        .await
+        .is_err());
+    assert!(
+        sqlx::query("UPDATE izin_presensi SET bukti_dihapus_pada = NULL")
+            .execute(&d.pool)
+            .await
+            .is_err()
+    );
+}
+
+#[sqlx::test]
+async fn berkas_ditutup_tanpa_rekognisi_juga_memulai_masa_simpan_dan_objek_hilang_tetap_ditandai(
+    pool: PgPool,
+) {
+    let d = dunia_absen(pool).await;
+    assert_eq!(absen(&d, &d.mhs, "masuk", LAT, LON, 5.0).await.status, 201);
+    let kunci: String = skalar(&d.pool, "SELECT kunci_foto FROM presensi").await;
+    catat_status_akhir(&d, "ditutup", 31).await;
+    // Objek sudah hilang lebih dulu (mis. putaran sebelumnya gagal menandai): tetap ditandai tanpa galat.
+    d.toko.hapus(&kunci).await.unwrap();
+    assert_eq!(
+        jalankan_penghapusan(&d, 30).await,
+        HasilPenghapusan { foto: 1, bukti: 0 }
+    );
+    assert_eq!(
+        skalar(
+            &d.pool,
+            "SELECT count(*)::text FROM presensi WHERE foto_dihapus_pada IS NOT NULL"
+        )
+        .await,
+        "1"
+    );
+}
+
+fn masa_simpan(env: &[(&str, &str)]) -> Result<u32, String> {
+    let konfig = immersion_backend::config::Konfigurasi::dari_peta(|k| {
+        let dasar = [
+            ("DATABASE_URL", "postgres://x:y@127.0.0.1/z"),
+            ("FRONTEND_ORIGIN", "http://localhost:5173"),
+            ("APP_ENV", "development"),
+            ("RATE_LIMIT_PER_MENIT", "10000"),
+            ("AUTH_RATE_LIMIT_PER_MENIT", "10000"),
+        ];
+        env.iter()
+            .chain(dasar.iter())
+            .find(|(n, _)| *n == k)
+            .map(|(_, v)| (*v).to_string())
+    });
+    konfig
+        .map(|c| c.presensi_masa_simpan_hari)
+        .map_err(|e| e.to_string())
+}
+
+#[test]
+fn masa_simpan_dari_lingkungan_bawaan_365_dan_dibatasi_30_sampai_3650() {
+    assert_eq!(masa_simpan(&[]), Ok(365));
+    assert_eq!(masa_simpan(&[("PRESENSI_MASA_SIMPAN_HARI", "30")]), Ok(30));
+    assert_eq!(
+        masa_simpan(&[("PRESENSI_MASA_SIMPAN_HARI", "3650")]),
+        Ok(3650)
+    );
+    for salah in ["29", "3651", "abc", "-5"] {
+        let e = masa_simpan(&[("PRESENSI_MASA_SIMPAN_HARI", salah)]).unwrap_err();
+        assert!(e.contains("PRESENSI_MASA_SIMPAN_HARI"), "{salah}: {e}");
+    }
+}
+
+/// Presensi langsung di basis data pada `tanggal` dengan jam WIB tertentu; `konfirmasi` menentukan keabsahan.
+async fn presensi_jam(d: &Dunia, tanggal: &str, jenis: &str, jam: &str, konfirmasi: &str) {
+    let hasil = if konfirmasi == "tidak_perlu" {
+        "sesuai_titik"
+    } else {
+        "di_luar_titik"
+    };
+    sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, waktu, kunci_foto, latitude, longitude, akurasi_m,
+                               hasil, konfirmasi, dikonfirmasi_oleh, dikonfirmasi_pada)
+         SELECT $1, id, $2::date, $3::jenis_presensi, ($2::date + $4::time) AT TIME ZONE 'Asia/Jakarta', 'presensi/x',
+                -6.1, 106.8, 5, $5::hasil_presensi, $6::konfirmasi_presensi,
+                CASE WHEN $6 = 'dikonfirmasi' THEN (SELECT id FROM pengguna WHERE email = 'mentor@uji.test') END,
+                CASE WHEN $6 = 'dikonfirmasi' THEN now() END
+         FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+    )
+    .bind(d.berkas)
+    .bind(tanggal)
+    .bind(jenis)
+    .bind(jam)
+    .bind(hasil)
+    .bind(konfirmasi)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+}
+
+fn tambah_hari(tanggal: &str, n: i64) -> String {
+    use chrono::{Duration, NaiveDate};
+    (NaiveDate::parse_from_str(tanggal, "%Y-%m-%d").unwrap() + Duration::days(n)).to_string()
+}
+
+#[sqlx::test]
+async fn jam_logbook_dihitung_dari_presensi_tervalidasi_saja(pool: PgPool) {
+    let d = dunia(pool).await;
+    let senin = minggu(&d.pool, 0).await;
+    // Belum ada presensi: jam belum tersedia.
+    let r = lihat(&d, &d.mhs, &senin).await.json();
+    assert!(r["jam"].is_null());
+    assert_eq!(r["jam_tersedia"], false);
+
+    // Senin: masuk 08.00, pulang 16.30, keduanya sesuai titik = 8,5 jam.
+    presensi_jam(&d, &senin, "masuk", "08:00", "tidak_perlu").await;
+    presensi_jam(&d, &senin, "pulang", "16:30", "tidak_perlu").await;
+    // Selasa: pulang masih menunggu Mentor, jadi tidak dihitung.
+    let selasa = tambah_hari(&senin, 1);
+    presensi_jam(&d, &selasa, "masuk", "08:00", "tidak_perlu").await;
+    presensi_jam(&d, &selasa, "pulang", "17:00", "menunggu").await;
+    // Rabu: hanya masuk, tidak dihitung.
+    let rabu = tambah_hari(&senin, 2);
+    presensi_jam(&d, &rabu, "masuk", "08:00", "tidak_perlu").await;
+    // Kamis: dua-duanya di luar titik tetapi dikonfirmasi Mentor = 3 jam.
+    let kamis = tambah_hari(&senin, 3);
+    presensi_jam(&d, &kamis, "masuk", "09:00", "dikonfirmasi").await;
+    presensi_jam(&d, &kamis, "pulang", "12:00", "dikonfirmasi").await;
+    // Jumat: masuk ditolak Mentor, tidak dihitung walau ada pulang.
+    let jumat = tambah_hari(&senin, 4);
+    sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, waktu, kunci_foto, latitude, longitude, akurasi_m,
+                               hasil, konfirmasi, dikonfirmasi_oleh, dikonfirmasi_pada, alasan)
+         SELECT $1, id, $2::date, 'masuk', ($2::date + time '08:00') AT TIME ZONE 'Asia/Jakarta', 'presensi/x', -6.1, 106.8, 5,
+                'di_luar_titik', 'ditolak', (SELECT id FROM pengguna WHERE email = 'mentor@uji.test'), now(), 'Bukan di lokasi kerja'
+         FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+    )
+    .bind(d.berkas)
+    .bind(&jumat)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    presensi_jam(&d, &jumat, "pulang", "17:00", "tidak_perlu").await;
+
+    // Total 8,5 + 3 = 11,5 jam; semua pembaca yang berhak melihat angka yang sama.
+    for (nama, sesi) in [
+        ("mahasiswa", &d.mhs),
+        ("mentor", &d.mentor),
+        ("dosen", &d.dosen),
+    ] {
+        let r = lihat(&d, sesi, &senin).await;
+        assert_eq!(r.status, 200, "{nama}");
+        assert_eq!(r.json()["jam"], 11.5, "{nama}: {:?}", r.json());
+        assert_eq!(r.json()["jam_tersedia"], true);
+    }
+    // Minggu lain tanpa presensi tetap belum tersedia, dan konfirmasi Mentor yang menyusul menambah jam.
+    let lalu = lihat(&d, &d.mhs, &tambah_hari(&senin, -7)).await.json();
+    assert!(lalu["jam"].is_null() && lalu["jam_tersedia"] == false);
+    sqlx::query(
+        "UPDATE presensi SET konfirmasi = 'dikonfirmasi', dikonfirmasi_oleh = (SELECT id FROM pengguna WHERE email = 'mentor@uji.test'),
+                dikonfirmasi_pada = now() WHERE tanggal = $1::date AND jenis = 'pulang'",
+    )
+    .bind(&selasa)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(lihat(&d, &d.mhs, &senin).await.json()["jam"], 20.5);
+}

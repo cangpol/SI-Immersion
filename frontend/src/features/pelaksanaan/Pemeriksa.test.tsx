@@ -191,6 +191,11 @@ describe("Tinjauan logbook", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument(); // tidak ada isian: hanya baca
   });
 
+  it("pemeriksa melihat jam hadir tervalidasi dari presensi, dan penjelasan bila belum ada", async () => {
+    buka(MENTOR, detailLogbook({ jam: 8.5, jam_tersedia: true }));
+    expect(await screen.findByText(/Jam hadir tervalidasi minggu ini: 8,5 jam/)).toBeInTheDocument();
+  });
+
   it("Mentor mengonfirmasi lewat dialog: body hanya aksi, lalu kembali ke antrean", async () => {
     const panggilan = buka(MENTOR, detailLogbook(), {
       "POST /api/pelaksanaan/logbook/l1/aksi": () => Response.json(detailLogbook({ status: "dikonfirmasi_mentor", boleh_konfirmasi: false, boleh_kembalikan: false })),

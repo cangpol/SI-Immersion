@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE presensi SET foto_dihapus_pada = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d4cb8113a9c397a83fcf5cacc91e1fe70a7d4a8277cee1e4765ba52b4ec60c83"
+}

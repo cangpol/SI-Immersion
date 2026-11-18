@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE izin_presensi SET bukti_dihapus_pada = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b2757bdceec71c7f10326fdc4dac2146f5fae59cf905b628ec42d8f05fae18a5"
+}

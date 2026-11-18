@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.kunci_foto FROM presensi p\n         WHERE p.foto_dihapus_pada IS NULL\n           AND EXISTS (SELECT 1 FROM riwayat_status r\n                       WHERE r.entitas = 'berkas_immersion' AND r.entitas_id = p.berkas_id\n                         AND r.ke_status IN ('direkognisi', 'ditutup')\n                         AND r.waktu < now() - make_interval(days => $1))\n         ORDER BY p.id LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kunci_foto",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e4158d025abbb2fbb6abfb987abe18e81b34d2f509f7c2a0b7e6ecbbe06fe798"
+}

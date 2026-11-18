@@ -99,6 +99,9 @@ pub struct Konfigurasi {
     pub database_url_sinkron: Option<String>,
     /// Penyimpanan berkas. Wajib di production; di development boleh kosong (unggah dijawab 503).
     pub s3: Option<ConfigS3>,
+    /// Masa simpan foto presensi dan bukti izin (hari) sejak berkas direkognisi atau ditutup; sesudahnya dihapus
+    /// otomatis (UU 27/2022).
+    pub presensi_masa_simpan_hari: u32,
 }
 
 impl Konfigurasi {
@@ -158,6 +161,13 @@ impl Konfigurasi {
             "RATE_LIMIT_PER_MENIT",
             "120",
             "angka antara 1 dan 100000",
+            &mut masalah,
+        );
+        let presensi_masa_simpan_hari = pilihan(
+            &nilai,
+            "PRESENSI_MASA_SIMPAN_HARI",
+            "365",
+            "jumlah hari antara 30 dan 3650",
             &mut masalah,
         );
         let percaya_proxy = pilihan_bool(&nilai, "TRUST_PROXY", false, &mut masalah);
@@ -280,6 +290,13 @@ impl Konfigurasi {
                 ));
             }
         }
+        if let Some(n) = presensi_masa_simpan_hari {
+            if !(30..=3650u32).contains(&n) {
+                masalah.push(format!(
+                    "PRESENSI_MASA_SIMPAN_HARI={n} di luar rentang 30 sampai 3650."
+                ));
+            }
+        }
         if let Some(n) = batas_laju_per_menit {
             if !(1..=100_000u32).contains(&n) {
                 masalah.push(format!(
@@ -296,6 +313,7 @@ impl Konfigurasi {
             batas_laju_per_menit,
             lingkungan,
             batas_laju_auth_per_menit,
+            presensi_masa_simpan_hari,
         ) {
             (
                 true,
@@ -305,6 +323,7 @@ impl Konfigurasi {
                 Some(batas_laju_per_menit),
                 Some(lingkungan),
                 Some(batas_laju_auth_per_menit),
+                Some(presensi_masa_simpan_hari),
             ) => Ok(Self {
                 lingkungan,
                 cookie_secure,
@@ -320,6 +339,7 @@ impl Konfigurasi {
                 siakad_csv_dir,
                 database_url_sinkron,
                 s3,
+                presensi_masa_simpan_hari,
             }),
             _ => Err(GalatKonfigurasi { masalah }),
         }

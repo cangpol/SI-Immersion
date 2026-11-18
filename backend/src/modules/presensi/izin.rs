@@ -543,6 +543,7 @@ pub async fn aksi(
     (status = 401, body = BodyGalat, description = "Belum masuk"),
     (status = 403, body = BodyGalat, description = "Peran atau cakupan tidak berhak melihat bukti"),
     (status = 404, body = BodyGalat, description = "Izin atau bukti tidak ada"),
+    (status = 410, body = BodyGalat, description = "Bukti sudah dihapus setelah masa simpan"),
     (status = 503, body = BodyGalat, description = "Penyimpanan berkas belum tersedia"),
 ))]
 pub async fn bukti(
@@ -555,7 +556,8 @@ pub async fn bukti(
         return Err(GalatApi::LayananTidakTersedia);
     };
     let i = sqlx::query!(
-        r#"SELECT berkas_id, kunci_bukti, to_char(tanggal, 'YYYY-MM-DD') AS "tanggal!", jenis::text AS "jenis!"
+        r#"SELECT berkas_id, kunci_bukti, to_char(tanggal, 'YYYY-MM-DD') AS "tanggal!", jenis::text AS "jenis!",
+                  bukti_dihapus_pada IS NOT NULL AS "dihapus!"
            FROM izin_presensi WHERE id = $1"#,
         id
     )
@@ -578,6 +580,11 @@ pub async fn bukti(
             "Izin ini tidak memiliki bukti. Izin Lokasi Lain hanya memuat lokasi.".into(),
         ));
     };
+    if i.dihapus {
+        return Err(GalatApi::SudahDihapus(
+            "Bukti ini sudah dihapus otomatis karena melewati masa simpan. Catatan izinnya (tanggal, jenis, keputusan) tetap ada.".into(),
+        ));
+    }
     let url = simpanan
         .url_unduh(&kunci, DETIK_TAUTAN)
         .await

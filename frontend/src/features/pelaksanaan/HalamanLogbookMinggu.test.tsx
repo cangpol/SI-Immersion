@@ -77,6 +77,14 @@ afterEach(() => {
 });
 
 describe("Logbook satu minggu (mahasiswa)", () => {
+  it("jam hadir dari presensi tervalidasi ditampilkan dengan desimal koma dan tetap tanpa isian jam manual", async () => {
+    pasang(detail({ jam: 11.5, jam_tersedia: true }));
+    tampil();
+    expect(await screen.findByText(/Jam hadir tervalidasi minggu ini: 11,5 jam/)).toBeInTheDocument();
+    expect(screen.queryByText(/Jam kegiatan: belum tersedia/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Jam/)).not.toBeInTheDocument();
+  });
+
   it("menampilkan tujuh hari, CPL, catatan jam otomatis, dan aksi draf", async () => {
     pasang(detail());
     tampil();

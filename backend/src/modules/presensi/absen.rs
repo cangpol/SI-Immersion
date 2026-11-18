@@ -121,7 +121,8 @@ pub struct IzinDto {
     pub keterangan: String,
     pub lokasi_nama: Option<String>,
     pub alasan: Option<String>,
-    /// Ada bukti terunggah (sakit atau izin). Bukti hanya dapat dibuka Mentor, Dosen, dan Biro.
+    /// Ada bukti yang masih tersimpan (sakit atau izin); false bila tidak ada atau sudah dihapus setelah masa simpan.
+    /// Bukti hanya dapat dibuka Mentor, Dosen, dan Biro.
     pub ada_bukti: bool,
 }
 
@@ -654,7 +655,7 @@ pub async fn daftar(
     let izin = sqlx::query!(
         r#"SELECT id, jenis::text AS "jenis!", to_char(tanggal, 'YYYY-MM-DD') AS "tanggal!",
                   status::text AS "status!", keterangan, lokasi_nama, alasan,
-                  kunci_bukti IS NOT NULL AS "ada_bukti!"
+                  (kunci_bukti IS NOT NULL AND bukti_dihapus_pada IS NULL) AS "ada_bukti!"
            FROM izin_presensi WHERE berkas_id = $1 AND tanggal >= $2 AND tanggal < $3
            ORDER BY tanggal, diajukan_pada"#,
         berkas_id,

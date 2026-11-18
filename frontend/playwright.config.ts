@@ -47,6 +47,8 @@ export default defineConfig({
     trace: "retain-on-failure",
     locale: "id-ID",
     timezoneId: "Asia/Jakarta",
+    // Kamera dan mikrofon palsu untuk tes presensi: aliran video buatan dan izin kamera otomatis (bukan perangkat nyata).
+    launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
   },
   webServer: [
     {

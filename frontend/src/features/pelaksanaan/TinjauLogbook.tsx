@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { useToast } from "../../components/ui/Toast";
 import { formatTanggal, formatTanggalJam, formatUkuran } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
+import { JamKegiatan } from "./JamKegiatan";
 import { LencanaLogbook, LencanaTerlambat } from "./lencana";
 import { PanelAksiPemeriksa, type AksiUtama } from "./PanelAksiPemeriksa";
 
@@ -72,7 +73,7 @@ function Isi({ d }: { d: DetailLogbook }) {
             <h3 className="text-sm font-semibold text-text">Refleksi</h3>
             <p className="whitespace-pre-wrap text-[15px] text-text">{d.refleksi}</p>
           </div>
-          <p className="rounded-lg bg-surface px-3 py-2 text-sm text-text-muted">Jam kegiatan: belum tersedia. Jam terisi otomatis dari presensi.</p>
+          <JamKegiatan jam={d.jam} tersedia={d.jam_tersedia} />
         </CardBody>
       </Card>
       <Card aria-labelledby="judul-bukti">

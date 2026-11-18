@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SUM(EXTRACT(EPOCH FROM (pulang.waktu - masuk.waktu))) / 3600.0)::float8 AS \"jam?\"\n           FROM presensi masuk\n           JOIN presensi pulang ON pulang.penempatan_id = masuk.penempatan_id\n                               AND pulang.tanggal = masuk.tanggal AND pulang.jenis = 'pulang'\n           WHERE masuk.berkas_id = $1 AND masuk.jenis = 'masuk' AND masuk.tanggal BETWEEN $2 AND $2 + 6\n             AND masuk.konfirmasi IN ('tidak_perlu', 'dikonfirmasi')\n             AND pulang.konfirmasi IN ('tidak_perlu', 'dikonfirmasi')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jam?",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b592a37c664d1bcf9db82f4dd8cc3124e2fa7d9dca7294840642d97b22f3c7df"
+}
