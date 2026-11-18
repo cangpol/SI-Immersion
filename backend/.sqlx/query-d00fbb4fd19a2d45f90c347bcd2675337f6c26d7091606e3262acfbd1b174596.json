@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kunjungan SET status = 'selesai', ringkasan = $2, temuan = $3, selesai_pada = now(),\n                        status_sejak = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d00fbb4fd19a2d45f90c347bcd2675337f6c26d7091606e3262acfbd1b174596"
+}

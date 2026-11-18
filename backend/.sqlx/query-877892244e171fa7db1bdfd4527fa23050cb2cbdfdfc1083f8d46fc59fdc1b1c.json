@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (r.bulan) r.id, r.bulan, r.versi, r.nilai_formatif, r.ringkasan, r.catatan,\n                  u.nama AS diisi_oleh,\n                  to_char(r.diisi_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diisi_pada!\"\n           FROM progress_report r JOIN pengguna u ON u.id = r.diisi_oleh\n           WHERE r.berkas_id = $1\n           ORDER BY r.bulan DESC, r.versi DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "bulan",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "nilai_formatif",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "ringkasan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "catatan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "diisi_oleh",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "diisi_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "877892244e171fa7db1bdfd4527fa23050cb2cbdfdfc1083f8d46fc59fdc1b1c"
+}

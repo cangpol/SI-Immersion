@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kunjungan SET kunci_lampiran = $2, nama_lampiran = $3, jenis_lampiran = $4, sha256_lampiran = $5\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "720496e0a526b94f4b99ca636380ba972da9658169682af14bf643a30df30503"
+}

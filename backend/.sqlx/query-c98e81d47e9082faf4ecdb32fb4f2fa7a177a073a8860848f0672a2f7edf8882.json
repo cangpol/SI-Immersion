@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(max(versi), 0) + 1 AS \"v!\" FROM progress_report WHERE penempatan_id = $1 AND bulan = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "v!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c98e81d47e9082faf4ecdb32fb4f2fa7a177a073a8860848f0672a2f7edf8882"
+}

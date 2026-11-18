@@ -1,0 +1,149 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id, k.berkas_id, k.mitra_id,\n                  COALESCE(k.mitra_id, l.mitra_id) AS \"mitra_efektif?\",\n                  mt.nama AS \"mitra_nama?\", m.nama AS \"mahasiswa?\", m.nim AS \"nim?\",\n                  m.pengguna_id AS \"mahasiswa_pengguna_id?\", d.pengguna_id AS \"dosen_pengguna_id?\",\n                  pe.mentor_id AS \"mentor_id?\", m.prodi_id AS \"prodi_id?\",\n                  k.tanggal,\n                  (k.tanggal <= (now() AT TIME ZONE 'Asia/Jakarta')::date) AS \"sudah_tiba!\",\n                  k.petugas_id, pt.nama AS petugas_nama, k.tujuan, k.status::text AS \"status!\",\n                  k.ringkasan, k.temuan, k.nama_lampiran,\n                  to_char(k.selesai_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"selesai_pada?\",\n                  k.alasan_batal\n           FROM kunjungan k\n           JOIN pengguna pt ON pt.id = k.petugas_id\n           LEFT JOIN berkas_immersion b ON b.id = k.berkas_id\n           LEFT JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n           LEFT JOIN mitra mt ON mt.id = COALESCE(k.mitra_id, l.mitra_id)\n           WHERE ($1::uuid IS NULL OR k.id = $1) AND ($2::text IS NULL OR k.status::text = $2)\n           ORDER BY k.tanggal DESC, k.id\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "mitra_efektif?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "mitra_nama?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "mahasiswa?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "nim?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "mahasiswa_pengguna_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "dosen_pengguna_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "mentor_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "prodi_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "tanggal",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 12,
+        "name": "sudah_tiba!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 13,
+        "name": "petugas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 14,
+        "name": "petugas_nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "tujuan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "ringkasan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "temuan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 19,
+        "name": "nama_lampiran",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 20,
+        "name": "selesai_pada?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 21,
+        "name": "alasan_batal",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "1e134bc667dd91cce0dc04ec7c5f6aad79e92130ed963424c2a6cc5c16be93bd"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT u AS \"u!\" FROM (\n               SELECT k.petugas_id AS u FROM kunjungan k WHERE k.id = $1\n               UNION\n               SELECT m.pengguna_id FROM kunjungan k\n                 JOIN berkas_immersion b ON b.id = k.berkas_id\n                 JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id WHERE k.id = $1\n               UNION\n               SELECT pe.mentor_id FROM kunjungan k\n                 JOIN penempatan pe ON pe.berkas_id = k.berkas_id AND pe.status = 'aktif' WHERE k.id = $1\n               UNION\n               SELECT pp.pengguna_id FROM kunjungan k\n                 LEFT JOIN penempatan pe ON pe.berkas_id = k.berkas_id AND pe.status = 'aktif'\n                 LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n                 JOIN peran_pengguna pp ON pp.mitra_id = COALESCE(k.mitra_id, l.mitra_id)\n                 WHERE k.id = $1 AND pp.peran IN ('pic_mitra', 'mentor_mitra')\n                   AND (k.berkas_id IS NULL OR pp.peran = 'pic_mitra')\n                   AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())\n           ) t WHERE u IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "u!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "909f109749510cf31389c5aa2b4c457096158e5a82ed7b570956db666746ba39"
+}

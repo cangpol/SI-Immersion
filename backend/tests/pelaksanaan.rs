@@ -270,6 +270,24 @@ async fn dunia(pool: PgPool) -> Dunia {
     .await
     .unwrap();
 
+    // Progress report bulan-bulan yang sudah lewat dianggap terisi: tes di berkas ini memeriksa antrean logbook,
+    // laporan, absen, dan izin, sedangkan tugas progress report diuji di tests/monitoring.rs.
+    sqlx::query(
+        "INSERT INTO progress_report (berkas_id, penempatan_id, bulan, versi, nilai_formatif, ringkasan, diisi_oleh)
+         SELECT pe.berkas_id, pe.id, g::date, 1, 80, 'Kinerja baik.', $2
+         FROM penempatan pe
+         CROSS JOIN LATERAL generate_series(
+             date_trunc('month', pe.tanggal_mulai),
+             date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') - interval '1 month',
+             interval '1 month') g
+         WHERE pe.berkas_id = $1",
+    )
+    .bind(berkas)
+    .bind(mentor_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
     Dunia {
         pool,
         toko: Penyimpanan::memori(),

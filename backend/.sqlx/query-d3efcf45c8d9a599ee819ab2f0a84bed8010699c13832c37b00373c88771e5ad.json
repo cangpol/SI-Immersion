@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kunci_lampiran, nama_lampiran FROM kunjungan WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kunci_lampiran",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama_lampiran",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "d3efcf45c8d9a599ee819ab2f0a84bed8010699c13832c37b00373c88771e5ad"
+}

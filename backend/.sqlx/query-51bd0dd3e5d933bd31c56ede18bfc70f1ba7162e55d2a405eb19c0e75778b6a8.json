@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_char(g.bulan, 'YYYY-MM') AS \"bulan!\"\n           FROM penempatan pe\n           CROSS JOIN LATERAL generate_series(\n                date_trunc('month', pe.tanggal_mulai)::date,\n                (date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') - interval '1 month')::date,\n                interval '1 month') AS g(bulan)\n           WHERE pe.berkas_id = $1 AND pe.status = 'aktif'\n             AND NOT EXISTS (SELECT 1 FROM progress_report r\n                              WHERE r.penempatan_id = pe.id AND r.bulan = g.bulan::date)\n           ORDER BY g.bulan",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bulan!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "51bd0dd3e5d933bd31c56ede18bfc70f1ba7162e55d2a405eb19c0e75778b6a8"
+}

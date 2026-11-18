@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM peran_pengguna pp JOIN pengguna u ON u.id = pp.pengguna_id\n               WHERE pp.pengguna_id = $1 AND pp.peran = 'staf_biro_immersion' AND u.aktif\n                 AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())\n           ) AS \"ada!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ada!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b29128c560b111ca63043837d64a7431f6ee393f3aa82beeeb131065318af544"
+}

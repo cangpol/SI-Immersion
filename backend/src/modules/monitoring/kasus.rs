@@ -363,9 +363,42 @@ fn boleh_lihat(pengguna: &Pengguna, k: &BarisKasus, objek: &ObjekBerkas) -> bool
         || objek.dosen_pembimbing_pengguna_id == Some(pengguna.id)
 }
 
-fn kunci_unik(e: &sqlx::Error) -> bool {
+pub(super) fn kunci_unik(e: &sqlx::Error) -> bool {
     e.as_database_error()
         .is_some_and(|d| d.is_unique_violation())
+}
+
+/// Satu baris `riwayat_status` untuk entitas modul ini (kasus, kunjungan).
+pub(super) struct CatatRiwayat<'a> {
+    pub entitas: &'a str,
+    pub id: Uuid,
+    pub dari: Option<&'a str>,
+    pub ke: &'a str,
+    pub aksi: &'a str,
+    pub pelaku: Option<Uuid>,
+    pub peran: Option<Peran>,
+    pub alasan: Option<&'a str>,
+}
+
+pub(super) async fn catat_riwayat(
+    tx: &mut PgConnection,
+    r: CatatRiwayat<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran, alasan)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::text::peran, $8)",
+        r.entitas,
+        r.id,
+        r.dari,
+        r.ke,
+        r.aksi,
+        r.pelaku,
+        r.peran.map(Peran::sebagai_str),
+        r.alasan
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -379,25 +412,25 @@ async fn riwayat(
     peran: Option<Peran>,
     alasan: Option<&str>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran, alasan)
-         VALUES ('kasus', $1, $2, $3, $4, $5, $6::text::peran, $7)",
-        id,
-        dari,
-        ke,
-        aksi,
-        pelaku,
-        peran.map(Peran::sebagai_str),
-        alasan
+    catat_riwayat(
+        tx,
+        CatatRiwayat {
+            entitas: "kasus",
+            id,
+            dari,
+            ke,
+            aksi,
+            pelaku,
+            peran,
+            alasan,
+        },
     )
-    .execute(tx)
-    .await?;
-    Ok(())
+    .await
 }
 
-async fn notifikasi_peran(
+pub(super) async fn notifikasi_peran(
     tx: &mut PgConnection,
-    berkas_id: Uuid,
+    berkas_id: impl Into<Option<Uuid>>,
     jenis: &str,
     peran: Peran,
     pesan: &str,
@@ -406,7 +439,7 @@ async fn notifikasi_peran(
         "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan)
          VALUES ($1, $2, $3::text::peran, $4)",
         jenis,
-        berkas_id,
+        berkas_id.into(),
         peran.sebagai_str(),
         pesan
     )
@@ -415,9 +448,9 @@ async fn notifikasi_peran(
     Ok(())
 }
 
-async fn notifikasi_orang(
+pub(super) async fn notifikasi_orang(
     tx: &mut PgConnection,
-    berkas_id: Uuid,
+    berkas_id: impl Into<Option<Uuid>>,
     jenis: &str,
     penerima: Uuid,
     pesan: &str,
@@ -426,7 +459,7 @@ async fn notifikasi_orang(
         "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan)
          VALUES ($1, $2, $3, $4)",
         jenis,
-        berkas_id,
+        berkas_id.into(),
         penerima,
         pesan
     )
@@ -435,11 +468,11 @@ async fn notifikasi_orang(
     Ok(())
 }
 
-fn teks_wajib(nilai: &str, nama: &str, maks: usize) -> Result<String, GalatApi> {
+pub(super) fn teks_wajib(nilai: &str, nama: &str, maks: usize) -> Result<String, GalatApi> {
     let t = nilai.trim();
     if t.is_empty() || t.chars().count() > maks {
         return Err(GalatApi::DataTidakValid(format!(
-            "{nama} wajib diisi dan paling banyak {maks} karakter. Tulis singkat dan jelas agar penanggung jawab paham masalahnya."
+            "{nama} wajib diisi dan paling banyak {maks} karakter. Tulis singkat dan jelas agar pembacanya paham maksudnya."
         )));
     }
     Ok(t.to_string())

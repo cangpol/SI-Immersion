@@ -52,9 +52,9 @@ impl TahapTenggat {
 
 #[derive(Serialize, ToSchema)]
 pub struct TugasPemeriksa {
-    /// `logbook`, `laporan`, `presensi`, atau `izin`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi`,
+    /// `logbook`, `laporan`, `presensi`, `izin`, atau `progress_report`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi`,
     /// `/api/pelaksanaan/laporan/{id}/aksi`, `/api/presensi/{id}/aksi`, atau `/api/presensi/izin/{id}/aksi`
-    /// sesuai jenis ini.
+    /// sesuai jenis ini; `progress_report` diisi lewat `/api/monitoring/berkas/{berkas_id}/progress-report`.
     pub jenis: &'static str,
     pub id: Uuid,
     pub berkas_id: Uuid,
@@ -159,6 +159,21 @@ pub async fn antrean(
                JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
                LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
                WHERE $2 AND i.status = 'diajukan' AND pe.mentor_id = $1
+               UNION ALL
+               SELECT 'progress_report'::text, md5(pe.id::text || g.bulan::text)::uuid, b.id,
+                      ('Progress report ' || to_char(g.bulan, 'YYYY-MM'))::text, NULL::int, g.bulan::date,
+                      (g.bulan::date + interval '1 month' - interval '1 day')::date, m.nama, m.nim, true,
+                      ((g.bulan + interval '1 month') AT TIME ZONE 'Asia/Jakarta'), false
+               FROM penempatan pe
+               JOIN berkas_immersion b ON b.id = pe.berkas_id
+               JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+               CROSS JOIN LATERAL generate_series(
+                    date_trunc('month', pe.tanggal_mulai)::date,
+                    (date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') - interval '1 month')::date,
+                    interval '1 month') AS g(bulan)
+               WHERE $2 AND pe.status = 'aktif' AND pe.mentor_id = $1 AND b.status IN ('berjalan', 'intervensi')
+                 AND NOT EXISTS (SELECT 1 FROM progress_report r
+                                  WHERE r.penempatan_id = pe.id AND r.bulan = g.bulan::date)
            ) t
            ORDER BY status_sejak ASC, id"#,
         pengguna.id,
@@ -177,6 +192,7 @@ pub async fn antrean(
                 "laporan" => "laporan",
                 "presensi" => "presensi",
                 "izin" => "izin",
+                "progress_report" => "progress_report",
                 _ => "logbook",
             },
             id: b.id,
@@ -195,12 +211,20 @@ pub async fn antrean(
             status_label: match (b.jenis.as_str(), b.giliran_mentor) {
                 ("presensi", _) => "Menunggu konfirmasi Mentor",
                 ("izin", _) => "Menunggu keputusan Mentor",
+                ("progress_report", _) => "Menunggu progress report dari Mentor",
                 (_, true) => "Menunggu Mentor",
                 (_, false) => "Menunggu Dosen",
             },
             status_sejak: b.status_sejak,
             umur_hari: b.umur_hari,
-            tahap: if matches!(b.jenis.as_str(), "presensi" | "izin") {
+            tahap: if b.jenis == "progress_report" {
+                // Hanya penanda lewat tenggat; eskalasi hari ke-10 dan ke-14 khusus tugas pemeriksa.
+                if b.umur_hari > TENGGAT_HARI {
+                    TahapTenggat::LewatTenggat
+                } else {
+                    TahapTenggat::Normal
+                }
+            } else if matches!(b.jenis.as_str(), "presensi" | "izin") {
                 if hari_kerja_sesudah(b.sejak_wib, b.hari_ini) > TENGGAT_HARI_KERJA {
                     TahapTenggat::LewatTenggat
                 } else {

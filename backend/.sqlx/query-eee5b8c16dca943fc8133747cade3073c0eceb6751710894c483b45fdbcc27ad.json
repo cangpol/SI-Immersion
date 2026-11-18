@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kunjungan SET status = 'dibatalkan', alasan_batal = $2, status_sejak = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eee5b8c16dca943fc8133747cade3073c0eceb6751710894c483b45fdbcc27ad"
+}

@@ -44,7 +44,7 @@ use crate::{
             self, lowongan, pks as pks_mitra, AksiMitra, BodyAksiMitra, BodyProfil, BodyUndang,
             DetailMitra, HalamanMitra, HasilUndang, JenisMitra, RingkasanMitra,
         },
-        monitoring::{self, kasus as ksus},
+        monitoring::{self, kasus as ksus, kunjungan as kjg, progress_report as prg},
         pelaksanaan::{
             self, antrean as antr, bukti as bukti_log, laporan as lapor, logbook as logb,
         },
@@ -171,6 +171,14 @@ impl Status {
         ksus::detail,
         ksus::calon_penanggung_jawab,
         ksus::aksi,
+        kjg::jadwalkan,
+        kjg::daftar,
+        kjg::detail,
+        kjg::aksi,
+        kjg::unggah_lampiran,
+        kjg::unduh_lampiran,
+        prg::isi,
+        prg::daftar,
         mitra::daftar,
         mitra::undang,
         mitra::lihat,
@@ -314,6 +322,14 @@ impl Status {
         ksus::DetailKasus,
         ksus::BodyBukaKasus,
         ksus::BodyAksiKasus,
+        kjg::AksiKunjungan,
+        kjg::KunjunganDto,
+        kjg::BodyJadwalkan,
+        kjg::BodyAksiKunjungan,
+        kjg::HasilLampiran,
+        prg::ProgressReportDto,
+        prg::DaftarProgressReport,
+        prg::BodyProgressReport,
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
@@ -400,6 +416,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(pelaksanaan::laporan::rute_unggah(konfig.percaya_proxy))
         .merge(presensi::absen::rute_unggah(konfig.percaya_proxy))
         .merge(presensi::izin::rute_unggah(konfig.percaya_proxy))
+        .merge(kjg::rute_unggah(konfig.percaya_proxy))
         .fallback(tidak_ditemukan)
         .with_state(status.clone());
 
