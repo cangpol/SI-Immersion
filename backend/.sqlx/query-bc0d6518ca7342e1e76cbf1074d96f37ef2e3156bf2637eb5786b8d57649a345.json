@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE paket_gate SET status = 'diajukan', diajukan_oleh = $2, diajukan_pada = now(),\n                        peran_penetap = $3::text::peran WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc0d6518ca7342e1e76cbf1074d96f37ef2e3156bf2637eb5786b8d57649a345"
+}

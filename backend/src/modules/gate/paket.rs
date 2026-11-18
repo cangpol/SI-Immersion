@@ -8,7 +8,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::{types::Uuid, PgPool};
+use sqlx::{types::Uuid, PgConnection, PgPool};
 use utoipa::{IntoParams, ToSchema};
 
 use super::{kriteria, JenisGate};
@@ -20,8 +20,8 @@ use crate::{
     konteks::KonteksPermintaan,
 };
 
-const PERAN_BIRO: &[Peran] = &[Peran::StafBiroImmersion, Peran::KepalaBiroImmersion];
-const PERAN_LIHAT: &[Peran] = &[
+pub(super) const PERAN_BIRO: &[Peran] = &[Peran::StafBiroImmersion, Peran::KepalaBiroImmersion];
+pub(super) const PERAN_LIHAT: &[Peran] = &[
     Peran::StafBiroImmersion,
     Peran::KepalaBiroImmersion,
     Peran::Dekan,
@@ -123,8 +123,56 @@ pub struct ParameterPaket {
     pub jenis: Option<JenisGate>,
 }
 
+/// Satu perpindahan status paket, untuk riwayat_status dan jejak_audit.
+pub(super) struct PerpindahanPaket<'a> {
+    pub id: Uuid,
+    pub dari: Option<&'a str>,
+    pub ke: &'a str,
+    pub aksi_riwayat: &'a str,
+    pub aksi_audit: &'a str,
+    pub peran: Option<Peran>,
+    pub alasan: Option<&'a str>,
+    pub nilai_baru: serde_json::Value,
+}
+
+/// Menulis riwayat_status dan jejak_audit, di transaksi yang sama dengan perubahan paketnya.
+pub(super) async fn catat_paket(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    pelaku: Uuid,
+    p: PerpindahanPaket<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran, alasan)
+         VALUES ('paket_gate', $1, $2, $3, $4, $5, $6::text::peran, $7)",
+        p.id,
+        p.dari,
+        p.ke,
+        p.aksi_riwayat,
+        pelaku,
+        p.peran.map(Peran::sebagai_str),
+        p.alasan
+    )
+    .execute(&mut *tx)
+    .await?;
+    audit::catat(
+        tx,
+        konteks,
+        Entri {
+            aksi: p.aksi_audit,
+            entitas: "paket_gate",
+            entitas_id: Some(p.id),
+            peran: p.peran,
+            nilai_lama: p.dari.map(|d| json!({ "status": d })),
+            nilai_baru: Some(p.nilai_baru),
+            alasan: p.alasan,
+        },
+    )
+    .await
+}
+
 /// Fakultas Dekan pengguna ini; `None` berarti pengguna melihat semua fakultas (peran tingkat universitas).
-fn fakultas_dibatasi(pengguna: &Pengguna) -> Option<Vec<String>> {
+pub(super) fn fakultas_dibatasi(pengguna: &Pengguna) -> Option<Vec<String>> {
     let semua = pengguna.peran.iter().any(|p| {
         matches!(
             p.peran,
@@ -197,7 +245,11 @@ async fn muat_ringkasan(
         .collect())
 }
 
-async fn muat_detail(db: &PgPool, pengguna: &Pengguna, id: Uuid) -> Result<DetailPaket, GalatApi> {
+pub(super) async fn muat_detail(
+    db: &PgPool,
+    pengguna: &Pengguna,
+    id: Uuid,
+) -> Result<DetailPaket, GalatApi> {
     let ringkasan = muat_ringkasan(db, Some(id), None, None)
         .await?
         .into_iter()
@@ -423,32 +475,25 @@ pub async fn susun(
         .execute(&mut *tx)
         .await?;
     }
-    sqlx::query!(
-        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran, alasan)
-         VALUES ('paket_gate', $1, NULL, 'disusun', 'susun', $2, $3::text::peran, NULL)",
-        paket_id,
-        pengguna.id,
-        peran.map(Peran::sebagai_str)
-    )
-    .execute(&mut *tx)
-    .await?;
-    audit::catat(
+    catat_paket(
         &mut tx,
         &konteks,
-        Entri {
-            aksi: "susun_paket_gate",
-            entitas: "paket_gate",
-            entitas_id: Some(paket_id),
+        pengguna.id,
+        PerpindahanPaket {
+            id: paket_id,
+            dari: None,
+            ke: "disusun",
+            aksi_riwayat: "susun",
+            aksi_audit: "susun_paket_gate",
             peran,
-            nilai_lama: None,
-            nilai_baru: Some(json!({
+            alasan: None,
+            nilai_baru: json!({
                 "jenis": b.jenis.sebagai_str(),
                 "periode_id": b.periode_id,
                 "susulan": b.susulan,
                 "jumlah_berkas": layak.len(),
                 "jumlah_tidak_layak": tidak_layak.len(),
-            })),
-            alasan: None,
+            }),
         },
     )
     .await?;

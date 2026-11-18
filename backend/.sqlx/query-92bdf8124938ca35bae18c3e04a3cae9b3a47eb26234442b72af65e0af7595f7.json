@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO catatan_dekan (paket_id, fakultas, isi, dibuat_oleh) VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92bdf8124938ca35bae18c3e04a3cae9b3a47eb26234442b72af65e0af7595f7"
+}

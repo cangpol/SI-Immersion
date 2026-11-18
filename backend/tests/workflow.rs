@@ -423,7 +423,10 @@ fn pemilik<'a>(d: &'a Dunia, k: &'a Kasus, b: &Baris) -> Option<&'a Pengguna> {
 fn pemicu<'a>(b: &'a Baris, p: Option<&'a Pengguna>) -> Pemicu<'a> {
     match (b.kategori(), p) {
         ("sistem", _) => Pemicu::Sistem,
-        ("gate", Some(p)) => Pemicu::Gate(p),
+        ("gate", Some(p)) => Pemicu::Gate {
+            pengguna: p,
+            peran: immersion_backend::auth::Peran::Rektor,
+        },
         ("kasus", Some(p)) => Pemicu::Kasus {
             pengguna: p,
             kondisi: b.kondisi.as_deref().unwrap(),

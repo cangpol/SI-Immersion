@@ -73,6 +73,28 @@ pub async fn nilai_periode(
     jenis: JenisGate,
     periode_id: Uuid,
 ) -> Result<Vec<Penilaian>, GalatApi> {
+    nilai(koneksi, jenis, periode_id, None, None).await
+}
+
+/// Menilai ulang berkas tertentu (isi sebuah paket) saat keputusan, apa pun statusnya sekarang. Berkas di paket
+/// itu sendiri tidak dihitung sebagai "sudah di paket lain".
+pub async fn nilai_ulang(
+    koneksi: &mut PgConnection,
+    jenis: JenisGate,
+    periode_id: Uuid,
+    berkas_ids: &[Uuid],
+    paket_id: Uuid,
+) -> Result<Vec<Penilaian>, GalatApi> {
+    nilai(koneksi, jenis, periode_id, Some(berkas_ids), Some(paket_id)).await
+}
+
+async fn nilai(
+    koneksi: &mut PgConnection,
+    jenis: JenisGate,
+    periode_id: Uuid,
+    hanya: Option<&[Uuid]>,
+    kecuali_paket: Option<Uuid>,
+) -> Result<Vec<Penilaian>, GalatApi> {
     // Kunci berkas lebih dulu (urutan id) sebelum membaca apa pun yang bergantung padanya.
     let baris = sqlx::query!(
         r#"SELECT b.id, b.status::text AS "status!", b.mahasiswa_id, b.program_id,
@@ -80,11 +102,14 @@ pub async fn nilai_periode(
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
            JOIN prodi pr ON pr.id = m.prodi_id
-           WHERE b.periode_id = $1 AND b.status::text = ANY($2)
+           WHERE b.periode_id = $1
+             AND CASE WHEN $3 THEN b.id = ANY($4) ELSE b.status::text = ANY($2) END
            ORDER BY b.id
            FOR UPDATE OF b"#,
         periode_id,
-        &status_sebelum_gate(jenis)
+        &status_sebelum_gate(jenis),
+        hanya.is_some(),
+        hanya.unwrap_or(&[])
     )
     .fetch_all(&mut *koneksi)
     .await?;
@@ -97,9 +122,11 @@ pub async fn nilai_periode(
             r#"SELECT pk.susulan AS "susulan!"
                FROM paket_gate_berkas pb JOIN paket_gate pk ON pk.id = pb.paket_id
                WHERE pb.berkas_id = $1 AND pk.jenis::text = $2 AND pk.status <> 'dikembalikan'
+                 AND NOT pb.dicoret AND ($3::uuid IS NULL OR pk.id <> $3)
                LIMIT 1"#,
             b.id,
-            jenis.sebagai_str()
+            jenis.sebagai_str(),
+            kecuali_paket
         )
         .fetch_optional(&mut *koneksi)
         .await?;

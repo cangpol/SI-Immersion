@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE konfigurasi_gate SET peran_penetap = $2::text::peran, diubah_oleh = $3, diubah_pada = now()\n         WHERE jenis_gate::text = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "804f3744e244abe90003698e551166fbe80385dd64c92b8ce3ef43ef8315b7c9"
+}

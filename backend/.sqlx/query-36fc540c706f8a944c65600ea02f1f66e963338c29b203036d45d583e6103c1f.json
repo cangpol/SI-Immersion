@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pk.susulan AS \"susulan!\"\n               FROM paket_gate_berkas pb JOIN paket_gate pk ON pk.id = pb.paket_id\n               WHERE pb.berkas_id = $1 AND pk.jenis::text = $2 AND pk.status <> 'dikembalikan'\n                 AND NOT pb.dicoret AND ($3::uuid IS NULL OR pk.id <> $3)\n               LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "susulan!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "36fc540c706f8a944c65600ea02f1f66e963338c29b203036d45d583e6103c1f"
+}

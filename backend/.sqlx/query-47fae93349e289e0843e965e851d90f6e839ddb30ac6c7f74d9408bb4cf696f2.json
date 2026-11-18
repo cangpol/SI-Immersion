@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE paket_gate SET status = 'ditetapkan', nomor_sk = $2, ditetapkan_oleh = $3, ditetapkan_pada = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "47fae93349e289e0843e965e851d90f6e839ddb30ac6c7f74d9408bb4cf696f2"
+}

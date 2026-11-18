@@ -984,3 +984,738 @@ async fn konfigurasi_penetap_hanya_rektor_atau_wr_akademik(pool: PgPool) {
     .await;
     assert!(e.contains("violates check"), "{e}");
 }
+
+// ============================================================ irisan B: rantai keputusan
+
+async fn aksi_paket(d: &Dunia, sesi: &Sesi, paket: &str, isi: Value) -> common::Respons {
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/gate/paket/{paket}/aksi"),
+        sesi,
+        Some(isi),
+    )
+    .await
+}
+
+async fn aksi_sederhana(d: &Dunia, sesi: &Sesi, paket: &str, aksi: &str) -> common::Respons {
+    aksi_paket(d, sesi, paket, json!({ "aksi": aksi })).await
+}
+
+async fn status_berkas(d: &Dunia, id: Uuid) -> String {
+    sqlx::query_scalar("SELECT status::text FROM berkas_immersion WHERE id = $1")
+        .bind(id)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap()
+}
+
+async fn status_paket(d: &Dunia, paket: &str) -> (String, Option<String>) {
+    sqlx::query_as("SELECT status::text, nomor_sk FROM paket_gate WHERE id = $1::uuid")
+        .bind(paket)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap()
+}
+
+/// Paket baru sampai `ajukan` (dan `rekomendasikan` bila `sampai_rekomendasi`), lewat API sungguhan.
+async fn paket_siap(d: &Dunia, jenis: &str, sampai_rekomendasi: bool) -> String {
+    let r = susun(d, &d.staf, jenis, false).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let paket = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    let r = aksi_sederhana(d, &d.staf, &paket, "ajukan").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    if sampai_rekomendasi {
+        let r = aksi_sederhana(d, &d.wr, &paket, "rekomendasikan").await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+    }
+    paket
+}
+
+fn kode(r: &common::Respons) -> u16 {
+    r.status.as_u16()
+}
+
+fn salin(s: &Sesi) -> Sesi {
+    Sesi {
+        token: s.token.clone(),
+        csrf: s.csrf.clone(),
+    }
+}
+
+#[sqlx::test]
+async fn rantai_eligibility_penuh_memindahkan_status_semua_berkas_sekaligus(pool: PgPool) {
+    let d = dunia(pool).await;
+    let a = berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let b = berkas(&d, "b", d.prodi_f2, "eligible").await;
+    let c = berkas(&d, "c", d.prodi_f1, "eligible").await;
+
+    let r = susun(&d, &d.staf, "eligibility", false).await;
+    let paket = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    let r = aksi_sederhana(&d, &d.kepala, &paket, "ajukan").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "diajukan");
+    assert_eq!(
+        r.json()["peran_penetap"],
+        "rektor",
+        "penetap dibekukan saat diajukan"
+    );
+
+    // Dekan memberi catatan (bukan persetujuan): status paket tidak berubah.
+    for (sesi, isi) in [(&d.dekan_f1, "F1 siap"), (&d.dekan_f2, "F2 siap")] {
+        let r = panggil(
+            &d.pool,
+            "POST",
+            &format!("/api/gate/paket/{paket}/catatan"),
+            sesi,
+            Some(json!({ "isi": isi })),
+        )
+        .await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+        assert_eq!(r.json()["status"], "diajukan");
+    }
+    let r = aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "direkomendasikan");
+    assert_eq!(r.json()["catatan_dekan"].as_array().unwrap().len(), 2);
+
+    let r = aksi_paket(
+        &d,
+        &d.rektor,
+        &paket,
+        json!({ "aksi": "tetapkan", "coret": [{ "berkas_id": c, "alasan": "Dokumen pendukung belum lengkap" }] }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let j = r.json();
+    assert_eq!(j["status"], "ditetapkan");
+    let tahun: String =
+        sqlx::query_scalar("SELECT to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY')")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(j["nomor_sk"], format!("SK/GATE-ELIG/{tahun}/0001"));
+
+    // Status semua berkas berpindah sekaligus: yang lolos ke Matching, yang dicoret ke Tidak Lolos dengan alasan.
+    assert_eq!(status_berkas(&d, a).await, "matching");
+    assert_eq!(status_berkas(&d, b).await, "matching");
+    assert_eq!(status_berkas(&d, c).await, "tidak_lolos");
+    let berkas_paket = j["berkas"].as_array().unwrap();
+    let kini = |id: Uuid| {
+        berkas_paket
+            .iter()
+            .find(|x| x["berkas_id"] == id.to_string())
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(kini(c)["dicoret"], true);
+    assert_eq!(kini(c)["alasan_coret"], "Dokumen pendukung belum lengkap");
+    assert_eq!(kini(a)["dicoret"], false);
+
+    // Pelaku, peran, dan waktu dari sesi dan server; riwayat berkas memuat alasan coret.
+    let rektor_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM pengguna WHERE email = 'rektor@uji.test'")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    let (oleh, waktu_ada): (Uuid, bool) = sqlx::query_as(
+        "SELECT ditetapkan_oleh, ditetapkan_pada IS NOT NULL FROM paket_gate WHERE id = $1::uuid",
+    )
+    .bind(&paket)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!((oleh, waktu_ada), (rektor_id, true));
+    let lolos: (String, Option<Uuid>, Option<String>) = sqlx::query_as(
+        "SELECT ke_status, pelaku_id, peran::text FROM riwayat_status
+         WHERE entitas = 'berkas_immersion' AND entitas_id = $1 AND aksi = 'tetapkan_gate'",
+    )
+    .bind(a)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        lolos,
+        ("matching".into(), Some(rektor_id), Some("rektor".into()))
+    );
+    let dicoret: (String, Option<String>) = sqlx::query_as(
+        "SELECT ke_status, alasan FROM riwayat_status
+         WHERE entitas = 'berkas_immersion' AND entitas_id = $1 AND aksi = 'coret_gate'",
+    )
+    .bind(c)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        dicoret,
+        (
+            "tidak_lolos".into(),
+            Some("Dokumen pendukung belum lengkap".into())
+        )
+    );
+    let langkah: Vec<String> =
+        sqlx::query_scalar("SELECT aksi FROM riwayat_status WHERE entitas = 'paket_gate' AND entitas_id = $1::uuid ORDER BY id")
+            .bind(&paket)
+            .fetch_all(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(langkah, ["susun", "ajukan", "rekomendasikan", "tetapkan"]);
+}
+
+#[sqlx::test]
+async fn aksi_paket_peran_urutan_dan_isian_dijaga_server(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let r = susun(&d, &d.staf, "eligibility", false).await;
+    let paket = r.json()["paket"]["id"].as_str().unwrap().to_string();
+
+    // Peran di luar gate: 403 untuk aksi apa pun.
+    for (nama, sesi) in [
+        ("mahasiswa", &d.mahasiswa),
+        ("kaprodi", &d.kaprodi),
+        ("dekan", &d.dekan_f1),
+    ] {
+        assert_eq!(
+            kode(&aksi_sederhana(&d, sesi, &paket, "ajukan").await),
+            403,
+            "{nama}"
+        );
+    }
+    // Urutan salah dari `disusun`: 409.
+    for (nama, sesi, aksi) in [
+        ("wr", &d.wr, "rekomendasikan"),
+        ("rektor", &d.rektor, "tetapkan"),
+        ("wr", &d.wr, "kembalikan"),
+    ] {
+        assert_eq!(
+            kode(&aksi_sederhana(&d, sesi, &paket, aksi).await),
+            409,
+            "{nama} {aksi}"
+        );
+    }
+    // Peran salah pada status yang sah: hanya Biro yang mengajukan.
+    for (nama, sesi) in [("wr", &d.wr), ("rektor", &d.rektor)] {
+        assert_eq!(
+            kode(&aksi_sederhana(&d, sesi, &paket, "ajukan").await),
+            403,
+            "{nama}"
+        );
+    }
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.staf, &paket, "ajukan").await),
+        200
+    );
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.kepala, &paket, "ajukan").await),
+        409,
+        "ajukan dua kali"
+    );
+
+    // Saat diajukan: hanya WR yang merekomendasikan atau mengembalikan; penetapan belum boleh.
+    for (nama, sesi, aksi) in [
+        ("staf", &d.staf, "rekomendasikan"),
+        ("rektor", &d.rektor, "rekomendasikan"),
+        ("rektor", &d.rektor, "kembalikan"),
+    ] {
+        assert_eq!(
+            kode(&aksi_paket(&d, sesi, &paket, json!({ "aksi": aksi, "alasan": "x" })).await),
+            403,
+            "{nama} {aksi}"
+        );
+    }
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await),
+        409,
+        "belum direkomendasikan"
+    );
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.wr, &paket, "tetapkan").await),
+        409,
+        "WR bukan penetap, dan belum direkomendasikan"
+    );
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await),
+        200
+    );
+
+    // Saat direkomendasikan: hanya penetap yang menetapkan atau mengembalikan.
+    for (nama, sesi) in [("wr", &d.wr), ("staf", &d.staf), ("kepala", &d.kepala)] {
+        assert_eq!(
+            kode(&aksi_sederhana(&d, sesi, &paket, "tetapkan").await),
+            403,
+            "{nama} tetapkan"
+        );
+        assert_eq!(
+            kode(
+                &aksi_paket(
+                    &d,
+                    sesi,
+                    &paket,
+                    json!({ "aksi": "kembalikan", "alasan": "x" })
+                )
+                .await
+            ),
+            403,
+            "{nama} kembalikan"
+        );
+    }
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await),
+        409,
+        "rekomendasi dua kali"
+    );
+
+    // Isian: status dari klien dan field asing ditolak; coret hanya untuk tetapkan; alasan wajib saat kembalikan.
+    for isi in [
+        json!({ "aksi": "tetapkan", "status": "ditetapkan" }),
+        json!({ "aksi": "tetapkan", "nomor_sk": "SK/X/1" }),
+        json!({ "aksi": "ditetapkan" }),
+        json!({ "aksi": "kembalikan", "alasan": "   " }),
+        json!({ "aksi": "kembalikan", "alasan": "x", "coret": [] }),
+    ] {
+        assert_eq!(
+            kode(&aksi_paket(&d, &d.rektor, &paket, isi.clone()).await),
+            422,
+            "{isi}"
+        );
+    }
+    assert_eq!(
+        status_paket(&d, &paket).await,
+        ("direkomendasikan".into(), None),
+        "penolakan tidak mengubah apa pun"
+    );
+
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await),
+        200
+    );
+    // Sesudah ditetapkan semua aksi ditolak 409, termasuk oleh pemilik langkah.
+    for (sesi, aksi) in [
+        (&d.staf, "ajukan"),
+        (&d.wr, "rekomendasikan"),
+        (&d.rektor, "tetapkan"),
+        (&d.rektor, "kembalikan"),
+    ] {
+        assert_eq!(
+            kode(&aksi_paket(&d, sesi, &paket, json!({ "aksi": aksi, "alasan": "x" })).await),
+            409,
+            "{aksi}"
+        );
+    }
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.staf, &Uuid::new_v4().to_string(), "ajukan").await),
+        404
+    );
+}
+
+#[sqlx::test]
+async fn aksi_gate_per_berkas_tetap_tidak_tersedia_lewat_pintu_berkas(pool: PgPool) {
+    let d = dunia(pool).await;
+    let a = berkas(&d, "a", d.prodi_f1, "eligible").await;
+    for aksi in ["tetapkan_gate", "coret_gate"] {
+        let r = panggil(
+            &d.pool,
+            "POST",
+            &format!("/api/berkas/{a}/aksi"),
+            &d.rektor,
+            Some(json!({ "aksi": aksi, "alasan": "x" })),
+        )
+        .await;
+        assert_eq!(r.status, 409, "{aksi}: {:?}", r.json());
+    }
+    assert_eq!(status_berkas(&d, a).await, "eligible");
+}
+
+#[sqlx::test]
+async fn orang_yang_sama_tidak_bisa_menyusun_lalu_menetapkan(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "a", d.prodi_f1, "eligible").await;
+    // Satu orang memegang peran Biro dan Rektor sekaligus.
+    let (_, ganda) = pengguna_dengan_sesi(
+        &d.pool,
+        "ganda@uji.test",
+        "kampus",
+        &[("staf_biro_immersion", None, None), ("rektor", None, None)],
+    )
+    .await;
+    let r = susun(&d, &ganda, "eligibility", false).await;
+    let paket = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &ganda, &paket, "ajukan").await),
+        200
+    );
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await),
+        200
+    );
+    let r = aksi_sederhana(&d, &ganda, &paket, "tetapkan").await;
+    assert_eq!(r.status, 403, "{:?}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("terlibat"));
+    assert_eq!(status_paket(&d, &paket).await.0, "direkomendasikan");
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await),
+        200
+    );
+}
+
+#[sqlx::test]
+async fn catatan_dekan_hanya_dekan_fakultasnya_dan_hanya_saat_menunggu_keputusan(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "a", d.prodi_f1, "eligible").await; // hanya fakultas 1
+    let r = susun(&d, &d.staf, "eligibility", false).await;
+    let paket = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    let url = format!("/api/gate/paket/{paket}/catatan");
+    let catat = |sesi: &Sesi, isi: &str| {
+        let pool = d.pool.clone();
+        let url = url.clone();
+        let sesi = salin(sesi);
+        let isi = isi.to_string();
+        async move { panggil(&pool, "POST", &url, &sesi, Some(json!({ "isi": isi }))).await }
+    };
+    // Belum diajukan: 409. Peran lain: 403.
+    assert_eq!(kode(&catat(&d.dekan_f1, "Catatan").await), 409);
+    aksi_sederhana(&d, &d.staf, &paket, "ajukan").await;
+    for (nama, sesi) in [
+        ("staf", &d.staf),
+        ("wr", &d.wr),
+        ("rektor", &d.rektor),
+        ("kaprodi", &d.kaprodi),
+    ] {
+        assert_eq!(kode(&catat(sesi, "Catatan").await), 403, "{nama}");
+    }
+    // Dekan fakultas lain tanpa berkas di paket: di luar cakupan, 403.
+    assert_eq!(kode(&catat(&d.dekan_f2, "Catatan").await), 403);
+    // Isi kosong: 422. Dekan fakultasnya: 200, dan catatan itu tidak mengubah status paket.
+    assert_eq!(kode(&catat(&d.dekan_f1, "   ").await), 422);
+    let r = catat(&d.dekan_f1, "Setuju dengan daftar fakultas ini").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "diajukan");
+    assert_eq!(r.json()["catatan_dekan"][0]["fakultas"], "Fak 1");
+    // Setelah diputuskan: 409.
+    aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await;
+    aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await;
+    assert_eq!(kode(&catat(&d.dekan_f1, "Terlambat").await), 409);
+    let audit: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM jejak_audit WHERE aksi = 'catatan_dekan_paket_gate'",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(audit, 1);
+}
+
+#[sqlx::test]
+async fn kriteria_dinilai_ulang_saat_penetapan_dan_kegagalan_membatalkan_semuanya(pool: PgPool) {
+    let d = dunia(pool).await;
+    let a = berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let b = berkas(&d, "b", d.prodi_f1, "eligible").await;
+    let paket = paket_siap(&d, "eligibility", true).await;
+    // Data SIAKAD berubah sesudah paket direkomendasikan.
+    sqlx::query("UPDATE mahasiswa_siakad SET status_aktif = false WHERE nim = 'b'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    let r = aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await;
+    assert_eq!(r.status, 422, "{:?}", r.json());
+    let pesan = r.json()["pesan"].as_str().unwrap().to_string();
+    assert!(
+        pesan.contains("b:")
+            && pesan.contains("tidak berstatus aktif")
+            && pesan.contains("Coret nama tersebut"),
+        "{pesan}"
+    );
+    // Tidak ada yang setengah jadi.
+    assert_eq!(
+        status_paket(&d, &paket).await,
+        ("direkomendasikan".into(), None)
+    );
+    assert_eq!(
+        (status_berkas(&d, a).await, status_berkas(&d, b).await),
+        ("eligible".into(), "eligible".into())
+    );
+    let riwayat: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM riwayat_status WHERE aksi IN ('tetapkan_gate', 'coret_gate', 'tetapkan')",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(riwayat, 0);
+
+    // Daftar coret yang tidak valid: bukan anggota, ganda, tanpa alasan.
+    let asing = Uuid::new_v4();
+    for coret in [
+        json!([{ "berkas_id": asing, "alasan": "x" }]),
+        json!([{ "berkas_id": b, "alasan": "x" }, { "berkas_id": b, "alasan": "y" }]),
+        json!([{ "berkas_id": b, "alasan": "  " }]),
+    ] {
+        let r = aksi_paket(
+            &d,
+            &d.rektor,
+            &paket,
+            json!({ "aksi": "tetapkan", "coret": coret }),
+        )
+        .await;
+        assert_eq!(r.status, 422, "{coret}: {:?}", r.json());
+    }
+    assert_eq!(status_paket(&d, &paket).await.0, "direkomendasikan");
+
+    // Setelah nama itu dicoret, penetapan berhasil untuk sisanya.
+    let r = aksi_paket(
+        &d,
+        &d.rektor,
+        &paket,
+        json!({ "aksi": "tetapkan", "coret": [{ "berkas_id": b, "alasan": "Tidak aktif di SIAKAD" }] }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(
+        (status_berkas(&d, a).await, status_berkas(&d, b).await),
+        ("matching".into(), "tidak_lolos".into())
+    );
+}
+
+#[sqlx::test]
+async fn penetap_dapat_didelegasikan_ke_wr_akademik_dan_dibekukan_saat_diajukan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let ubah = |sesi: &Sesi, jenis: &str, peran: &str| {
+        let pool = d.pool.clone();
+        let sesi = salin(sesi);
+        let (jenis, peran) = (jenis.to_string(), peran.to_string());
+        async move {
+            panggil(
+                &pool,
+                "PUT",
+                &format!("/api/gate/konfigurasi/{jenis}"),
+                &sesi,
+                Some(json!({ "peran_penetap": peran })),
+            )
+            .await
+        }
+    };
+    // Hanya Rektor yang mengubah; peran lain, termasuk WR yang diuntungkan, ditolak.
+    for (nama, sesi) in [
+        ("staf", &d.staf),
+        ("kepala", &d.kepala),
+        ("wr", &d.wr),
+        ("dekan", &d.dekan_f1),
+    ] {
+        assert_eq!(
+            kode(&ubah(sesi, "placement", "wr_akademik").await),
+            403,
+            "{nama}"
+        );
+    }
+    assert_eq!(
+        kode(&ubah(&d.rektor, "placement", "kaprodi").await),
+        422,
+        "penetap tidak dikenal"
+    );
+    assert_eq!(
+        kode(&ubah(&d.rektor, "completion", "wr_akademik").await),
+        400,
+        "jenis gate yang belum aktif"
+    );
+
+    // Eligibility diajukan lebih dulu (penetap Rektor), lalu konfigurasinya diubah.
+    let a = berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let paket_elig = paket_siap(&d, "eligibility", true).await;
+    let r = ubah(&d.rektor, "eligibility", "wr_akademik").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    // Paket yang sudah diajukan tetap memakai penetap yang dibekukan: WR belum berwenang atasnya.
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.wr, &paket_elig, "tetapkan").await),
+        403
+    );
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &paket_elig, "tetapkan").await),
+        200
+    );
+    assert_eq!(status_berkas(&d, a).await, "matching");
+
+    // Placement didelegasikan ke WR: paket langsung dari diajukan ke WR, tanpa langkah rekomendasi.
+    assert_eq!(
+        kode(&ubah(&d.rektor, "placement", "wr_akademik").await),
+        200
+    );
+    let p1 = berkas_la_lengkap(&d, "p1", d.prodi_f1).await;
+    let paket = paket_siap(&d, "placement", false).await;
+    let det = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/gate/paket/{paket}"),
+        &d.staf,
+        None,
+    )
+    .await
+    .json();
+    assert_eq!(det["peran_penetap"], "wr_akademik");
+    let r = aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await;
+    assert_eq!(r.status, 409, "{:?}", r.json());
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await),
+        403,
+        "Rektor bukan penetap gate ini lagi"
+    );
+    // Konfigurasi dikembalikan ke Rektor sesudah paket diajukan: paket tetap milik WR.
+    assert_eq!(kode(&ubah(&d.rektor, "placement", "rektor").await), 200);
+    let r = aksi_sederhana(&d, &d.wr, &paket, "tetapkan").await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(status_berkas(&d, p1).await, "berjalan");
+    let peran: Option<String> = sqlx::query_scalar(
+        "SELECT peran::text FROM riwayat_status
+         WHERE entitas = 'berkas_immersion' AND entitas_id = $1 AND aksi = 'tetapkan_gate'",
+    )
+    .bind(p1)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        peran.as_deref(),
+        Some("wr_akademik"),
+        "riwayat mencatat peran yang sebenarnya dipakai"
+    );
+
+    // Perubahan konfigurasi tercatat di audit dengan nilai lama dan baru.
+    let (lama, baru): (Value, Value) = sqlx::query_as(
+        "SELECT nilai_lama, nilai_baru FROM jejak_audit WHERE aksi = 'ubah_konfigurasi_gate' ORDER BY id LIMIT 1",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(lama["peran_penetap"], "rektor");
+    assert_eq!(baru["peran_penetap"], "wr_akademik");
+    let r = panggil(&d.pool, "GET", "/api/gate/konfigurasi", &d.dekan_f1, None).await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.json()["konfigurasi"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        kode(&panggil(&d.pool, "GET", "/api/gate/konfigurasi", &d.mahasiswa, None).await),
+        403
+    );
+}
+
+#[sqlx::test]
+async fn placement_yang_dicoret_tetap_di_tahap_4_dan_masuk_paket_susulan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let p1 = berkas_la_lengkap(&d, "p1", d.prodi_f1).await;
+    let p2 = berkas_la_lengkap(&d, "p2", d.prodi_f1).await;
+    let paket = paket_siap(&d, "placement", true).await;
+    let r = aksi_paket(
+        &d,
+        &d.rektor,
+        &paket,
+        json!({ "aksi": "tetapkan", "coret": [{ "berkas_id": p2, "alasan": "KRS belum terpasang" }] }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(
+        r.json()["nomor_sk"].as_str().unwrap().split('/').nth(1),
+        Some("GATE-PLCM")
+    );
+    assert_eq!(status_berkas(&d, p1).await, "berjalan");
+    assert_eq!(
+        status_berkas(&d, p2).await,
+        "la_lengkap",
+        "berkas yang dicoret tetap di Tahap 4"
+    );
+
+    let r = susun(&d, &d.staf, "placement", true).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(
+        id_berkas_paket(&r.json()),
+        urut(&[p2]),
+        "berkas yang dicoret ikut paket susulan"
+    );
+}
+
+#[sqlx::test]
+async fn nomor_sk_berurutan_per_jenis_dan_tahun(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let p1 = paket_siap(&d, "eligibility", true).await;
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &p1, "tetapkan").await),
+        200
+    );
+    berkas(&d, "b", d.prodi_f1, "eligible").await;
+    let r = susun(&d, &d.staf, "eligibility", true).await;
+    let p2 = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    aksi_sederhana(&d, &d.staf, &p2, "ajukan").await;
+    aksi_sederhana(&d, &d.wr, &p2, "rekomendasikan").await;
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &p2, "tetapkan").await),
+        200
+    );
+    berkas_la_lengkap(&d, "c", d.prodi_f1).await;
+    let p3 = paket_siap(&d, "placement", true).await;
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.rektor, &p3, "tetapkan").await),
+        200
+    );
+    let nomor: Vec<String> = sqlx::query_scalar(
+        "SELECT nomor_sk FROM paket_gate WHERE nomor_sk IS NOT NULL ORDER BY nomor_sk",
+    )
+    .fetch_all(&d.pool)
+    .await
+    .unwrap();
+    let akhiran: Vec<&str> = nomor
+        .iter()
+        .map(|n| n.rsplit_once('/').unwrap().1)
+        .collect();
+    assert_eq!(akhiran, ["0001", "0002", "0001"]);
+    assert!(
+        nomor[0].contains("GATE-ELIG")
+            && nomor[1].contains("GATE-ELIG")
+            && nomor[2].contains("GATE-PLCM")
+    );
+}
+
+#[sqlx::test]
+async fn paket_dikembalikan_dengan_alasan_membebaskan_berkas_untuk_paket_baru(pool: PgPool) {
+    let d = dunia(pool).await;
+    let a = berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let paket = paket_siap(&d, "eligibility", false).await;
+    // WR mengembalikan saat diajukan: alasan wajib dan tercatat.
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.wr, &paket, "kembalikan").await),
+        422
+    );
+    let r = aksi_paket(
+        &d,
+        &d.wr,
+        &paket,
+        json!({ "aksi": "kembalikan", "alasan": "Lengkapi lampiran Dekan" }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(status_paket(&d, &paket).await.0, "dikembalikan");
+    let alasan: Option<String> = sqlx::query_scalar(
+        "SELECT alasan FROM riwayat_status WHERE entitas = 'paket_gate' AND entitas_id = $1::uuid AND aksi = 'kembalikan'",
+    )
+    .bind(&paket)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(alasan.as_deref(), Some("Lengkapi lampiran Dekan"));
+    assert_eq!(
+        status_berkas(&d, a).await,
+        "eligible",
+        "mengembalikan paket tidak mengubah status berkas"
+    );
+    // Paket yang dikembalikan tidak bisa dilanjutkan; Biro menyusun paket baru, dan berkasnya bebas.
+    assert_eq!(
+        kode(&aksi_sederhana(&d, &d.staf, &paket, "ajukan").await),
+        409
+    );
+    let paket2 = paket_siap(&d, "eligibility", true).await;
+    // Penetap juga dapat mengembalikan saat direkomendasikan.
+    let r = aksi_paket(
+        &d,
+        &d.rektor,
+        &paket2,
+        json!({ "aksi": "kembalikan", "alasan": "Tunggu keputusan Senat" }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(status_paket(&d, &paket2).await.0, "dikembalikan");
+}

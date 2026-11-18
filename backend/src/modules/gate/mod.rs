@@ -1,13 +1,18 @@
 //! M10 Gate dan keputusan pimpinan. Gate berlaku untuk satu periode sekaligus: Biro Immersion menyusun paket dari
 //! data berkas (kelayakan dihitung server, tidak diketik), Dekan memberi catatan, WR Akademik meninjau, dan penetap
 //! (Rektor atau WR Akademik menurut konfigurasi) memutuskan. Perpindahan status Berkas tetap HANYA lewat
-//! `workflow::jalankan_aksi_dalam`. Irisan ini: penyusunan paket dan kriteria; rantai keputusan menyusul.
+//! `workflow::jalankan_aksi_dalam`. Penyusunan paket, rantai keputusan, dan konfigurasi penetap ada di sini; SK PDF menyusul.
 //! Gate yang aktif: Eligibility dan Placement. Program Readiness dan Completion menyusul bersama modul pemiliknya.
 
+pub mod keputusan;
+pub mod konfigurasi;
 pub mod kriteria;
 pub mod paket;
 
-use axum::{routing::get, Router};
+use axum::{
+    routing::{get, post, put},
+    Router,
+};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -41,4 +46,8 @@ pub fn rute() -> Router<Status> {
     Router::new()
         .route("/api/gate/paket", get(paket::daftar).post(paket::susun))
         .route("/api/gate/paket/{id}", get(paket::detail))
+        .route("/api/gate/paket/{id}/aksi", post(keputusan::aksi))
+        .route("/api/gate/paket/{id}/catatan", post(keputusan::catatan))
+        .route("/api/gate/konfigurasi", get(konfigurasi::lihat))
+        .route("/api/gate/konfigurasi/{jenis}", put(konfigurasi::ubah))
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE paket_gate SET status = 'dikembalikan', dikembalikan_oleh = $2, dikembalikan_pada = now(),\n                        alasan_pengembalian = $3 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ed28ee1ce226b6ea41fbdf76ac2a0f0b470e9fae8ac6f401604ad0b93421bd34"
+}

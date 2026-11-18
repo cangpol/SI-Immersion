@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT peran_penetap::text AS \"p!\" FROM konfigurasi_gate WHERE jenis_gate::text = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "p!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1005841589da1e35374fb69ba90fa694f02e96203b76faf40c1709d2d4a568d5"
+}

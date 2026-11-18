@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE paket_gate_berkas SET dicoret = true, alasan_coret = $3 WHERE paket_id = $1 AND berkas_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ad7332738ce60d188d7acc261f469308d9f2f82ecb4d6f21b17c2c8390bbf84e"
+}

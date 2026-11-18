@@ -32,8 +32,13 @@ use crate::{
 pub enum Pemicu<'a> {
     /// Aksi langsung oleh pengguna (POST /api/berkas/{id}/aksi).
     Pengguna(&'a Pengguna),
-    /// Keputusan Rektor lewat Paket Gate (per angkatan, bukan per mahasiswa). Dipanggil modul Gate.
-    Gate(&'a Pengguna),
+    /// Keputusan pimpinan lewat Paket Gate (per angkatan, bukan per mahasiswa). Dipanggil modul Gate, yang sudah
+    /// memeriksa paketnya. `peran` adalah peran penetap yang berlaku (dari konfigurasi gate, dibekukan di paket):
+    /// peran pada baris `transisi_berkas` hanyalah nilai bawaan (Rektor) dan diganti oleh peran ini.
+    Gate {
+        pengguna: &'a Pengguna,
+        peran: Peran,
+    },
     /// Aksi yang butuh data modul lain (shortlist, lowongan, LA). Pemanggil WAJIB sudah memeriksa
     /// cakupan sesuai modulnya; di sini hanya peran yang diperiksa.
     Modul(&'a Pengguna),
@@ -51,7 +56,8 @@ pub enum Pemicu<'a> {
 impl Pemicu<'_> {
     fn pengguna(&self) -> Option<&Pengguna> {
         match self {
-            Self::Pengguna(p) | Self::Gate(p) | Self::Modul(p) => Some(p),
+            Self::Pengguna(p) | Self::Modul(p) => Some(p),
+            Self::Gate { pengguna, .. } => Some(pengguna),
             Self::Kasus { pengguna, .. } => Some(pengguna),
             Self::Sistem => None,
         }
@@ -236,8 +242,13 @@ async fn proses(
     }
     let baris = pilih_baris(&semua, &pemicu, aksi)?;
 
+    // Gate: peran penetap dari konfigurasi menggantikan nilai bawaan pada baris transisi.
+    let peran_berlaku = match &pemicu {
+        Pemicu::Gate { peran, .. } => Some(*peran),
+        _ => baris.peran,
+    };
     if let Some(p) = pemicu.pengguna() {
-        periksa_peran_dan_cakupan(p, baris, &objek, cakupan_didelegasikan, aksi)?;
+        periksa_peran_dan_cakupan(p, peran_berlaku, &objek, cakupan_didelegasikan, aksi)?;
     }
 
     let alasan = alasan.map(str::trim).filter(|a| !a.is_empty());
@@ -300,7 +311,7 @@ async fn proses(
         baris.ke.sebagai_str(),
         aksi.sebagai_str(),
         pelaku_id,
-        baris.peran.map(Peran::sebagai_str),
+        peran_berlaku.map(Peran::sebagai_str),
         alasan
     )
     .execute(&mut *tx)
@@ -313,7 +324,7 @@ async fn proses(
             aksi: aksi.sebagai_str(),
             entitas: "berkas_immersion",
             entitas_id: Some(berkas.id),
-            peran: baris.peran,
+            peran: peran_berlaku,
             nilai_lama: Some(serde_json::json!({ "status": berkas.status.sebagai_str() })),
             nilai_baru: Some(serde_json::json!({ "status": baris.ke.sebagai_str() })),
             alasan,
@@ -351,7 +362,7 @@ fn pilih_baris<'a>(
         .iter()
         .filter(|b| match (pemicu, b.kategori()) {
             (Pemicu::Pengguna(_), Kategori::Biasa)
-            | (Pemicu::Gate(_), Kategori::Gate)
+            | (Pemicu::Gate { .. }, Kategori::Gate)
             | (Pemicu::Modul(_), Kategori::Modul)
             | (Pemicu::Sistem, Kategori::Sistem) => true,
             (Pemicu::Kasus { kondisi, .. }, Kategori::Kasus) => {
@@ -365,7 +376,7 @@ fn pilih_baris<'a>(
         [satu] => Ok(satu),
         [] => Err(GalatApi::AksiTidakTersedia(match semua[0].kategori() {
             Kategori::Gate => format!(
-                "Aksi \"{}\" diputuskan per angkatan lewat Paket Gate oleh Rektor, bukan per berkas.",
+                "Aksi \"{}\" diputuskan per angkatan lewat Paket Gate oleh pimpinan, bukan per berkas.",
                 aksi.sebagai_str()
             ),
             Kategori::Sistem => format!("Aksi \"{}\" dijalankan otomatis oleh sistem.", aksi.sebagai_str()),
@@ -388,12 +399,12 @@ fn pilih_baris<'a>(
 
 fn periksa_peran_dan_cakupan(
     p: &Pengguna,
-    baris: &BarisTransisi,
+    peran_wajib: Option<Peran>,
     objek: &ObjekBerkas,
     cakupan_didelegasikan: bool,
     aksi: Aksi,
 ) -> Result<(), GalatApi> {
-    let Some(peran_wajib) = baris.peran else {
+    let Some(peran_wajib) = peran_wajib else {
         return Ok(());
     };
     let dimiliki: Vec<_> = p.peran.iter().filter(|x| x.peran == peran_wajib).collect();
