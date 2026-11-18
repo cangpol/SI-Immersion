@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi)\n         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+  "query": "INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, jadwal_kerja)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -17,12 +17,13 @@
         "Text",
         "Text",
         "Int4",
-        "Text"
+        "Text",
+        "Jsonb"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "f5375c1ab6672c38cadfdddb3c7b36c271f3ba51547a4650213a106c5304d86d"
+  "hash": "6a6048114a88193149e8068472e6f698d8f332c155ff8ea82a9da0a1129db601"
 }

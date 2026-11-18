@@ -90,7 +90,10 @@ test("Matching sampai LA Lengkap: preferensi, shortlist, mitra, CPL, penetapan, 
   await m.getByRole("button", { name: "Tanda tangani" }).click();
   await m.getByRole("dialog").getByRole("button", { name: "Tanda tangani" }).click();
   await expect(m.getByRole("dialog").getByRole("alert")).toContainText("persetujuan pemrosesan data pribadi");
-  await m.getByRole("dialog").getByRole("checkbox").check();
+  await m.getByRole("dialog").getByRole("checkbox", { name: /pemrosesan data pribadi/ }).check();
+  await m.getByRole("dialog").getByRole("button", { name: "Tanda tangani" }).click();
+  await expect(m.getByRole("dialog").getByRole("alert")).toContainText("persetujuan lokasi");
+  await m.getByRole("dialog").getByRole("checkbox", { name: /lokasi saya diambil/ }).check();
   await m.getByRole("dialog").getByRole("button", { name: "Tanda tangani" }).click();
   await expect(m.getByText("Learning Agreement ditandatangani").first()).toBeVisible();
 

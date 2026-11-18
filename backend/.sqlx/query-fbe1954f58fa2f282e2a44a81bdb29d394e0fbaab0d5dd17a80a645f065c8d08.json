@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, alasan_amandemen, dibuat_oleh)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+  "query": "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, alasan_amandemen, dibuat_oleh, jadwal_kerja)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -18,12 +18,13 @@
         "Jsonb",
         "Jsonb",
         "Text",
-        "Uuid"
+        "Uuid",
+        "Jsonb"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8a67a865c6e8bd4df9f9344c1983ee684d4f91a97ff732045bd38c287562ed0e"
+  "hash": "fbe1954f58fa2f282e2a44a81bdb29d394e0fbaab0d5dd17a80a645f065c8d08"
 }

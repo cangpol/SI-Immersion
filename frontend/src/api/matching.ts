@@ -38,11 +38,14 @@ export function useLa(berkasId: string) {
 export function useTandatangani(berkasId: string) {
   const klienKueri = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { laId: string; setujuDataPribadi?: boolean }) =>
+    mutationFn: async (p: { laId: string; setujuDataPribadi?: boolean; setujuLokasi?: boolean }) =>
       pastikan(
         await klien.POST("/api/la/{id}/tandatangani", {
           params: { path: { id: p.laId } },
-          body: p.setujuDataPribadi === undefined ? {} : { setuju_data_pribadi: p.setujuDataPribadi },
+          body:
+            p.setujuDataPribadi === undefined && p.setujuLokasi === undefined
+              ? {}
+              : { setuju_data_pribadi: p.setujuDataPribadi, setuju_lokasi: p.setujuLokasi },
         }),
       ),
     onSuccess: async () => {

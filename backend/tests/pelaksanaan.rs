@@ -1867,3 +1867,370 @@ async fn antrean_menggabungkan_logbook_dan_laporan(pool: PgPool) {
     );
     assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0);
 }
+
+// ---------------------------------------------------------------- presensi (irisan A): pagar basis data dan jadwal
+
+async fn penempatan_aktif(d: &Dunia) -> Uuid {
+    sqlx::query_scalar("SELECT id FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'")
+        .bind(d.berkas)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap()
+}
+
+/// Menyisipkan presensi langsung ke basis data (irisan A belum punya endpoint). `hasil` menentukan konfirmasi awal.
+async fn sisip_presensi(
+    d: &Dunia,
+    hari: i32,
+    jenis: &str,
+    hasil: &str,
+) -> Result<Uuid, sqlx::Error> {
+    let konfirmasi = if hasil == "sesuai_titik" {
+        "tidak_perlu"
+    } else {
+        "menunggu"
+    };
+    sqlx::query_scalar(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m,
+                               jarak_m, hasil, konfirmasi)
+         VALUES ($1, $2, current_date - $3, $4::jenis_presensi, 'presensi/acak', -6.175392, 106.827153, 12.5, 30,
+                 $5::hasil_presensi, $6::konfirmasi_presensi) RETURNING id",
+    )
+    .bind(d.berkas)
+    .bind(penempatan_aktif(d).await)
+    .bind(hari)
+    .bind(jenis)
+    .bind(hasil)
+    .bind(konfirmasi)
+    .fetch_one(&d.pool)
+    .await
+}
+
+async fn ubah_sql(d: &Dunia, sql: &str, id: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query(sql).bind(id).execute(&d.pool).await.map(|_| ())
+}
+
+#[sqlx::test]
+async fn presensi_tidak_bisa_diubah_dihapus_atau_dikosongkan_setelah_terkirim(pool: PgPool) {
+    let d = dunia(pool).await;
+    let id = sisip_presensi(&d, 1, "masuk", "sesuai_titik")
+        .await
+        .unwrap();
+    // Waktu terisi oleh basis data (server), dan satu jenis per penempatan per hari.
+    let dari_server: bool = sqlx::query_scalar(
+        "SELECT abs(extract(epoch FROM now() - waktu)) < 60 FROM presensi WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert!(dari_server);
+    assert!(sisip_presensi(&d, 1, "masuk", "sesuai_titik")
+        .await
+        .is_err());
+    assert!(sisip_presensi(&d, 1, "pulang", "sesuai_titik")
+        .await
+        .is_ok());
+    // Hasil sesuai titik tidak menunggu konfirmasi, dan sebaliknya: pasangan lain ditolak constraint.
+    let salah = sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m, hasil, konfirmasi)
+         VALUES ($1, $2, current_date - 5, 'masuk', 'x', 0, 0, 1, 'sesuai_titik', 'menunggu')",
+    )
+    .bind(d.berkas)
+    .bind(penempatan_aktif(&d).await)
+    .execute(&d.pool)
+    .await;
+    assert!(salah.is_err());
+
+    for sql in [
+        "UPDATE presensi SET latitude = 1 WHERE id = $1",
+        "UPDATE presensi SET waktu = now() - interval '2 hours' WHERE id = $1",
+        "UPDATE presensi SET kunci_foto = 'lain' WHERE id = $1",
+        "UPDATE presensi SET hasil = 'di_luar_titik', konfirmasi = 'menunggu' WHERE id = $1",
+        "UPDATE presensi SET jarak_m = 0 WHERE id = $1",
+        "UPDATE presensi SET alasan = 'diam-diam' WHERE id = $1",
+        "DELETE FROM presensi WHERE id = $1",
+    ] {
+        assert!(ubah_sql(&d, sql, id).await.is_err(), "harus ditolak: {sql}");
+    }
+    assert!(sqlx::query("TRUNCATE presensi")
+        .execute(&d.pool)
+        .await
+        .is_err());
+    // Sesuai titik tidak bisa "dikonfirmasi": konfirmasi hanya dari 'menunggu'.
+    assert!(ubah_sql(
+        &d,
+        "UPDATE presensi SET konfirmasi = 'dikonfirmasi', dikonfirmasi_oleh = (SELECT id FROM pengguna LIMIT 1), dikonfirmasi_pada = now() WHERE id = $1",
+        id
+    )
+    .await
+    .is_err());
+}
+
+#[sqlx::test]
+async fn keputusan_presensi_hanya_sekali_dan_penolakan_wajib_beralasan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let mentor: Uuid =
+        sqlx::query_scalar("SELECT id FROM pengguna WHERE email = 'mentor@uji.test'")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    let a = sisip_presensi(&d, 2, "masuk", "di_luar_titik")
+        .await
+        .unwrap();
+    let b = sisip_presensi(&d, 3, "masuk", "di_luar_titik")
+        .await
+        .unwrap();
+    let keputusan = |id: Uuid, ke: &'static str, alasan: Option<&'static str>| {
+        let pool = d.pool.clone();
+        async move {
+            sqlx::query(
+                "UPDATE presensi SET konfirmasi = $2::konfirmasi_presensi, dikonfirmasi_oleh = $3, dikonfirmasi_pada = now(), alasan = $4
+                 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(ke)
+            .bind(mentor)
+            .bind(alasan)
+            .execute(&pool)
+            .await
+        }
+    };
+    // Menolak tanpa alasan ditolak; dengan alasan sah. Setelah diputuskan, tidak bisa diputuskan lagi atau diubah.
+    assert!(keputusan(a, "ditolak", None).await.is_err());
+    assert!(keputusan(a, "ditolak", Some("  ")).await.is_err());
+    assert!(keputusan(a, "menunggu", None).await.is_err());
+    assert!(keputusan(a, "tidak_perlu", None).await.is_err());
+    assert!(keputusan(a, "ditolak", Some("Foto bukan di lokasi kerja"))
+        .await
+        .is_ok());
+    assert!(keputusan(a, "dikonfirmasi", None).await.is_err());
+    assert!(keputusan(a, "ditolak", Some("Alasan lain")).await.is_err());
+    assert!(keputusan(b, "dikonfirmasi", None).await.is_ok());
+    assert!(
+        ubah_sql(&d, "UPDATE presensi SET alasan = 'ubah' WHERE id = $1", b)
+            .await
+            .is_err()
+    );
+    // Penanda penghapusan foto: sekali, dan metadata tetap.
+    assert!(ubah_sql(
+        &d,
+        "UPDATE presensi SET foto_dihapus_pada = now() WHERE id = $1",
+        b
+    )
+    .await
+    .is_ok());
+    assert!(ubah_sql(
+        &d,
+        "UPDATE presensi SET foto_dihapus_pada = now() WHERE id = $1",
+        b
+    )
+    .await
+    .is_err());
+    let ada: i64 = sqlx::query_scalar("SELECT count(*) FROM presensi")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(ada, 2);
+}
+
+#[sqlx::test]
+async fn izin_presensi_dijaga_basis_data(pool: PgPool) {
+    let d = dunia(pool).await;
+    let pen = penempatan_aktif(&d).await;
+    let mhs: Uuid = sqlx::query_scalar("SELECT id FROM pengguna WHERE email = 'mhs@uji.test'")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let mentor: Uuid =
+        sqlx::query_scalar("SELECT id FROM pengguna WHERE email = 'mentor@uji.test'")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    let ajukan = |jenis: &'static str, tanggal: i32, lokasi: bool, bukti: bool| {
+        let pool = d.pool.clone();
+        let berkas = d.berkas;
+        async move {
+            sqlx::query_scalar::<_, Uuid>(
+                "INSERT INTO izin_presensi (berkas_id, penempatan_id, jenis, tanggal, keterangan, lokasi_nama, latitude,
+                                            longitude, radius_m, kunci_bukti, diajukan_oleh)
+                 VALUES ($1, $2, $3::jenis_izin_presensi, current_date + $4, 'Keperluan',
+                         CASE WHEN $5 THEN 'Kantor klien' END, CASE WHEN $5 THEN -6.2 END, CASE WHEN $5 THEN 106.8 END,
+                         CASE WHEN $5 THEN 100 END, CASE WHEN $6 THEN 'izin/acak' END, $7) RETURNING id",
+            )
+            .bind(berkas)
+            .bind(pen)
+            .bind(jenis)
+            .bind(tanggal)
+            .bind(lokasi)
+            .bind(bukti)
+            .bind(mhs)
+            .fetch_one(&pool)
+            .await
+        }
+    };
+    // Lokasi Lain wajib membawa lokasi pembanding; Sakit dan Izin wajib membawa bukti dan tidak membawa lokasi.
+    assert!(ajukan("lokasi_lain", 3, false, false).await.is_err());
+    assert!(ajukan("sakit", 3, false, false).await.is_err());
+    assert!(ajukan("izin", 3, true, true).await.is_err());
+    let lokasi_lain = ajukan("lokasi_lain", 3, true, false).await.unwrap();
+    let sakit = ajukan("sakit", 4, false, true).await.unwrap();
+    // Satu izin yang berlaku per hari.
+    assert!(ajukan("izin", 3, false, true).await.is_err());
+
+    let putuskan = |id: Uuid, ke: &'static str, alasan: Option<&'static str>| {
+        let pool = d.pool.clone();
+        async move {
+            sqlx::query(
+                "UPDATE izin_presensi SET status = $2::status_izin_presensi, diputuskan_oleh = $3, diputuskan_pada = now(), alasan = $4
+                 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(ke)
+            .bind(mentor)
+            .bind(alasan)
+            .execute(&pool)
+            .await
+        }
+    };
+    assert!(putuskan(sakit, "ditolak", None).await.is_err());
+    assert!(putuskan(sakit, "diajukan", None).await.is_err());
+    assert!(putuskan(sakit, "ditolak", Some("Bukti tidak terbaca"))
+        .await
+        .is_ok());
+    // Yang ditolak boleh diajukan ulang untuk hari yang sama; yang disetujui tidak bisa diputuskan lagi.
+    assert!(ajukan("sakit", 4, false, true).await.is_ok());
+    assert!(putuskan(lokasi_lain, "disetujui", None).await.is_ok());
+    assert!(putuskan(lokasi_lain, "ditolak", Some("Berubah pikiran"))
+        .await
+        .is_err());
+    for sql in [
+        "UPDATE izin_presensi SET keterangan = 'diubah' WHERE id = $1",
+        "UPDATE izin_presensi SET tanggal = current_date WHERE id = $1",
+        "UPDATE izin_presensi SET latitude = 0 WHERE id = $1",
+        "DELETE FROM izin_presensi WHERE id = $1",
+    ] {
+        assert!(
+            ubah_sql(&d, sql, lokasi_lain).await.is_err(),
+            "harus ditolak: {sql}"
+        );
+    }
+    assert!(sqlx::query("TRUNCATE izin_presensi")
+        .execute(&d.pool)
+        .await
+        .is_err());
+}
+
+fn jadwal_sah() -> Value {
+    json!([
+        { "hari": 1, "mulai": "08:00", "selesai": "17:00" },
+        { "hari": 2, "mulai": "08:00", "selesai": "12:00" },
+        { "hari": 2, "mulai": "13:00", "selesai": "17:00" },
+    ])
+}
+
+#[sqlx::test]
+async fn pic_mengisi_jadwal_kerja_lowongan_dan_isian_rusak_ditolak(pool: PgPool) {
+    let d = dunia(pool).await;
+    let mitra: Uuid = sqlx::query_scalar("SELECT id FROM mitra WHERE nama = 'PT Alfa'")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let program: Uuid = sqlx::query_scalar("SELECT id FROM program LIMIT 1")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let buat = |jadwal: Value| json!({ "program_id": program, "judul": "Analis", "kuota": 3, "jadwal_kerja": jadwal });
+    let rute = format!("/api/mitra/{mitra}/lowongan");
+    // Jadwal sah tersimpan dan terbaca kembali.
+    let r = panggil(&d.pool, "POST", &rute, &d.pic, Some(buat(jadwal_sah()))).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    assert_eq!(r.json()["jadwal_kerja"], jadwal_sah());
+    // Tanpa jadwal: null (belum ditetapkan), bukan galat.
+    let tanpa = panggil(
+        &d.pool,
+        "POST",
+        &rute,
+        &d.pic,
+        Some(json!({ "program_id": program, "judul": "Tanpa jadwal", "kuota": 3 })),
+    )
+    .await;
+    assert_eq!(tanpa.status, 201);
+    assert!(tanpa.json()["jadwal_kerja"].is_null());
+    // Isian rusak: 422 dengan pesan yang menjelaskan perbaikannya.
+    for rusak in [
+        json!([]),
+        json!([{ "hari": 9, "mulai": "08:00", "selesai": "17:00" }]),
+        json!([{ "hari": 1, "mulai": "17:00", "selesai": "08:00" }]),
+        json!([{ "hari": 1, "mulai": "8:00", "selesai": "17:00" }]),
+        json!([{ "hari": 1, "mulai": "08:00", "selesai": "12:00" }, { "hari": 1, "mulai": "11:00", "selesai": "17:00" }]),
+    ] {
+        let r = panggil(&d.pool, "POST", &rute, &d.pic, Some(buat(rusak.clone()))).await;
+        assert_eq!(r.status, 422, "{rusak}: {:?}", r.json());
+        assert!(!r.json()["pesan"].as_str().unwrap().is_empty());
+    }
+    // Hanya PIC mitra itu: PIC mitra lain, mentor, dan mahasiswa ditolak 403.
+    for sesi in [&d.mentor, &d.mhs, &d.staf] {
+        let r = panggil(&d.pool, "POST", &rute, sesi, Some(buat(jadwal_sah()))).await;
+        assert_eq!(r.status, 403);
+    }
+    // PUT mengganti jadwal, dan null menghapusnya.
+    let ubah = |jadwal: Value| json!({ "judul": "Analis", "kuota": 3, "jadwal_kerja": jadwal });
+    let baru = json!([{ "hari": 5, "mulai": "09:00", "selesai": "15:00" }]);
+    let r = panggil(
+        &d.pool,
+        "PUT",
+        &format!("/api/lowongan/{id}"),
+        &d.pic,
+        Some(ubah(baru.clone())),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["jadwal_kerja"], baru);
+    let r = panggil(
+        &d.pool,
+        "PUT",
+        &format!("/api/lowongan/{id}"),
+        &d.pic,
+        Some(ubah(Value::Null)),
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    assert!(r.json()["jadwal_kerja"].is_null());
+}
+
+#[sqlx::test]
+async fn jadwal_kerja_pada_learning_agreement_beku(pool: PgPool) {
+    let d = dunia(pool).await;
+    let la: Uuid = sqlx::query_scalar(
+        "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, jadwal_kerja)
+         VALUES ($1, 1, 'isi', sha256('isi'::bytea), '[]', '[]', $2) RETURNING id",
+    )
+    .bind(penempatan_aktif(&d).await)
+    .bind(jadwal_sah())
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert!(ubah_sql(
+        &d,
+        "UPDATE learning_agreement SET jadwal_kerja = NULL WHERE id = $1",
+        la
+    )
+    .await
+    .is_err());
+    assert!(
+        sqlx::query("UPDATE learning_agreement SET jadwal_kerja = '[]' WHERE id = $1")
+            .bind(la)
+            .execute(&d.pool)
+            .await
+            .is_err()
+    );
+    let tetap: Value =
+        sqlx::query_scalar("SELECT jadwal_kerja FROM learning_agreement WHERE id = $1")
+            .bind(la)
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(tetap, jadwal_sah());
+}

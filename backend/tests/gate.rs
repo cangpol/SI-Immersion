@@ -259,8 +259,8 @@ async fn penempatan_la(d: &Dunia, berkas: Uuid, mahasiswa: Uuid, tanda_tangan: i
     let status_sesudah = ["ttd_mahasiswa", "ttd_mitra", "berlaku"];
     for i in 0..usize::try_from(tanda_tangan).unwrap() {
         sqlx::query(
-            "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi)
-             VALUES ($1, $2, $3, $4::peran, sha256('Isi LA'::bytea), true)",
+            "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi, persetujuan_lokasi)
+             VALUES ($1, $2, $3, $4::peran, sha256('Isi LA'::bytea), true, true)",
         )
         .bind(la)
         .bind(i16::try_from(i + 1).unwrap())

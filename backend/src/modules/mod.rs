@@ -5,4 +5,5 @@ pub mod kesehatan;
 pub mod matching;
 pub mod mitra;
 pub mod pelaksanaan;
+pub mod presensi;
 pub mod program;

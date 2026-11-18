@@ -72,9 +72,15 @@ describe("Kartu Learning Agreement", () => {
 
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /menyetujui pemrosesan data pribadi/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Tanda tangani" }));
+    // Persetujuan lokasi terpisah dan juga wajib.
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Centang persetujuan lokasi");
+    expect(post(panggilan)).toHaveLength(0);
+
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /menyetujui lokasi saya diambil/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tanda tangani" }));
     await waitFor(() => expect(post(panggilan)).toHaveLength(1));
     // Hanya persetujuan yang dikirim; status tidak pernah dikirim dari klien.
-    expect(post(panggilan)[0]).toMatchObject({ path: "/api/la/la1/tandatangani", body: { setuju_data_pribadi: true } });
+    expect(post(panggilan)[0]).toMatchObject({ path: "/api/la/la1/tandatangani", body: { setuju_data_pribadi: true, setuju_lokasi: true } });
     expect(await screen.findByText("Learning Agreement ditandatangani")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -130,7 +136,7 @@ describe("Kartu Learning Agreement", () => {
     tampil();
     await userEvent.click(await screen.findByRole("button", { name: "Tanda tangani" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("checkbox"));
+    for (const kotak of within(dialog).getAllByRole("checkbox")) await userEvent.click(kotak);
     await userEvent.click(within(dialog).getByRole("button", { name: "Tanda tangani" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("menunggu tanda tangan PIC Mitra");
   });

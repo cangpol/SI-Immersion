@@ -181,6 +181,15 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Antrean pemeriksa** (irisan E): Mentor dan Dosen membuka `/modul/pelaksanaan` (daftar tugas gabungan, terlama dulu, badge tahap 7/10/14 hari) lalu halaman tinjauan hanya-baca (`/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu` dan `.../laporan/:berkasId/:laporanId`); tombol aksi mengikuti flag `boleh_*` dari server. e2e spek 07 menjalankan rantai penuh. **Catatan**: belum ada fitur yang menunjuk Dosen Pembimbing pada berkas (spesifikasi: Kaprodi menunjuk); `seeds/e2e_m6.sql` menutup celah itu hanya di database e2e lewat trigger, dan menggeser tanggal mulai penempatan 14 hari agar ada minggu logbook.
 - **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
 
+## Presensi foto berlokasi (M6, irisan A)
+
+Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_presensi.sql` dan modul `modules/presensi/`.
+
+- **Perhitungan murni** (`geo.rs`, `jadwal.rs`, tanpa basis data dan tanpa jam sistem): jarak haversine, penilaian "Sesuai titik" / "Di luar titik" (titik terdekat, radius inklusif, akurasi GPS maksimal 50 m), dan jadwal kerja WIB.
+- **Jadwal kerja**: PIC Mitra mengisi `jadwal_kerja` di lowongan (hari 1 sampai 7 dan jam `HH:MM`; kosong = belum ditetapkan). Nilainya disalin beku ke Learning Agreement saat LA dibuat; mengubah jadwal sesudahnya hanya lewat amandemen LA.
+- **Persetujuan lokasi** dicatat pada tanda tangan mahasiswa (`persetujuan_lokasi`), terpisah dari persetujuan data pribadi; keduanya wajib (422). Tanda tangan yang sudah ada tidak diubah: mahasiswa yang menandatangani sebelum migrasi ini harus menyetujui ulang lewat amandemen LA sebelum bisa absen.
+- **Tabel `presensi` dan `izin_presensi`** dijaga trigger: presensi tidak bisa diubah atau dihapus setelah terkirim (hanya keputusan Mentor sekali dari `menunggu`, dan penanda foto sudah dihapus sekali); izin hanya diputuskan sekali dari `diajukan`; satu presensi per jenis per hari, satu izin berlaku per hari.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

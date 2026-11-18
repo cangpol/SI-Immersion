@@ -104,7 +104,7 @@ pub async fn buat_draf(
     let d = sqlx::query!(
         r#"SELECT b.id AS berkas_id, ms.nama AS mahasiswa, ms.nim, ms.prodi_id, ms.pengguna_id AS "mahasiswa_pengguna_id?",
                   pr.nama AS prodi, pg.skema_id, sk.nama AS skema, per.nama AS periode,
-                  m.nama AS mitra, l.judul, l.lokasi, men.nama AS "mentor?", a.templat_la AS "templat?",
+                  m.nama AS mitra, l.judul, l.lokasi, l.jadwal_kerja AS "jadwal_kerja?", men.nama AS "mentor?", a.templat_la AS "templat?",
                   EXTRACT(DAY FROM p.tanggal_mulai)::int AS "hari_mulai!",
                   EXTRACT(MONTH FROM p.tanggal_mulai)::int AS "bulan_mulai!",
                   EXTRACT(YEAR FROM p.tanggal_mulai)::int AS "tahun_mulai!",
@@ -220,8 +220,8 @@ pub async fn buat_draf(
         .map(|m| json!({ "kode": m.kode_mk, "nama": m.nama_mk, "sks": m.sks }))
         .collect();
     let la_id = sqlx::query_scalar!(
-        "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, alasan_amandemen, dibuat_oleh)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, alasan_amandemen, dibuat_oleh, jadwal_kerja)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
         penempatan_id,
         versi,
         isi,
@@ -229,7 +229,8 @@ pub async fn buat_draf(
         json!(json_cpl),
         json!(json_mk),
         alasan_amandemen,
-        pelaku.map(|(p, _)| p.id)
+        pelaku.map(|(p, _)| p.id),
+        d.jadwal_kerja
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -558,6 +559,9 @@ pub async fn lihat(
 pub struct BodyTandaTangan {
     /// Wajib benar bagi mahasiswa: persetujuan pemrosesan data pribadi (UU 27/2022). Diabaikan peran lain.
     pub setuju_data_pribadi: Option<bool>,
+    /// Wajib benar bagi mahasiswa: persetujuan mengambil lokasi saat tombol absen ditekan, tidak dilacak terus-menerus
+    /// (UU 27/2022). Diabaikan peran lain.
+    pub setuju_lokasi: Option<bool>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -656,15 +660,22 @@ pub async fn tandatangani(
         ));
     }
 
+    if giliran_peran == Peran::Mahasiswa && b.setuju_lokasi != Some(true) {
+        return Err(GalatApi::DataTidakValid(
+            "Anda perlu menyetujui pengambilan lokasi saat menekan tombol absen (lokasi tidak dilacak terus-menerus) untuk menandatangani Learning Agreement. Centang persetujuan lokasi lalu tanda tangani lagi.".into(),
+        ));
+    }
+
     sqlx::query!(
-        "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi)
-         VALUES ($1, $2, $3, $4::text::peran, $5, $6)",
+        "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi, persetujuan_lokasi)
+         VALUES ($1, $2, $3, $4::text::peran, $5, $6, $7)",
         id,
         urutan(giliran_peran),
         pengguna.id,
         giliran_peran.sebagai_str(),
         la.hash_isi,
-        b.setuju_data_pribadi == Some(true) && giliran_peran == Peran::Mahasiswa
+        b.setuju_data_pribadi == Some(true) && giliran_peran == Peran::Mahasiswa,
+        b.setuju_lokasi == Some(true) && giliran_peran == Peran::Mahasiswa
     )
     .execute(&mut *tx)
     .await?;

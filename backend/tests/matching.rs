@@ -1785,7 +1785,7 @@ async fn status_la(pool: &PgPool, id: Uuid) -> String {
 
 async fn ttd(d: &Dunia, sesi: &Sesi, la: Uuid, setuju: Option<bool>) -> common::Respons {
     let body = match setuju {
-        Some(s) => json!({ "setuju_data_pribadi": s }),
+        Some(s) => json!({ "setuju_data_pribadi": s, "setuju_lokasi": s }),
         None => json!({}),
     };
     panggil(
@@ -1982,6 +1982,22 @@ async fn la_hanya_bisa_ditandatangani_berurutan_lalu_berkas_la_lengkap(pool: PgP
     // Mahasiswa wajib menyetujui pemrosesan data pribadi: 422, tanpa tanda tangan.
     for setuju in [None, Some(false)] {
         assert_eq!(ttd(&d, &d.ani, la, setuju).await.status, 422);
+    }
+    // Persetujuan lokasi (UU 27/2022) wajib terpisah dari persetujuan data pribadi: salah satunya saja, 422.
+    for body in [
+        json!({ "setuju_data_pribadi": true }),
+        json!({ "setuju_data_pribadi": true, "setuju_lokasi": false }),
+        json!({ "setuju_lokasi": true }),
+    ] {
+        let r = panggil(
+            &d.pool,
+            "POST",
+            &format!("/api/la/{la}/tandatangani"),
+            &d.ani,
+            Some(body),
+        )
+        .await;
+        assert_eq!(r.status, 422, "{:?}", r.json());
     }
     assert_eq!(
         hitung(&d.pool, "SELECT count(*) FROM tanda_tangan_la").await,
@@ -2185,8 +2201,8 @@ async fn basis_data_menjaga_urutan_isi_dan_tanda_tangan_la(pool: PgPool) {
         let pool = d.pool.clone();
         async move {
             sqlx::query(
-                "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi)
-                 SELECT id, $2, $3, $4::peran, CASE WHEN $6 THEN hash_isi ELSE sha256('lain'::bytea) END, $5
+                "INSERT INTO tanda_tangan_la (la_id, urutan, penandatangan_id, peran, hash_isi, persetujuan_data_pribadi, persetujuan_lokasi)
+                 SELECT id, $2, $3, $4::peran, CASE WHEN $6 THEN hash_isi ELSE sha256('lain'::bytea) END, $5, $5
                  FROM learning_agreement WHERE id = $1",
             )
             .bind(la)
@@ -3072,4 +3088,55 @@ async fn antrean_tahap_hanya_untuk_peran_yang_berhak_dan_tersaring_cakupan(pool:
     assert_eq!(ids(&j), [b.to_string()]);
     assert_eq!(j["berkas"][0]["la_status"], "draf");
     assert_eq!(j["berkas"][0]["la_giliran"], "mahasiswa");
+}
+
+#[sqlx::test]
+async fn la_menyalin_jadwal_kerja_lowongan_dan_amandemen_memakai_jadwal_terkini(pool: PgPool) {
+    let d = dunia(pool).await;
+    let jadwal_awal = json!([{ "hari": 1, "mulai": "08:00", "selesai": "17:00" }]);
+    sqlx::query("UPDATE lowongan SET jadwal_kerja = $2 WHERE id = $1")
+        .bind(d.l_data)
+        .bind(&jadwal_awal)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let b = ditempatkan(&d, d.ani_id, d.l_data).await;
+    let v1 = la_dari(&d.pool, b).await;
+    let dari_la = |id: Uuid| {
+        let pool = d.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Option<serde_json::Value>>(
+                "SELECT jadwal_kerja FROM learning_agreement WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    // LA pertama menyalin jadwal lowongan saat dibuat.
+    assert_eq!(dari_la(v1).await, Some(jadwal_awal.clone()));
+
+    // Jadwal lowongan berubah: LA yang sudah ada tetap (beku); amandemen membawa jadwal terkini.
+    let jadwal_baru = json!([{ "hari": 3, "mulai": "09:00", "selesai": "16:00" }]);
+    sqlx::query("UPDATE lowongan SET jadwal_kerja = $2 WHERE id = $1")
+        .bind(d.l_data)
+        .bind(&jadwal_baru)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(dari_la(v1).await, Some(jadwal_awal));
+    tandatangani_semua(&d, &d.ani, v1).await;
+    let r = panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/berkas/{b}/la/amandemen"),
+        &d.staf,
+        Some(json!({ "alasan": "Jadwal kerja berubah" })),
+    )
+    .await;
+    assert!(r.status == 200 || r.status == 201, "{:?}", r.json());
+    let v2 = la_dari(&d.pool, b).await;
+    assert_ne!(v1, v2);
+    assert_eq!(dari_la(v2).await, Some(jadwal_baru));
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id AS berkas_id, ms.nama AS mahasiswa, ms.nim, ms.prodi_id, ms.pengguna_id AS \"mahasiswa_pengguna_id?\",\n                  pr.nama AS prodi, pg.skema_id, sk.nama AS skema, per.nama AS periode,\n                  m.nama AS mitra, l.judul, l.lokasi, men.nama AS \"mentor?\", a.templat_la AS \"templat?\",\n                  EXTRACT(DAY FROM p.tanggal_mulai)::int AS \"hari_mulai!\",\n                  EXTRACT(MONTH FROM p.tanggal_mulai)::int AS \"bulan_mulai!\",\n                  EXTRACT(YEAR FROM p.tanggal_mulai)::int AS \"tahun_mulai!\",\n                  EXTRACT(DAY FROM p.tanggal_selesai)::int AS \"hari_selesai?\",\n                  EXTRACT(MONTH FROM p.tanggal_selesai)::int AS \"bulan_selesai?\",\n                  EXTRACT(YEAR FROM p.tanggal_selesai)::int AS \"tahun_selesai?\"\n           FROM penempatan p\n           JOIN berkas_immersion b ON b.id = p.berkas_id\n           JOIN mahasiswa_siakad ms ON ms.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = ms.prodi_id\n           JOIN program pg ON pg.id = b.program_id\n           JOIN skema sk ON sk.id = pg.skema_id\n           JOIN aturan_skema a ON a.id = pg.aturan_skema_id\n           JOIN periode per ON per.id = b.periode_id\n           JOIN lowongan l ON l.id = p.lowongan_id\n           JOIN mitra m ON m.id = l.mitra_id\n           LEFT JOIN pengguna men ON men.id = p.mentor_id\n           WHERE p.id = $1",
+  "query": "SELECT b.id AS berkas_id, ms.nama AS mahasiswa, ms.nim, ms.prodi_id, ms.pengguna_id AS \"mahasiswa_pengguna_id?\",\n                  pr.nama AS prodi, pg.skema_id, sk.nama AS skema, per.nama AS periode,\n                  m.nama AS mitra, l.judul, l.lokasi, l.jadwal_kerja AS \"jadwal_kerja?\", men.nama AS \"mentor?\", a.templat_la AS \"templat?\",\n                  EXTRACT(DAY FROM p.tanggal_mulai)::int AS \"hari_mulai!\",\n                  EXTRACT(MONTH FROM p.tanggal_mulai)::int AS \"bulan_mulai!\",\n                  EXTRACT(YEAR FROM p.tanggal_mulai)::int AS \"tahun_mulai!\",\n                  EXTRACT(DAY FROM p.tanggal_selesai)::int AS \"hari_selesai?\",\n                  EXTRACT(MONTH FROM p.tanggal_selesai)::int AS \"bulan_selesai?\",\n                  EXTRACT(YEAR FROM p.tanggal_selesai)::int AS \"tahun_selesai?\"\n           FROM penempatan p\n           JOIN berkas_immersion b ON b.id = p.berkas_id\n           JOIN mahasiswa_siakad ms ON ms.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = ms.prodi_id\n           JOIN program pg ON pg.id = b.program_id\n           JOIN skema sk ON sk.id = pg.skema_id\n           JOIN aturan_skema a ON a.id = pg.aturan_skema_id\n           JOIN periode per ON per.id = b.periode_id\n           JOIN lowongan l ON l.id = p.lowongan_id\n           JOIN mitra m ON m.id = l.mitra_id\n           LEFT JOIN pengguna men ON men.id = p.mentor_id\n           WHERE p.id = $1",
   "describe": {
     "columns": [
       {
@@ -65,41 +65,46 @@
       },
       {
         "ordinal": 12,
+        "name": "jadwal_kerja?",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 13,
         "name": "mentor?",
         "type_info": "Text"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "templat?",
         "type_info": "Text"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "hari_mulai!",
         "type_info": "Int4"
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "bulan_mulai!",
         "type_info": "Int4"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "tahun_mulai!",
         "type_info": "Int4"
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "hari_selesai?",
         "type_info": "Int4"
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "bulan_selesai?",
         "type_info": "Int4"
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "tahun_selesai?",
         "type_info": "Int4"
       }
@@ -122,6 +127,7 @@
       false,
       false,
       true,
+      true,
       false,
       true,
       null,
@@ -132,5 +138,5 @@
       null
     ]
   },
-  "hash": "f6723067899b34e255d6df8b15658f04ef2a70c8aba8e83f18e17a6f0f19103f"
+  "hash": "58a189c660139909874b7a7b37a4f98ff528914a5b596e2642ff0c679404c186"
 }

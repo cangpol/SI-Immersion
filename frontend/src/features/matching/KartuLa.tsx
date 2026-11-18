@@ -26,6 +26,7 @@ function DialogTandaTangan({ berkasId, la, onTutup }: { berkasId: string; la: Ve
   const { tampilkan } = useToast();
   const mahasiswa = la.giliran === "mahasiswa";
   const [setuju, setSetuju] = useState(false);
+  const [setujuLokasi, setSetujuLokasi] = useState(false);
   const [galatLokal, setGalatLokal] = useState<string>();
 
   return (
@@ -45,11 +46,15 @@ function DialogTandaTangan({ berkasId, la, onTutup }: { berkasId: string; la: Ve
           setGalatLokal("Centang persetujuan pemrosesan data pribadi terlebih dahulu. Tanpa persetujuan itu Learning Agreement tidak dapat ditandatangani.");
           return;
         }
+        if (mahasiswa && !setujuLokasi) {
+          setGalatLokal("Centang persetujuan lokasi terlebih dahulu. Tanpa persetujuan itu Anda tidak bisa absen, dan Learning Agreement tidak dapat ditandatangani.");
+          return;
+        }
         setGalatLokal(undefined);
         // mutateAsync: sesudah tanda tangan data dimuat ulang dan dialog ini bisa terlepas lebih dulu; callback pada
         // mutate() ikut hilang saat itu, sedangkan lanjutan promise tetap berjalan. Galat tampil lewat status mutasi.
         tandatangani
-          .mutateAsync({ laId: la.id, setujuDataPribadi: mahasiswa ? true : undefined })
+          .mutateAsync({ laId: la.id, setujuDataPribadi: mahasiswa ? true : undefined, setujuLokasi: mahasiswa ? true : undefined })
           .then(() => {
             tampilkan({ judul: "Learning Agreement ditandatangani", pesan: "Tanda tangan Anda sudah tercatat." });
             onTutup();
@@ -58,12 +63,20 @@ function DialogTandaTangan({ berkasId, la, onTutup }: { berkasId: string; la: Ve
       }}
     >
       {mahasiswa && (
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface p-3 text-sm text-text">
-          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} />
-          <span>
-            Saya menyetujui pemrosesan data pribadi saya selama Immersion, termasuk lokasi saat absen dan data kegiatan, sesuai UU Pelindungan Data Pribadi (UU 27/2022).
-          </span>
-        </label>
+        <>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface p-3 text-sm text-text">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} />
+            <span>
+              Saya menyetujui pemrosesan data pribadi saya selama Immersion, termasuk data kegiatan dan foto presensi, sesuai UU Pelindungan Data Pribadi (UU 27/2022).
+            </span>
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface p-3 text-sm text-text">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={setujuLokasi} onChange={(e) => setSetujuLokasi(e.target.checked)} />
+            <span>
+              Saya menyetujui lokasi saya diambil hanya saat saya menekan tombol absen. Lokasi tidak dilacak terus-menerus.
+            </span>
+          </label>
+        </>
       )}
     </DialogForm>
   );

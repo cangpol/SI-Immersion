@@ -1385,6 +1385,8 @@ export interface components {
         };
         BodyBuatLowongan: {
             deskripsi?: string | null;
+            /** @description Hari dan jam kerja WIB; kosongkan (null) bila belum ditetapkan. */
+            jadwal_kerja?: components["schemas"]["SlotJadwal"][] | null;
             judul: string;
             kompetensi?: string | null;
             /** Format: int32 */
@@ -1505,6 +1507,11 @@ export interface components {
         BodyTandaTangan: {
             /** @description Wajib benar bagi mahasiswa: persetujuan pemrosesan data pribadi (UU 27/2022). Diabaikan peran lain. */
             setuju_data_pribadi?: boolean | null;
+            /**
+             * @description Wajib benar bagi mahasiswa: persetujuan mengambil lokasi saat tombol absen ditekan, tidak dilacak terus-menerus
+             *     (UU 27/2022). Diabaikan peran lain.
+             */
+            setuju_lokasi?: boolean | null;
         };
         BodyTitik: {
             /**
@@ -1526,6 +1533,8 @@ export interface components {
         };
         BodyUbahLowongan: {
             deskripsi?: string | null;
+            /** @description Hari dan jam kerja WIB; null menghapus jadwal. */
+            jadwal_kerja?: components["schemas"]["SlotJadwal"][] | null;
             judul: string;
             kompetensi?: string | null;
             /** Format: int32 */
@@ -1690,6 +1699,11 @@ export interface components {
             deskripsi?: string | null;
             /** Format: uuid */
             id: string;
+            /**
+             * @description Hari dan jam kerja (WIB) tempat mahasiswa boleh absen; kosong bila belum ditetapkan. Disalin beku ke
+             *     Learning Agreement saat LA dibuat.
+             */
+            jadwal_kerja?: components["schemas"]["SlotJadwal"][] | null;
             judul: string;
             kompetensi?: string | null;
             /** Format: int32 */
@@ -2276,6 +2290,18 @@ export interface components {
             id: string;
             jenis: string;
             nama: string;
+        };
+        /** @description Satu rentang kerja pada satu hari. Satu hari boleh punya beberapa rentang (mis. dipisah istirahat). */
+        SlotJadwal: {
+            /**
+             * Format: int32
+             * @description 1 = Senin sampai 7 = Minggu.
+             */
+            hari: number;
+            /** @description Jam mulai WIB, `HH:MM` 24 jam. */
+            mulai: string;
+            /** @description Jam selesai WIB, `HH:MM` 24 jam; harus sesudah jam mulai pada hari yang sama. */
+            selesai: string;
         };
         SlotLaporan: {
             alasan_kembali?: string | null;
