@@ -80,6 +80,17 @@ pub fn jarak_haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     2.0 * RADIUS_BUMI_M * a.sqrt().min(1.0).asin()
 }
 
+/// Sebab "Di luar titik" dari data yang tersimpan. `None` berarti sesuai titik. Radius dibaca dari titik atau lokasi
+/// izin yang dipakai; kosong bila tidak ada pembanding. Dipakai saat menilai dan saat menampilkan riwayat.
+pub fn sebab_dari(jarak_m: Option<f64>, radius_m: Option<i32>, akurasi_m: f64) -> Option<Sebab> {
+    match (jarak_m, radius_m) {
+        (Some(j), Some(r)) if j > f64::from(r) => Some(Sebab::DiLuarRadius),
+        (Some(_), Some(_)) if akurasi_m > AMBANG_AKURASI_M => Some(Sebab::GpsLemah),
+        (Some(_), Some(_)) => None,
+        _ => Some(Sebab::TanpaTitik),
+    }
+}
+
 /// Menilai satu absen terhadap kumpulan titik. Titik terdekat (bukan titik pertama) yang dibandingkan. Batas radius
 /// dan batas akurasi bersifat inklusif: tepat di radius atau tepat di 50 m masih sesuai.
 pub fn nilai(titik: &[TitikBanding], latitude: f64, longitude: f64, akurasi_m: f64) -> Penilaian {
@@ -100,13 +111,7 @@ pub fn nilai(titik: &[TitikBanding], latitude: f64, longitude: f64, akurasi_m: f
             sebab: Some(Sebab::TanpaTitik),
         };
     };
-    let sebab = if jarak > f64::from(t.radius_m) {
-        Some(Sebab::DiLuarRadius)
-    } else if akurasi_m > AMBANG_AKURASI_M {
-        Some(Sebab::GpsLemah)
-    } else {
-        None
-    };
+    let sebab = sebab_dari(Some(jarak), Some(t.radius_m), akurasi_m);
     Penilaian {
         hasil: if sebab.is_none() {
             HasilPresensi::SesuaiTitik

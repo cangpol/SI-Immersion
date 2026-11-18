@@ -31,7 +31,7 @@ pub const MAKS_CPL: usize = 20;
 
 /// Peran yang boleh MEMBACA logbook sebuah berkas (cakupannya tetap diperiksa per berkas). PIC Mitra, Dekan, dan
 /// peran lain tidak ikut: refleksi mahasiswa adalah data pribadi yang hanya perlu bagi pemeriksa dan pengelola.
-const PERAN_PEMBACA: &[Peran] = &[
+pub(crate) const PERAN_PEMBACA: &[Peran] = &[
     Peran::Mahasiswa,
     Peran::DosenPembimbing,
     Peran::MentorMitra,

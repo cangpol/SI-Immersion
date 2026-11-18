@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, to_char(p.tanggal, 'YYYY-MM-DD') AS \"tanggal!\", p.jenis::text AS \"jenis!\",\n                  to_char(p.waktu AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') AS \"jam!\",\n                  p.hasil::text AS \"hasil!\", p.konfirmasi::text AS \"konfirmasi!\",\n                  p.jarak_m::float8 AS \"jarak_m?\", p.akurasi_m::float8 AS \"akurasi_m!\",\n                  COALESCE(t.radius_m, i.radius_m) AS \"radius?\", p.izin_id IS NOT NULL AS \"izin!\",\n                  p.foto_dihapus_pada IS NULL AS \"foto!\", p.alasan\n           FROM presensi p\n           LEFT JOIN titik_absen t ON t.id = p.titik_id\n           LEFT JOIN izin_presensi i ON i.id = p.izin_id\n           WHERE p.berkas_id = $1 AND p.tanggal >= $2 AND p.tanggal < $3\n           ORDER BY p.tanggal, p.waktu",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "tanggal!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "jam!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "hasil!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "konfirmasi!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "jarak_m?",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "akurasi_m!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "radius?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "izin!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "foto!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "alasan",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "e129936d23948e1597bb4e3adc44a7defa788d8d249fab225161bb64c68bc225"
+}

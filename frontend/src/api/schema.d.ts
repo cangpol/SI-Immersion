@@ -1118,6 +1118,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presensi/berkas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kalender kehadiran satu bulan: presensi, izin, jadwal kerja, dan (untuk mahasiswa pemilik) keadaan absen hari ini. */
+        get: operations["presensi_daftar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presensi/berkas/{id}/absen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mahasiswa pemilik berkas absen masuk atau pulang dengan foto dari kamera, koordinat, dan akurasi. Tanggal dan jam
+         *     dicatat dari jam server; apa pun yang dikirim klien soal waktu diabaikan. Di luar titik tetap tercatat dan menunggu
+         *     konfirmasi Mentor.
+         */
+        post: operations["presensi_absen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presensi/{id}/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tautan unduh foto presensi (5 menit), hanya untuk Mentor, Dosen Pembimbing, dan Biro Immersion dalam cakupannya.
+         *     Pembukaan dicatat di audit. Foto yang sudah melewati masa simpan dijawab 410.
+         */
+        get: operations["presensi_foto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/program": {
         parameters: {
             query?: never;
@@ -1618,6 +1676,17 @@ export interface components {
         DaftarPaket: {
             paket: components["schemas"]["RingkasanPaket"][];
         };
+        DaftarPresensi: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** @description Bulan yang ditampilkan, `YYYY-MM` (WIB). */
+            bulan: string;
+            hari_ini?: null | components["schemas"]["HariIni"];
+            izin: components["schemas"]["IzinDto"][];
+            /** @description Jadwal kerja pada Learning Agreement yang berlaku. */
+            jadwal_kerja?: components["schemas"]["SlotJadwal"][] | null;
+            presensi: components["schemas"]["PresensiDto"][];
+        };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
             /** @description Waktu sinkron SIAKAD terakhir (WIB), `YYYY-MM-DDTHH:MM:SS`. */
@@ -1843,6 +1912,18 @@ export interface components {
             /** Format: int64 */
             ukuran: number;
         };
+        /** @description Keadaan absen hari ini, dihitung server dengan aturan yang sama seperti saat absen. Hanya untuk mahasiswa pemilik. */
+        HariIni: {
+            /** @description Penjelasan mengapa belum bisa absen (cara memperbaikinya), bila ada. */
+            alasan?: string | null;
+            bisa_masuk: boolean;
+            bisa_pulang: boolean;
+            dalam_jam_kerja: boolean;
+            jadwal_hari_ini: string;
+            sudah_masuk: boolean;
+            sudah_pulang: boolean;
+            tanggal: string;
+        };
         HasilAmandemen: {
             /** Format: uuid */
             la_id: string;
@@ -1915,6 +1996,18 @@ export interface components {
             /** @description Alasan dan tujuan mengikuti Immersion. */
             motivasi?: string | null;
         };
+        IzinDto: {
+            alasan?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `lokasi_lain`, `sakit`, atau `izin`. */
+            jenis: string;
+            keterangan: string;
+            lokasi_nama?: string | null;
+            /** @description `diajukan`, `disetujui`, atau `ditolak`. */
+            status: string;
+            tanggal: string;
+        };
         /** @enum {string} */
         JenisGate: "eligibility" | "placement";
         JenisLaporan: {
@@ -1923,6 +2016,8 @@ export interface components {
         };
         /** @enum {string} */
         JenisMitra: "industri" | "lembaga_riset" | "desa" | "inkubator";
+        /** @enum {string} */
+        JenisPresensi: "masuk" | "pulang";
         JumlahPerStatus: {
             /** Format: int64 */
             jumlah: number;
@@ -2143,6 +2238,34 @@ export interface components {
              */
             tersedia: components["schemas"]["LowonganPilihan"][];
         };
+        PresensiDto: {
+            /** Format: double */
+            akurasi_m: number;
+            /** @description Alasan penolakan Mentor. */
+            alasan?: string | null;
+            /** @description Foto masih tersimpan (dihapus otomatis setelah masa simpan). */
+            foto_tersedia: boolean;
+            /** @description `sesuai_titik` atau `di_luar_titik`. */
+            hasil: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Jam WIB menurut server, `HH:MM`. */
+            jam: string;
+            /**
+             * Format: double
+             * @description Jarak ke titik terdekat (meter), kosong bila tidak ada pembanding.
+             */
+            jarak_m?: number | null;
+            /** @description `masuk` atau `pulang`. */
+            jenis: string;
+            /** @description `tidak_perlu`, `menunggu`, `dikonfirmasi`, atau `ditolak`. */
+            konfirmasi: string;
+            /** @description Pembandingnya lokasi dari Izin Lokasi Lain yang disetujui, bukan titik absen. */
+            memakai_izin_lokasi: boolean;
+            sebab?: null | components["schemas"]["Sebab"];
+            /** @description Tanggal WIB menurut server, `YYYY-MM-DD`. */
+            tanggal: string;
+        };
         ProfilMahasiswa: components["schemas"]["DataAkademik"] & {
             nama: string;
             nim: string;
@@ -2285,6 +2408,11 @@ export interface components {
             peran: components["schemas"]["PeranBerlaku"][];
             tipe: string;
         };
+        /**
+         * @description Mengapa sebuah absen dinilai "Di luar titik". Dipakai untuk menjelaskan kepada mahasiswa dan Mentor.
+         * @enum {string}
+         */
+        Sebab: "tanpa_titik" | "gps_lemah" | "di_luar_radius";
         SkemaDto: {
             /** Format: uuid */
             id: string;
@@ -6191,6 +6319,233 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_daftar: {
+        parameters: {
+            query?: {
+                /** @description `YYYY-MM`; bawaannya bulan ini (WIB). */
+                bulan?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarPresensi"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bulan tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_absen: {
+        parameters: {
+            query: {
+                /** @description `masuk` atau `pulang`. */
+                jenis: components["schemas"]["JenisPresensi"];
+                /** @description Garis lintang dari geolocation perangkat, -90 sampai 90. */
+                latitude: number;
+                /** @description Garis bujur dari geolocation perangkat, -180 sampai 180. */
+                longitude: number;
+                /** @description Akurasi GPS (meter) dari geolocation perangkat. */
+                akurasi_m: number;
+            };
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Foto JPEG atau PNG dari kamera */
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresensiDto"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar jam kerja, LA belum berlaku, sudah absen, atau ada izin hari ini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Foto atau koordinat tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_foto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID presensi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TautanUnduh"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran atau cakupan tidak berhak melihat foto */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Presensi tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Foto sudah dihapus setelah masa simpan */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

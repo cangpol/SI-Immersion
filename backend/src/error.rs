@@ -24,10 +24,14 @@ pub enum GalatApi {
     BelumMasuk,
     KredensialSalah,
     OtpSalah,
-    AkunTerkunci { menit: i64 },
+    AkunTerkunci {
+        menit: i64,
+    },
     CsrfTidakValid,
     Dilarang(String),
     TidakDitemukan(String),
+    /// Data pernah ada tetapi sudah dihapus dengan sengaja (mis. foto presensi setelah masa simpan).
+    SudahDihapus(String),
     MetodeTidakDiizinkan,
     Konflik(String),
     UrutanTidakSah(String),
@@ -51,6 +55,7 @@ impl GalatApi {
                 StatusCode::FORBIDDEN
             }
             Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
+            Self::SudahDihapus(_) => StatusCode::GONE,
             Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
             Self::Konflik(_) | Self::UrutanTidakSah(_) | Self::AksiTidakTersedia(_) => {
                 StatusCode::CONFLICT
@@ -76,6 +81,7 @@ impl GalatApi {
             Self::CsrfTidakValid => "csrf_tidak_valid",
             Self::Dilarang(_) => "dilarang",
             Self::TidakDitemukan(_) => "tidak_ditemukan",
+            Self::SudahDihapus(_) => "sudah_dihapus",
             Self::MetodeTidakDiizinkan => "metode_tidak_diizinkan",
             Self::Konflik(_) => "konflik",
             Self::UrutanTidakSah(_) => "urutan_tidak_sah",
@@ -93,7 +99,7 @@ impl GalatApi {
 
     pub fn pesan(&self) -> String {
         match self {
-            Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::Konflik(p)
+            Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::SudahDihapus(p) | Self::Konflik(p)
             | Self::DataTidakValid(p) | Self::UrutanTidakSah(p) | Self::AksiTidakTersedia(p) => p.clone(),
             Self::PrasyaratBelumTerpenuhi(daftar) => format!(
                 "Syarat belum terpenuhi: {}. Lengkapi syarat tersebut lalu ajukan kembali.",

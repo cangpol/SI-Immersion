@@ -86,6 +86,17 @@ pub fn dalam_jam_kerja(jadwal: &[SlotJadwal], waktu: DateTime<Utc>) -> bool {
     })
 }
 
+/// Ringkasan jam kerja satu hari untuk pesan galat, mis. `08:00-12:00, 13:00-17:00`; kosong bila bukan hari kerja.
+pub fn ringkas_hari(jadwal: &[SlotJadwal], hari: u8) -> String {
+    let mut rentang: Vec<&SlotJadwal> = jadwal.iter().filter(|s| s.hari == hari).collect();
+    rentang.sort_by(|a, b| a.mulai.cmp(&b.mulai));
+    rentang
+        .iter()
+        .map(|s| format!("{}-{}", s.mulai, s.selesai))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Apakah hari WIB tersebut hari kerja menurut jadwal.
 pub fn hari_kerja(jadwal: &[SlotJadwal], tanggal: NaiveDate) -> bool {
     let hari = u8::try_from(tanggal.weekday().number_from_monday()).unwrap_or(1);

@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, jenis::text AS \"jenis!\", to_char(tanggal, 'YYYY-MM-DD') AS \"tanggal!\",\n                  status::text AS \"status!\", keterangan, lokasi_nama, alasan\n           FROM izin_presensi WHERE berkas_id = $1 AND tanggal >= $2 AND tanggal < $3\n           ORDER BY tanggal, diajukan_pada",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "tanggal!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "keterangan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "lokasi_nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "alasan",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "076170c1f94cc808e3c558d2aca611001a130b4aee6ee7771e17294df3da637f"
+}

@@ -181,7 +181,7 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Antrean pemeriksa** (irisan E): Mentor dan Dosen membuka `/modul/pelaksanaan` (daftar tugas gabungan, terlama dulu, badge tahap 7/10/14 hari) lalu halaman tinjauan hanya-baca (`/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu` dan `.../laporan/:berkasId/:laporanId`); tombol aksi mengikuti flag `boleh_*` dari server. e2e spek 07 menjalankan rantai penuh. **Catatan**: belum ada fitur yang menunjuk Dosen Pembimbing pada berkas (spesifikasi: Kaprodi menunjuk); `seeds/e2e_m6.sql` menutup celah itu hanya di database e2e lewat trigger, dan menggeser tanggal mulai penempatan 14 hari agar ada minggu logbook.
 - **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
 
-## Presensi foto berlokasi (M6, irisan A)
+## Presensi foto berlokasi (M6, irisan A dan B)
 
 Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_presensi.sql` dan modul `modules/presensi/`.
 
@@ -189,6 +189,15 @@ Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_p
 - **Jadwal kerja**: PIC Mitra mengisi `jadwal_kerja` di lowongan (hari 1 sampai 7 dan jam `HH:MM`; kosong = belum ditetapkan). Nilainya disalin beku ke Learning Agreement saat LA dibuat; mengubah jadwal sesudahnya hanya lewat amandemen LA.
 - **Persetujuan lokasi** dicatat pada tanda tangan mahasiswa (`persetujuan_lokasi`), terpisah dari persetujuan data pribadi; keduanya wajib (422). Tanda tangan yang sudah ada tidak diubah: mahasiswa yang menandatangani sebelum migrasi ini harus menyetujui ulang lewat amandemen LA sebelum bisa absen.
 - **Tabel `presensi` dan `izin_presensi`** dijaga trigger: presensi tidak bisa diubah atau dihapus setelah terkirim (hanya keputusan Mentor sekali dari `menunggu`, dan penanda foto sudah dihapus sekali); izin hanya diputuskan sekali dari `diajukan`; satu presensi per jenis per hari, satu izin berlaku per hari.
+
+### Irisan B: absen, kalender, dan foto
+
+- `POST /api/presensi/berkas/{id}/absen?jenis=masuk|pulang&latitude=&longitude=&akurasi_m=`: isi permintaan berupa foto mentah (JPEG atau PNG saja, maksimal 5 MB). Hanya mahasiswa pemilik berkas; tidak ada absen atas nama dan tidak ada jalur lain. Tanggal dan jam hanya dari `now()` basis data; waktu apa pun dari klien (query, header) diabaikan.
+- Syarat (semuanya 409 dengan cara memperbaiki): berkas berjalan, penempatan aktif, LA berlaku dengan persetujuan lokasi dan jadwal kerja, dalam jam kerja (WIB), tidak ada izin sakit/izin hari itu, pulang hanya sesudah masuk, satu kali per jenis per hari.
+- Pembanding: lokasi Izin Lokasi Lain yang disetujui hari itu, selain itu titik absen yang sudah diverifikasi Staf Biro. "Di luar titik" tetap tercatat dan berstatus `menunggu` konfirmasi Mentor (irisan C).
+- `GET /api/presensi/berkas/{id}?bulan=YYYY-MM`: kalender bulan itu, jadwal kerja, dan keadaan tombol hari ini (hanya untuk pemilik). Pembaca: pemilik, Mentor, Dosen, Kaprodi, Staf Biro, Kepala Biro, dibatasi cakupan berkas.
+- `GET /api/presensi/{id}/foto`: tautan 5 menit hanya untuk Mentor, Dosen Pembimbing, dan Biro Immersion dalam cakupannya (Kaprodi dan pemilik tidak). Dicatat di audit; sesudah masa simpan dijawab 410.
+- Audit tidak memuat koordinat mentah; koordinat hanya ada pada baris presensi.
 
 ## Pemeriksaan sebelum komit
 
