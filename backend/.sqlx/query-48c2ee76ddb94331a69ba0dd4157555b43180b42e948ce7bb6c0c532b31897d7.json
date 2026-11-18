@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tanggal, uraian FROM logbook_kegiatan WHERE logbook_id = $1 ORDER BY tanggal",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tanggal",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 1,
+        "name": "uraian",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "48c2ee76ddb94331a69ba0dd4157555b43180b42e948ce7bb6c0c532b31897d7"
+}

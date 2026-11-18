@@ -49,7 +49,7 @@ pub fn rute_unggah(percaya_proxy: bool) -> Router<Status> {
 }
 
 /// Jenis berkas dari isinya. Hanya PDF, PNG, dan JPEG.
-fn jenis_dari_isi(isi: &[u8]) -> Option<(&'static str, &'static str)> {
+pub(crate) fn jenis_dari_isi(isi: &[u8]) -> Option<(&'static str, &'static str)> {
     if isi.starts_with(b"%PDF-") {
         Some(("application/pdf", "pdf"))
     } else if isi.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
@@ -62,7 +62,7 @@ fn jenis_dari_isi(isi: &[u8]) -> Option<(&'static str, &'static str)> {
 }
 
 /// Nama untuk ditampilkan: tanpa path dan karakter kontrol, paling banyak 150 karakter.
-fn nama_tampil(mentah: Option<&str>, bawaan: &str) -> String {
+pub(crate) fn nama_tampil(mentah: Option<&str>, bawaan: &str) -> String {
     let nama: String = mentah
         .and_then(|n| n.rsplit(['/', '\\']).next())
         .unwrap_or("")
@@ -79,7 +79,7 @@ fn nama_tampil(mentah: Option<&str>, bawaan: &str) -> String {
 }
 
 /// Nama untuk header unduhan: hanya ASCII aman.
-fn nama_unduh(nama: &str) -> String {
+pub(crate) fn nama_unduh(nama: &str) -> String {
     nama.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ' ') {

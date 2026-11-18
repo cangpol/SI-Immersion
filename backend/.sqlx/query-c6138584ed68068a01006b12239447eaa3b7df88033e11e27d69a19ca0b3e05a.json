@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, tanggal_mulai, tanggal_selesai FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "tanggal_mulai",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "tanggal_selesai",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c6138584ed68068a01006b12239447eaa3b7df88033e11e27d69a19ca0b3e05a"
+}

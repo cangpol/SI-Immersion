@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, nama_asli, jenis_isi, ukuran_byte FROM logbook_bukti WHERE logbook_id = $1 ORDER BY dibuat_pada",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama_asli",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "jenis_isi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "ukuran_byte",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0744e489d82febab04d28a8874b182366b8537c9fdb6bd1398a3b4a8e9c19b4d"
+}

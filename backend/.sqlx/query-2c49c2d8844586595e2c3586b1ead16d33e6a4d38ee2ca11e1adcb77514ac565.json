@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH pe AS (\n               SELECT tanggal_mulai, tanggal_selesai FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'\n           ), hari AS (\n               SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date AS d\n           ), rentang AS (\n               SELECT generate_series(\n                          date_trunc('week', pe.tanggal_mulai::timestamp),\n                          date_trunc('week', LEAST(COALESCE(pe.tanggal_selesai, hari.d), hari.d)::timestamp),\n                          interval '7 days')::date AS minggu\n               FROM pe, hari\n           ), semua AS (\n               SELECT minggu FROM rentang UNION SELECT minggu_mulai FROM logbook WHERE berkas_id = $1\n           )\n           SELECT s.minggu AS \"minggu!\", l.id AS \"logbook_id?\",\n                  COALESCE(l.status::text, 'belum_diisi') AS \"status!\",\n                  (SELECT count(*) FROM logbook_kegiatan k WHERE k.logbook_id = l.id)::int AS \"hari!\",\n                  to_char(((s.minggu + 8)::timestamp AT TIME ZONE 'Asia/Jakarta' - interval '1 second') AT TIME ZONE 'UTC',\n                          'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"tenggat!\",\n                  (COALESCE(l.pertama_diajukan_pada, now())\n                       > ((s.minggu + 8)::timestamp AT TIME ZONE 'Asia/Jakarta' - interval '1 second')) AS \"terlambat!\"\n           FROM semua s LEFT JOIN logbook l ON l.berkas_id = $1 AND l.minggu_mulai = s.minggu\n           ORDER BY s.minggu DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "minggu!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 1,
+        "name": "logbook_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "hari!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "tenggat!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "terlambat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2c49c2d8844586595e2c3586b1ead16d33e6a4d38ee2ca11e1adcb77514ac565"
+}

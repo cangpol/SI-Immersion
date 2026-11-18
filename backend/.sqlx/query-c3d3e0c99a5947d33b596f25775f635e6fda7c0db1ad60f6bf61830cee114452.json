@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO logbook_kegiatan (logbook_id, tanggal, uraian) VALUES ($1, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c3d3e0c99a5947d33b596f25775f635e6fda7c0db1ad60f6bf61830cee114452"
+}

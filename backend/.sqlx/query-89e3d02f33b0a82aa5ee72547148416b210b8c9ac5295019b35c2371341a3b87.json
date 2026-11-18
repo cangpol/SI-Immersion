@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.berkas_id, b.kunci_objek, b.nama_asli FROM logbook_bukti b JOIN logbook l ON l.id = b.logbook_id WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kunci_objek",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama_asli",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "89e3d02f33b0a82aa5ee72547148416b210b8c9ac5295019b35c2371341a3b87"
+}

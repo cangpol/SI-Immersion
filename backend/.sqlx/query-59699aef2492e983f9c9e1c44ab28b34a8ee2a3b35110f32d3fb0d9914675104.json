@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_char(x.tenggat AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"tenggat!\",\n                  (COALESCE($2::timestamptz, now()) > x.tenggat) AS \"terlambat!\"\n           FROM (SELECT (($1::date + 8)::timestamp AT TIME ZONE 'Asia/Jakarta') - interval '1 second' AS tenggat) x",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tenggat!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "terlambat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "59699aef2492e983f9c9e1c44ab28b34a8ee2a3b35110f32d3fb0d9914675104"
+}

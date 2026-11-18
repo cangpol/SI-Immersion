@@ -44,6 +44,7 @@ use crate::{
             self, lowongan, pks as pks_mitra, AksiMitra, BodyAksiMitra, BodyProfil, BodyUndang,
             DetailMitra, HalamanMitra, HasilUndang, JenisMitra, RingkasanMitra,
         },
+        pelaksanaan::{self, bukti as bukti_log, logbook as logb},
         program::{
             self, aturan as aturan_skema, AturanDto, BodyKuota, BodyPeriode, BodyProgramBaru,
             PeriodeDto, ProgramDto, SkemaDto,
@@ -141,6 +142,13 @@ impl Status {
         konf::lihat,
         konf::ubah,
         inbox::inbox,
+        logb::daftar,
+        logb::detail,
+        logb::simpan,
+        logb::aksi,
+        bukti_log::unggah,
+        bukti_log::unduh,
+        bukti_log::hapus,
         mitra::daftar,
         mitra::undang,
         mitra::lihat,
@@ -241,6 +249,16 @@ impl Status {
         konf::KonfigurasiGate,
         konf::DaftarKonfigurasiGate,
         konf::BodyKonfigurasiGate,
+        logb::StatusLogbook,
+        logb::MingguLogbook,
+        logb::DaftarLogbook,
+        logb::KegiatanHarian,
+        logb::BuktiLogbook,
+        logb::PilihanCpl,
+        logb::DetailLogbook,
+        logb::BodyLogbook,
+        logb::AksiLogbook,
+        logb::BodyAksiLogbook,
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
@@ -312,6 +330,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(inbox::rute())
         .merge(matching::rute())
         .merge(gate::rute())
+        .merge(pelaksanaan::rute())
         .merge(program::rute())
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))
@@ -320,6 +339,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
     let router = Router::new()
         .merge(umum)
         .merge(berkas::dokumen::rute_unggah(konfig.percaya_proxy))
+        .merge(pelaksanaan::bukti::rute_unggah(konfig.percaya_proxy))
         .fallback(tidak_ditemukan)
         .with_state(status.clone());
 

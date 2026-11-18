@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM logbook_cpl WHERE logbook_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe46832b92e5e3f2b899ba9594deee7cf5b09f4ead3ab94a537ca5eaf4b59a44"
+}

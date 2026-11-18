@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE logbook SET status = 'diajukan', diajukan_pada = now(),\n                        pertama_diajukan_pada = COALESCE(pertama_diajukan_pada, now()),\n                        status_sejak = now(), versi = versi + 1, diperbarui_pada = now()\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ac5a2a30525cf6c68a9b937502c52e0a4cb2424fd4e57d550f03f4c0b5904f89"
+}

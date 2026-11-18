@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM logbook_kegiatan WHERE logbook_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a7004a5f414743aa995709f4080abbbfe75f2b63ddf26fbd143d575d1db1d63"
+}
