@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.aksi, r.dari_status, r.ke_status, p.nama AS \"pelaku?\", r.alasan,\n                  to_char(r.waktu AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"waktu!\"\n           FROM riwayat_status r LEFT JOIN pengguna p ON p.id = r.pelaku_id\n           WHERE r.entitas = 'kasus' AND r.entitas_id = $1\n           ORDER BY r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aksi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "dari_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "ke_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "pelaku?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "alasan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "waktu!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "ce62c5dc6c810753e95cf6e59d62b7420fa650e1c69474828fd726d3bfb8a04d"
+}

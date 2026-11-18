@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kasus SET status = 'ditutup', status_sejak = now(),\n                        tindakan = CASE WHEN tindakan IS NULL OR btrim(tindakan) = '' THEN $2 ELSE tindakan || E'\n' || $2 END\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b4aa9cf2aa5754eab1e540af09ae1720476f81cf409f44f32222fde7828343d"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO kasus (berkas_id, jenis, judul, uraian, dibuka_oleh)\n         VALUES ($1, $2::text::jenis_kasus, $3, $4, $5) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "072b6a53da998e1f0fedeec9baf1b3c69ed1fe74b04717d9bb91e2d21f13a736"
+}

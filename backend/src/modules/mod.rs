@@ -4,6 +4,7 @@ pub mod inbox;
 pub mod kesehatan;
 pub mod matching;
 pub mod mitra;
+pub mod monitoring;
 pub mod pelaksanaan;
 pub mod presensi;
 pub mod program;

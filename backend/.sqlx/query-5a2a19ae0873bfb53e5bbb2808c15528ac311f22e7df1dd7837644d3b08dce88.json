@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id, k.berkas_id, m.nama AS mahasiswa, m.nim, k.jenis::text AS \"jenis!\",\n                  k.tingkat, k.status::text AS \"status!\", k.judul, k.uraian, k.dibuka_oleh,\n                  po.nama AS \"dibuka_oleh_nama?\",\n                  to_char(k.dibuka_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"dibuka_pada!\",\n                  k.penanggung_jawab_id, pj.nama AS \"penanggung_jawab_nama?\",\n                  k.membuka_intervensi, k.tindakan,\n                  to_char(k.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  b.status::text AS \"status_berkas!\"\n           FROM kasus k\n           JOIN berkas_immersion b ON b.id = k.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           LEFT JOIN pengguna po ON po.id = k.dibuka_oleh\n           LEFT JOIN pengguna pj ON pj.id = k.penanggung_jawab_id\n           WHERE ($1::text IS NULL AND k.status <> 'ditutup' OR k.status::text = $1)\n             AND ($2::bool OR k.dibuka_oleh = $3 OR k.penanggung_jawab_id = $3\n                  OR m.pengguna_id = $3 OR d.pengguna_id = $3)\n           ORDER BY k.tingkat DESC, k.dibuka_pada ASC\n           LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "tingkat",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 6,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "uraian",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "dibuka_oleh",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "dibuka_oleh_nama?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "dibuka_pada!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "penanggung_jawab_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 13,
+        "name": "penanggung_jawab_nama?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "membuka_intervensi",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "tindakan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "status_sejak!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "status_berkas!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      false,
+      false,
+      true,
+      false,
+      null,
+      true,
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "5a2a19ae0873bfb53e5bbb2808c15528ac311f22e7df1dd7837644d3b08dce88"
+}

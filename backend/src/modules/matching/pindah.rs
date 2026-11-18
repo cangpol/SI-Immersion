@@ -5,7 +5,7 @@
 //! Endpoint publik sengaja tidak ada: tanpa kasus, siapa pun yang berperan akan bisa memindahkan mahasiswa
 //! "atas nama" pihak lain.
 
-use sqlx::{types::Uuid, PgPool};
+use sqlx::{types::Uuid, PgConnection, PgPool};
 
 use crate::{
     auth::{Pengguna, Peran},
@@ -47,6 +47,22 @@ pub async fn pindah_tempat(
     berkas_id: Uuid,
     alasan: &str,
 ) -> Result<HasilPindah, GalatApi> {
+    let mut tx = db.begin().await?;
+    let hasil = pindah_tempat_dalam(&mut tx, konteks, pengguna, kondisi, berkas_id, alasan).await?;
+    tx.commit().await?;
+    Ok(hasil)
+}
+
+/// Isi `pindah_tempat` di dalam transaksi milik pemanggil (modul Kasus menutup kasusnya di transaksi yang sama).
+/// Pemanggil yang melakukan commit; galat apa pun harus membatalkan transaksinya.
+pub async fn pindah_tempat_dalam(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    pengguna: &Pengguna,
+    kondisi: &str,
+    berkas_id: Uuid,
+    alasan: &str,
+) -> Result<HasilPindah, GalatApi> {
     let alasan = alasan.trim();
     if alasan.is_empty() {
         return Err(GalatApi::DataTidakValid(
@@ -55,11 +71,10 @@ pub async fn pindah_tempat(
     }
     let peran = peran_kasus(kondisi);
 
-    let mut tx = db.begin().await?;
     // Mesin status lebih dulu: status, peran, dan alasan diperiksa di sana (404, 409, 403, 422) sebelum data
     // modul ini disentuh. Berkas terkunci sejak langkah ini sampai commit.
     workflow::jalankan_aksi_dalam(
-        &mut tx,
+        &mut *tx,
         konteks,
         Pemicu::Kasus { pengguna, kondisi },
         berkas_id,
@@ -89,7 +104,7 @@ pub async fn pindah_tempat(
     .execute(&mut *tx)
     .await?;
     transisi::catat(
-        &mut tx,
+        &mut *tx,
         konteks,
         Perpindahan {
             entitas: "penempatan",
@@ -114,7 +129,7 @@ pub async fn pindah_tempat(
     for id in la_lama {
         let a = cari(LA, "berlaku", "arsipkan").ok_or(GalatApi::Internal)?;
         transisi::catat(
-            &mut tx,
+            &mut *tx,
             konteks,
             Perpindahan {
                 entitas: "learning_agreement",
@@ -148,7 +163,7 @@ pub async fn pindah_tempat(
         .execute(&mut *tx)
         .await?;
         transisi::catat(
-            &mut tx,
+            &mut *tx,
             konteks,
             Perpindahan {
                 entitas: "kandidat",
@@ -198,7 +213,7 @@ pub async fn pindah_tempat(
             .execute(&mut *tx)
             .await?;
             transisi::catat(
-                &mut tx,
+                &mut *tx,
                 konteks,
                 Perpindahan {
                     entitas: "lowongan",
@@ -229,7 +244,6 @@ pub async fn pindah_tempat(
     )
     .execute(&mut *tx)
     .await?;
-    tx.commit().await?;
 
     Ok(HasilPindah {
         penempatan_id: penempatan.id,

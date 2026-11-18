@@ -44,6 +44,7 @@ use crate::{
             self, lowongan, pks as pks_mitra, AksiMitra, BodyAksiMitra, BodyProfil, BodyUndang,
             DetailMitra, HalamanMitra, HasilUndang, JenisMitra, RingkasanMitra,
         },
+        monitoring::{self, kasus as ksus},
         pelaksanaan::{
             self, antrean as antr, bukti as bukti_log, laporan as lapor, logbook as logb,
         },
@@ -165,6 +166,11 @@ impl Status {
         izn::ajukan_bukti,
         izn::aksi,
         izn::bukti,
+        ksus::buka,
+        ksus::daftar,
+        ksus::detail,
+        ksus::calon_penanggung_jawab,
+        ksus::aksi,
         mitra::daftar,
         mitra::undang,
         mitra::lihat,
@@ -300,6 +306,14 @@ impl Status {
         izn::HasilKeputusanIzin,
         geografi::Sebab,
         presensi::jadwal::SlotJadwal,
+        ksus::JenisKasus,
+        ksus::AksiKasus,
+        ksus::Orang,
+        ksus::RiwayatKasus,
+        ksus::KasusDto,
+        ksus::DetailKasus,
+        ksus::BodyBukaKasus,
+        ksus::BodyAksiKasus,
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
@@ -373,6 +387,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(gate::rute())
         .merge(pelaksanaan::rute())
         .merge(presensi::rute())
+        .merge(monitoring::rute())
         .merge(program::rute())
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))

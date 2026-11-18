@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kasus SET status = 'ditangani', status_sejak = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f8d4375f98a7625cc63453f5b403fa166fc336d6cf4b30353e9f2767d2f812f"
+}

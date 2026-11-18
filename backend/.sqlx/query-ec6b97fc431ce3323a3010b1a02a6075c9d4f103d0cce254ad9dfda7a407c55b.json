@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE kasus SET status = 'ditriase', jenis = $2::text::jenis_kasus, penanggung_jawab_id = $3,\n                        membuka_intervensi = $4, status_sejak = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec6b97fc431ce3323a3010b1a02a6075c9d4f103d0cce254ad9dfda7a407c55b"
+}
