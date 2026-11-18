@@ -41,10 +41,10 @@ export function LencanaLaporan({ status, label }: { status: StatusLaporan; label
 }
 
 /** Penanda, bukan status: logbook atau laporan terlambat tetap bisa diisi. */
-export function LencanaTerlambat() {
+export function LencanaTerlambat({ label = "Terlambat" }: { label?: string }) {
   return (
     <Lencana ikon={Clock} nada="peringatan">
-      Terlambat
+      {label}
     </Lencana>
   );
 }

@@ -143,3 +143,50 @@ export function useUnduhLaporan() {
     },
   });
 }
+
+export type TugasPemeriksa = components["schemas"]["TugasPemeriksa"];
+
+/** Antrean Mentor dan Dosen: logbook dan laporan yang menunggu mereka (diturunkan server saat dibaca). */
+export function useAntrean(aktif: boolean) {
+  return useQuery({
+    queryKey: ["pelaksanaan", "antrean"],
+    enabled: aktif,
+    queryFn: async () => pastikan(await klien.GET("/api/pelaksanaan/antrean")),
+  });
+}
+
+export type AksiPemeriksaLogbook = "konfirmasi" | "validasi" | "kembalikan";
+export type AksiPemeriksaLaporan = "periksa" | "terima" | "kembalikan";
+
+/** Mentor mengonfirmasi atau Dosen memvalidasi; keduanya bisa mengembalikan dengan alasan. Server memutuskan sah atau tidaknya. */
+export function useAksiLogbookPemeriksa() {
+  const klienKueri = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, aksi, alasan }: { id: string; aksi: AksiPemeriksaLogbook; alasan?: string }) =>
+      pastikan(
+        await klien.POST("/api/pelaksanaan/logbook/{id}/aksi", {
+          params: { path: { id } },
+          body: { aksi, alasan: alasan ?? null },
+        }),
+      ),
+    onSuccess: async () => {
+      await klienKueri.invalidateQueries({ queryKey: ["pelaksanaan"] });
+    },
+  });
+}
+
+export function useAksiLaporanPemeriksa() {
+  const klienKueri = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, aksi, alasan }: { id: string; aksi: AksiPemeriksaLaporan; alasan?: string }) =>
+      pastikan(
+        await klien.POST("/api/pelaksanaan/laporan/{id}/aksi", {
+          params: { path: { id } },
+          body: { aksi, alasan: alasan ?? null },
+        }),
+      ),
+    onSuccess: async () => {
+      await klienKueri.invalidateQueries({ queryKey: ["pelaksanaan"] });
+    },
+  });
+}

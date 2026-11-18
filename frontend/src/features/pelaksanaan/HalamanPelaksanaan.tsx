@@ -9,6 +9,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { cn } from "../../lib/cn";
 import { pesanGalat } from "../../lib/galat";
 import { HalamanModul } from "../modul/HalamanModul";
+import { HalamanPemeriksa } from "./HalamanPemeriksa";
 import { TabLaporan } from "./TabLaporan";
 import { TabLogbook } from "./TabLogbook";
 
@@ -67,12 +68,14 @@ function HalamanMahasiswa() {
 }
 
 /**
- * Modul Pelaksanaan. Mahasiswa mengisi logbook dan mengunggah laporan di sini. Peran lain (Mentor, Dosen, Biro) tetap
- * melihat tempat sementara sampai antrean pemeriksa dibuka, supaya tidak ada jalur ganda.
+ * Modul Pelaksanaan. Mahasiswa mengisi logbook dan mengunggah laporan; Mentor Mitra dan Dosen Pembimbing memeriksa lewat antrean.
+ * Peran lain (Biro, Kaprodi, dan seterusnya) masih melihat tempat sementara, supaya tidak ada jalur ganda.
  */
 export function HalamanPelaksanaan() {
   const saya = useSaya();
   if (saya.isPending) return <p className="text-sm text-text-muted">Memuat…</p>;
   const mahasiswa = saya.data?.peran.some((p) => p.peran === "mahasiswa") ?? false;
-  return mahasiswa ? <HalamanMahasiswa /> : <HalamanModul kode="pelaksanaan" />;
+  const pemeriksa = saya.data?.peran.some((p) => p.peran === "mentor_mitra" || p.peran === "dosen_pembimbing") ?? false;
+  if (mahasiswa) return <HalamanMahasiswa />;
+  return pemeriksa ? <HalamanPemeriksa /> : <HalamanModul kode="pelaksanaan" />;
 }

@@ -16,6 +16,9 @@ export const AKUN = {
   wr: "wr@contoh.upitra.test",
   rektor: "rektor@contoh.upitra.test",
   mhs6: "mhs6@contoh.upitra.test", // TI, IPK 3,55 (e2e_m5.sql)
+  mentor: "mentor@mitra-a.contoh.test",
+  dosen: "dosen@contoh.upitra.test",
+  pic: "pic@mitra-a.contoh.test",
 } as const;
 
 export const NAMA = {
@@ -26,6 +29,9 @@ export const NAMA = {
 
 /** PDF minimal; server menentukan jenis dari isinya (magic bytes). */
 export const PDF = Buffer.from("%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n");
+
+/** PNG minimal (hanya tanda tangan berkas); server membaca jenis dari isinya. */
+export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 export type Sesi = { konteks: BrowserContext; halaman: Page };
 

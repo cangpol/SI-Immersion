@@ -6,7 +6,7 @@ import { pasangServer, tampilRute, SAYA_STAF, type PetaServer } from "../../test
 import { HalamanPelaksanaan } from "./HalamanPelaksanaan";
 
 const MHS = { ...SAYA_STAF, nama: "Ani Lestari", peran: [{ peran: "mahasiswa", cakupan: { jenis: "global" } }], menu: ["berkas", "pelaksanaan"] };
-const MENTOR = { ...SAYA_STAF, nama: "Mentor", peran: [{ peran: "mentor_mitra", cakupan: { jenis: "mitra", mitra_id: "m1" } }], menu: ["pelaksanaan"] };
+const BIRO = { ...SAYA_STAF, menu: ["berkas", "pelaksanaan"] };
 
 function minggu(ubah: Record<string, unknown> = {}) {
   return {
@@ -123,7 +123,7 @@ describe("Pelaksanaan: tab Logbook", () => {
   });
 
   it("peran lain tetap melihat tempat sementara, bukan form mahasiswa", async () => {
-    pasang(MENTOR);
+    pasang(BIRO);
     tampil();
     expect(await screen.findByText("Modul Pelaksanaan belum dibuka")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Logbook" })).not.toBeInTheDocument();

@@ -58,8 +58,8 @@ psql("postgres", ["-c", `DROP DATABASE IF EXISTS ${NAMA_DB} WITH (FORCE)`, "-c",
 console.log("[e2e] migrasi");
 execFileSync("sqlx", ["migrate", "run", "--database-url", migrator.toString()], { cwd: backend, stdio: "inherit" });
 
-console.log("[e2e] seed (dev.sql + e2e.sql + e2e_m5.sql)");
-for (const berkas of ["dev.sql", "e2e.sql", "e2e_m5.sql"]) {
+console.log("[e2e] seed (dev.sql + e2e.sql + e2e_m5.sql + e2e_m6.sql)");
+for (const berkas of ["dev.sql", "e2e.sql", "e2e_m5.sql", "e2e_m6.sql"]) {
   psql(NAMA_DB, [], readFileSync(resolve(backend, "seeds", berkas)));
 }
 
