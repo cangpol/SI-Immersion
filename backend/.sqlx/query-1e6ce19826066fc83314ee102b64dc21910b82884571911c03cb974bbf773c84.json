@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO laporan_dokumen (laporan_id, versi, kunci_objek, nama_asli, jenis_isi, ukuran_byte, sha256, diunggah_oleh)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e6ce19826066fc83314ee102b64dc21910b82884571911c03cb974bbf773c84"
+}

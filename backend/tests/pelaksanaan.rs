@@ -1230,9 +1230,9 @@ async fn antrean_pemeriksa_diturunkan_dan_ikut_pindah_saat_mentor_diganti(pool: 
     let (id, m) = diajukan(&d).await;
     let a = antrean(&d, &d.mentor).await.json();
     assert_eq!(a["total"], 1);
-    assert_eq!(a["tugas"][0]["logbook_id"], id.as_str());
+    assert_eq!(a["tugas"][0]["id"], id.as_str());
     assert_eq!(a["tugas"][0]["sebagai"], "mentor_mitra");
-    assert_eq!(a["tugas"][0]["minggu_mulai"], m.as_str());
+    assert_eq!(a["tugas"][0]["periode_mulai"], m.as_str());
     assert_eq!(a["tugas"][0]["tahap"], "normal");
     assert_eq!(a["tugas"][0]["umur_hari"], 0);
     assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0); // belum giliran Dosen
@@ -1287,12 +1287,583 @@ async fn antrean_pemeriksa_diturunkan_dan_ikut_pindah_saat_mentor_diganti(pool: 
 }
 
 async fn antrean(d: &Dunia, sesi: &Sesi) -> common::Respons {
+    panggil(&d.pool, "GET", "/api/pelaksanaan/antrean", sesi, None).await
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Irisan C: laporan berkala sesuai Aturan Skema.
+
+const PDF: &[u8] = b"%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n";
+
+/// Aturan Skema uji: logbook (dilewati), laporan dua mingguan, dan satu laporan akhir.
+async fn atur_laporan(d: &Dunia, jenis: Value) {
+    sqlx::query("UPDATE aturan_skema SET jenis_laporan = $1")
+        .bind(jenis)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+}
+
+async fn aturan_standar(d: &Dunia) {
+    atur_laporan(
+        d,
+        json!([
+            { "nama": "Logbook", "frekuensi": "mingguan" },
+            { "nama": "Laporan Progres", "frekuensi": "dua_mingguan" },
+            { "nama": "Laporan Akhir", "frekuensi": "sekali" }
+        ]),
+    )
+    .await;
+}
+
+async fn kirim_toko(d: &Dunia, req: Request<Body>) -> common::Respons {
+    kirim(
+        &bangun_router(status(&d.pool, &[]).dengan_penyimpanan(d.toko.clone())),
+        req,
+    )
+    .await
+}
+
+async fn unggah_laporan(
+    d: &Dunia,
+    sesi: &Sesi,
+    jenis: &str,
+    nomor: i32,
+    isi: &[u8],
+) -> common::Respons {
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!(
+            "/api/pelaksanaan/berkas/{}/laporan?jenis={}&nomor={nomor}&nama=Laporan%20Saya.pdf",
+            d.berkas,
+            jenis.replace(' ', "%20")
+        ))
+        .header("cookie", format!("sesi={}; csrf={}", sesi.token, sesi.csrf))
+        .header("x-csrf-token", sesi.csrf.as_str())
+        .header("content-type", "application/pdf")
+        .body(Body::from(isi.to_vec()))
+        .unwrap();
+    kirim_toko(d, req).await
+}
+
+async fn daftar_laporan(d: &Dunia, sesi: &Sesi) -> common::Respons {
     panggil(
         &d.pool,
         "GET",
-        "/api/pelaksanaan/logbook/antrean",
+        &format!("/api/pelaksanaan/berkas/{}/laporan", d.berkas),
         sesi,
         None,
     )
     .await
+}
+
+async fn slot(d: &Dunia, sesi: &Sesi, jenis: &str, nomor: i64) -> Value {
+    let j = daftar_laporan(d, sesi).await.json();
+    j["slot"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["jenis"] == jenis && s["nomor"] == nomor)
+        .unwrap_or_else(|| panic!("slot {jenis} {nomor} tidak ada: {j}"))
+        .clone()
+}
+
+async fn aksi_laporan(
+    d: &Dunia,
+    sesi: &Sesi,
+    id: &str,
+    aksi: &str,
+    alasan: Option<&str>,
+) -> common::Respons {
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/pelaksanaan/laporan/{id}/aksi"),
+        sesi,
+        Some(json!({ "aksi": aksi, "alasan": alasan })),
+    )
+    .await
+}
+
+/// Mengunggah "Laporan Progres" nomor 1 dan mengembalikan id laporannya.
+async fn laporan_diunggah(d: &Dunia) -> String {
+    aturan_standar(d).await;
+    let r = unggah_laporan(d, &d.mhs, "Laporan Progres", 1, PDF).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+    r.json()["laporan_id"].as_str().unwrap().to_string()
+}
+
+async fn status_laporan_db(d: &Dunia, id: &str) -> String {
+    sqlx::query_scalar("SELECT status::text FROM laporan WHERE id = $1::text::uuid")
+        .bind(id)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn slot_laporan_diturunkan_dari_aturan_skema(pool: PgPool) {
+    let d = dunia(pool).await;
+    // Aturan kosong: tidak ada laporan.
+    let kosong = daftar_laporan(&d, &d.mhs).await;
+    assert_eq!(kosong.status, 200);
+    assert_eq!(kosong.json()["slot"].as_array().unwrap().len(), 0);
+
+    aturan_standar(&d).await;
+    let j = daftar_laporan(&d, &d.mhs).await.json();
+    let semua = j["slot"].as_array().unwrap();
+    // Penempatan mulai 35 hari lalu: tiga blok dua mingguan + satu laporan akhir. "Logbook" tidak ikut.
+    assert_eq!(semua.len(), 4, "{j}");
+    assert!(semua.iter().all(|s| s["jenis"] != "Logbook"));
+    assert_eq!(
+        semua
+            .iter()
+            .filter(|s| s["jenis"] == "Laporan Progres")
+            .count(),
+        3
+    );
+    let pertama = slot(&d, &d.mhs, "Laporan Progres", 1).await;
+    assert_eq!(pertama["status"], "belum_diunggah");
+    assert_eq!(pertama["terlambat"], true); // tenggatnya sudah lewat, tetap bisa diunggah
+    assert_eq!(pertama["boleh_unggah"], true);
+    assert!(pertama["tenggat"].as_str().unwrap().ends_with("16:59:59Z")); // Senin 23.59 WIB
+    let ketiga = slot(&d, &d.mhs, "Laporan Progres", 3).await;
+    assert_eq!(ketiga["terlambat"], false);
+    let akhir = slot(&d, &d.mhs, "Laporan Akhir", 1).await;
+    assert!(akhir["periode_selesai"].as_str().is_some());
+    // Pembaca lain tidak boleh mengunggah; yang di luar cakupan ditolak.
+    assert_eq!(
+        slot(&d, &d.mentor, "Laporan Progres", 1).await["boleh_unggah"],
+        false
+    );
+    for sesi in [
+        &d.mentor_lain,
+        &d.pic,
+        &d.mhs_lain,
+        &d.biro_it,
+        &d.kaprodi_lain,
+    ] {
+        assert_eq!(daftar_laporan(&d, sesi).await.status, 403);
+    }
+    for sesi in [&d.dosen, &d.staf, &d.kepala, &d.kaprodi] {
+        assert_eq!(daftar_laporan(&d, sesi).await.status, 200);
+    }
+}
+
+#[sqlx::test]
+async fn hanya_mahasiswa_pemilik_mengunggah_ke_slot_yang_sah(pool: PgPool) {
+    let d = dunia(pool).await;
+    aturan_standar(&d).await;
+    for (nama, sesi) in [
+        ("staf biro", &d.staf),
+        ("kepala biro", &d.kepala),
+        ("kaprodi", &d.kaprodi),
+        ("biro it", &d.biro_it),
+        ("dosen", &d.dosen),
+        ("mentor", &d.mentor),
+        ("pic", &d.pic),
+        ("mahasiswa lain", &d.mhs_lain),
+    ] {
+        assert_eq!(
+            unggah_laporan(&d, sesi, "Laporan Progres", 1, PDF)
+                .await
+                .status,
+            403,
+            "{nama}"
+        );
+    }
+    let tanpa: i64 = sqlx::query_scalar("SELECT count(*) FROM laporan")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(tanpa, 0);
+
+    // Slot yang tidak ada pada Aturan Skema, nomor di luar rentang, atau jalur logbook: 422.
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Rahasia", 1, PDF)
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 9, PDF)
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 0, PDF)
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Logbook", 1, PDF).await.status,
+        422
+    );
+    // Isi: bukan PDF/PNG/JPEG, kosong, atau lebih dari 5 MB.
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, b"<html>x</html>")
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, &[])
+            .await
+            .status,
+        422
+    );
+    let besar = [PDF, &vec![0u8; 5 * 1024 * 1024]].concat();
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, &besar)
+            .await
+            .status,
+        413
+    );
+
+    let ok = unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, PDF).await;
+    assert_eq!(ok.status, 201, "{:?}", ok.json());
+    assert_eq!(ok.json()["status"], "diunggah");
+    assert_eq!(ok.json()["dokumen"]["versi"], 1);
+    assert_eq!(ok.json()["dokumen"]["nama_asli"], "Laporan Saya.pdf");
+    let kunci: String = sqlx::query_scalar("SELECT kunci_objek FROM laporan_dokumen LIMIT 1")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert!(kunci.starts_with("laporan/") && !kunci.contains("Saya")); // nama objek acak
+                                                                       // Slot yang sudah diunggah tidak bisa diunggah lagi selama belum dikembalikan.
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, PDF)
+            .await
+            .status,
+        409
+    );
+    // Berkas yang tidak sedang berjalan tidak bisa mengunggah.
+    sqlx::query("UPDATE berkas_immersion SET status = 'selesai' WHERE id = $1")
+        .bind(d.berkas)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 2, PDF)
+            .await
+            .status,
+        409
+    );
+}
+
+#[sqlx::test]
+async fn rantai_laporan_mentor_lalu_dosen_dan_terkunci(pool: PgPool) {
+    let d = dunia(pool).await;
+    let id = laporan_diunggah(&d).await;
+
+    // Dosen tidak bisa menerima sebelum Mentor memeriksa.
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "terima", None).await.status,
+        409
+    );
+    for (nama, sesi) in [
+        ("mentor mitra lain", &d.mentor_lain),
+        ("pic", &d.pic),
+        ("dosen", &d.dosen),
+        ("staf biro", &d.staf),
+        ("kepala biro", &d.kepala),
+        ("kaprodi", &d.kaprodi),
+        ("mahasiswa", &d.mhs),
+        ("biro it", &d.biro_it),
+    ] {
+        assert_eq!(
+            aksi_laporan(&d, sesi, &id, "periksa", None).await.status,
+            403,
+            "{nama}"
+        );
+    }
+    let p = aksi_laporan(&d, &d.mentor, &id, "periksa", None).await;
+    assert_eq!(p.status, 200, "{:?}", p.json());
+    assert_eq!(p.json()["status"], "diperiksa_mentor");
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "periksa", None)
+            .await
+            .status,
+        409
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "terima", None)
+            .await
+            .status,
+        403
+    );
+    for sesi in [&d.staf, &d.kaprodi, &d.mhs, &d.mentor_lain] {
+        assert_eq!(
+            aksi_laporan(&d, sesi, &id, "terima", None).await.status,
+            403
+        );
+    }
+    let t = aksi_laporan(&d, &d.dosen, &id, "terima", None).await;
+    assert_eq!(t.status, 200, "{:?}", t.json());
+    assert_eq!(t.json()["status"], "diterima_pembimbing");
+    // Terkunci.
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "terima", None).await.status,
+        409
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "periksa", None)
+            .await
+            .status,
+        409
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "kembalikan", Some("Salah"))
+            .await
+            .status,
+        409
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "kembalikan", Some("Salah"))
+            .await
+            .status,
+        409
+    );
+    assert_eq!(
+        unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, PDF)
+            .await
+            .status,
+        409
+    );
+    assert!(
+        sqlx::query("UPDATE laporan SET status = 'dikembalikan' WHERE id = $1::text::uuid")
+            .bind(&id)
+            .execute(&d.pool)
+            .await
+            .is_err()
+    );
+    assert!(sqlx::query("DELETE FROM laporan WHERE id = $1::text::uuid")
+        .bind(&id)
+        .execute(&d.pool)
+        .await
+        .is_err());
+    assert_eq!(status_laporan_db(&d, &id).await, "diterima_pembimbing");
+
+    let riwayat: Vec<(String, String)> = sqlx::query_as(
+        "SELECT aksi, peran::text FROM riwayat_status WHERE entitas = 'laporan' ORDER BY id",
+    )
+    .fetch_all(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        riwayat,
+        vec![
+            ("unggah".to_string(), "mahasiswa".to_string()),
+            ("periksa".to_string(), "mentor_mitra".to_string()),
+            ("terima".to_string(), "dosen_pembimbing".to_string())
+        ]
+    );
+}
+
+#[sqlx::test]
+async fn laporan_dikembalikan_diunggah_ulang_dan_mulai_dari_mentor(pool: PgPool) {
+    let d = dunia(pool).await;
+    let id = laporan_diunggah(&d).await;
+
+    // Pengembali sesuai giliran dan alasan wajib.
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "kembalikan", Some("Kurang"))
+            .await
+            .status,
+        403
+    );
+    for sesi in [&d.staf, &d.mentor_lain, &d.mhs, &d.kaprodi] {
+        assert_eq!(
+            aksi_laporan(&d, sesi, &id, "kembalikan", Some("Kurang"))
+                .await
+                .status,
+            403
+        );
+    }
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "kembalikan", None)
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "kembalikan", Some("  "))
+            .await
+            .status,
+        422
+    );
+    let r = aksi_laporan(
+        &d,
+        &d.mentor,
+        &id,
+        "kembalikan",
+        Some("Bab 2 belum lengkap"),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let s = slot(&d, &d.mhs, "Laporan Progres", 1).await;
+    assert_eq!(s["status"], "dikembalikan");
+    assert_eq!(s["alasan_kembali"], "Bab 2 belum lengkap");
+    assert_eq!(s["dikembalikan_oleh"], "mentor_mitra");
+    assert_eq!(s["boleh_unggah"], true);
+
+    // Unggah ulang membuat versi 2 dan kembali ke Mentor, bukan langsung ke Dosen.
+    let ulang = unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, PDF).await;
+    assert_eq!(ulang.status, 201, "{:?}", ulang.json());
+    assert_eq!(ulang.json()["status"], "diunggah");
+    assert_eq!(ulang.json()["dokumen"]["versi"], 2);
+    assert_eq!(ulang.json()["laporan_id"], id.as_str());
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "terima", None).await.status,
+        409
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "periksa", None)
+            .await
+            .status,
+        200
+    );
+
+    // Dosen yang mengembalikan; mentor tidak (bukan gilirannya).
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &id, "kembalikan", Some("Salah giliran"))
+            .await
+            .status,
+        403
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "kembalikan", None)
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &id, "kembalikan", Some("Tambahkan analisis"))
+            .await
+            .status,
+        200
+    );
+    assert_eq!(
+        slot(&d, &d.mhs, "Laporan Progres", 1).await["dikembalikan_oleh"],
+        "dosen_pembimbing"
+    );
+    let v3 = unggah_laporan(&d, &d.mhs, "Laporan Progres", 1, PDF).await;
+    assert_eq!(v3.json()["dokumen"]["versi"], 3);
+    assert_eq!(status_laporan_db(&d, &id).await, "diunggah");
+
+    // Dokumen tersimpan per versi dan tidak pernah ditimpa atau dihapus.
+    let jumlah: i64 = sqlx::query_scalar("SELECT count(*) FROM laporan_dokumen")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(jumlah, 3);
+    assert!(sqlx::query("UPDATE laporan_dokumen SET nama_asli = 'x'")
+        .execute(&d.pool)
+        .await
+        .is_err());
+    assert!(sqlx::query("DELETE FROM laporan_dokumen")
+        .execute(&d.pool)
+        .await
+        .is_err());
+    // Dokumen baru tidak bisa disisipkan selagi laporan tidak berstatus diunggah.
+    sqlx::query("UPDATE laporan SET status = 'diperiksa_mentor', diperiksa_pada = now(), diperiksa_oleh = (SELECT id FROM pengguna LIMIT 1)")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert!(sqlx::query(
+        "INSERT INTO laporan_dokumen (laporan_id, versi, kunci_objek, nama_asli, jenis_isi, ukuran_byte, sha256, diunggah_oleh)
+         SELECT id, 9, 'k', 'n', 'application/pdf', 1, sha256('x'::bytea), (SELECT id FROM pengguna LIMIT 1) FROM laporan"
+    )
+    .execute(&d.pool)
+    .await
+    .is_err());
+}
+
+#[sqlx::test]
+async fn unduh_laporan_hanya_untuk_yang_berwenang_dan_tercatat(pool: PgPool) {
+    let d = dunia(pool).await;
+    let id = laporan_diunggah(&d).await;
+    let unduh = |sesi: &Sesi| {
+        let req = common::http::minta(
+            "GET",
+            &format!("/api/pelaksanaan/laporan/{id}/unduh"),
+            Some(sesi),
+            None,
+        );
+        kirim_toko(&d, req)
+    };
+    for sesi in [&d.mhs, &d.mentor, &d.dosen, &d.staf] {
+        let r = unduh(sesi).await;
+        assert_eq!(r.status, 200);
+        assert_eq!(r.json()["berlaku_detik"], 300);
+        assert_eq!(r.json()["nama"], "Laporan Saya.pdf");
+    }
+    for sesi in [&d.mentor_lain, &d.pic, &d.mhs_lain, &d.biro_it] {
+        assert_eq!(unduh(sesi).await.status, 403);
+    }
+    let diaudit: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM jejak_audit WHERE aksi = 'unduh_laporan'")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(diaudit, 4);
+}
+
+#[sqlx::test]
+async fn antrean_menggabungkan_logbook_dan_laporan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let lap = laporan_diunggah(&d).await;
+    let (log, _) = diajukan(&d).await;
+
+    let a = antrean(&d, &d.mentor).await.json();
+    assert_eq!(a["total"], 2, "{a}");
+    let jenis: Vec<&str> = a["tugas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["jenis"].as_str().unwrap())
+        .collect();
+    assert!(jenis.contains(&"logbook") && jenis.contains(&"laporan"));
+    let tugas_lap = a["tugas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["jenis"] == "laporan")
+        .unwrap();
+    assert_eq!(tugas_lap["id"], lap.as_str());
+    assert_eq!(tugas_lap["judul"], "Laporan Progres");
+    assert_eq!(tugas_lap["nomor"], 1);
+    assert_eq!(tugas_lap["sebagai"], "mentor_mitra");
+    assert_eq!(tugas_lap["terlambat"], true); // diunggah setelah tenggat slot 1
+    let tugas_log = a["tugas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["jenis"] == "logbook")
+        .unwrap();
+    assert_eq!(tugas_log["id"], log.as_str());
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0);
+    assert_eq!(antrean(&d, &d.mentor_lain).await.json()["total"], 0);
+
+    // Setelah Mentor memeriksa laporan, tugasnya pindah ke Dosen; logbook tetap di antrean Mentor.
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &lap, "periksa", None)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(antrean(&d, &d.mentor).await.json()["total"], 1);
+    let dos = antrean(&d, &d.dosen).await.json();
+    assert_eq!(dos["total"], 1);
+    assert_eq!(dos["tugas"][0]["jenis"], "laporan");
+    assert_eq!(dos["tugas"][0]["sebagai"], "dosen_pembimbing");
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &lap, "terima", None)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0);
 }

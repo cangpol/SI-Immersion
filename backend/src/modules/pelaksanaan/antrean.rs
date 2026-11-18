@@ -1,14 +1,14 @@
-//! Antrean pemeriksa logbook. DITURUNKAN saat dibaca dari status logbook, penempatan aktif (Mentor), dan dosen berkas,
-//! bukan disalin ke tabel antrean: bila PIC mengganti Mentor di modul Mitra, antreannya ikut pindah tanpa kode tambahan,
-//! dan begitu status berpindah tugasnya hilang sendiri. Eskalasi hari ke-10 dan ke-14 hanya ditampilkan di sini; pekerja
-//! yang bertindak (PIC Mitra dan kasus otomatis ke Staf Biro) dikerjakan di Prompt 13.
+//! Antrean pemeriksa logbook dan laporan: SATU antrean untuk Mentor dan Dosen. DITURUNKAN saat dibaca dari status,
+//! penempatan aktif (Mentor), dan dosen berkas, bukan disalin ke tabel antrean: bila PIC mengganti Mentor di modul
+//! Mitra, antreannya ikut pindah tanpa kode tambahan, dan begitu status berpindah tugasnya hilang sendiri. Eskalasi hari
+//! ke-10 dan ke-14 hanya ditampilkan di sini; pekerja yang bertindak (PIC Mitra dan kasus otomatis ke Staf Biro)
+//! dikerjakan di Prompt 13.
 
 use axum::{extract::State, Json};
 use serde::Serialize;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
 
-use super::logbook::StatusLogbook;
 use crate::{
     app::Status,
     auth::{wajib_peran, Pengguna, Peran},
@@ -19,7 +19,7 @@ use crate::{
 pub const TENGGAT_HARI: i32 = 7;
 pub const ESKALASI_PIC_HARI: i32 = 10;
 pub const KASUS_BIRO_HARI: i32 = 14;
-const BATAS_BARIS: i64 = 100;
+const BATAS_BARIS: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -49,19 +49,25 @@ impl TahapTenggat {
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct TugasLogbook {
-    pub logbook_id: Uuid,
+pub struct TugasPemeriksa {
+    /// `logbook` atau `laporan`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi` atau
+    /// `/api/pelaksanaan/laporan/{id}/aksi` sesuai jenis ini.
+    pub jenis: &'static str,
+    pub id: Uuid,
     pub berkas_id: Uuid,
     pub mahasiswa: String,
     pub nim: String,
-    /// Tanggal Senin, TTTT-BB-HH.
-    pub minggu_mulai: String,
-    pub minggu_selesai: String,
-    pub status: StatusLogbook,
-    pub status_label: &'static str,
-    /// Peran Anda pada tugas ini: `mentor_mitra` (konfirmasi) atau `dosen_pembimbing` (validasi).
+    /// "Logbook" atau nama jenis laporan menurut Aturan Skema.
+    pub judul: String,
+    /// Nomor slot laporan; kosong untuk logbook.
+    pub nomor: Option<i32>,
+    /// Awal periode (Senin untuk logbook), TTTT-BB-HH.
+    pub periode_mulai: String,
+    pub periode_selesai: Option<String>,
+    /// Peran Anda pada tugas ini: `mentor_mitra` (konfirmasi atau periksa) atau `dosen_pembimbing` (validasi atau terima).
     pub sebagai: &'static str,
-    /// Waktu logbook masuk status ini (UTC, ISO 8601).
+    pub status_label: &'static str,
+    /// Waktu tugas masuk status ini (UTC, ISO 8601).
     pub status_sejak: String,
     /// Hari penuh sejak masuk status ini.
     pub umur_hari: i32,
@@ -71,94 +77,107 @@ pub struct TugasLogbook {
 }
 
 #[derive(Serialize, ToSchema)]
-pub struct AntreanLogbook {
+pub struct AntreanPemeriksa {
     /// Jumlah seluruh tugas Anda (daftar dibatasi 100 baris).
-    pub total: i64,
+    pub total: usize,
     pub tenggat_hari: i32,
     /// Terlama lebih dulu.
-    pub tugas: Vec<TugasLogbook>,
+    pub tugas: Vec<TugasPemeriksa>,
 }
 
-/// Logbook yang menunggu Anda: Mentor melihat yang berstatus diajukan pada penempatan aktifnya, Dosen Pembimbing melihat
-/// yang sudah dikonfirmasi Mentor pada berkas bimbingannya. Orang yang memegang kedua peran melihat keduanya.
-#[utoipa::path(get, path = "/api/pelaksanaan/logbook/antrean", operation_id = "logbook_antrean", responses(
-    (status = 200, body = AntreanLogbook),
+/// Logbook dan laporan yang menunggu Anda. Mentor melihat logbook yang diajukan dan laporan yang diunggah pada
+/// penempatan aktifnya; Dosen Pembimbing melihat logbook yang sudah dikonfirmasi dan laporan yang sudah diperiksa
+/// Mentor pada berkas bimbingannya. Orang yang memegang kedua peran melihat keduanya.
+#[utoipa::path(get, path = "/api/pelaksanaan/antrean", operation_id = "pelaksanaan_antrean", responses(
+    (status = 200, body = AntreanPemeriksa),
     (status = 401, body = crate::error::BodyGalat, description = "Belum masuk"),
     (status = 403, body = crate::error::BodyGalat, description = "Hanya Mentor Mitra dan Dosen Pembimbing"),
 ))]
 pub async fn antrean(
     State(status): State<Status>,
     pengguna: Pengguna,
-) -> Result<Json<AntreanLogbook>, GalatApi> {
+) -> Result<Json<AntreanPemeriksa>, GalatApi> {
     wajib_peran(&pengguna, &[Peran::MentorMitra, Peran::DosenPembimbing])?;
     let mentor = pengguna.punya_peran(Peran::MentorMitra);
     let dosen = pengguna.punya_peran(Peran::DosenPembimbing);
 
     let baris = sqlx::query!(
-        r#"SELECT l.id AS logbook_id, l.berkas_id, l.minggu_mulai, l.status::text AS "status!",
-                  m.nama AS mahasiswa, m.nim,
-                  to_char(l.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "status_sejak!",
-                  FLOOR(EXTRACT(EPOCH FROM (now() - l.status_sejak)) / 86400)::int AS "umur_hari!",
-                  (COALESCE(l.pertama_diajukan_pada, now())
-                       > ((l.minggu_mulai + 8)::timestamp AT TIME ZONE 'Asia/Jakarta' - interval '1 second')) AS "terlambat!",
-                  (l.status = 'diajukan') AS "giliran_mentor!"
-           FROM logbook l
-           JOIN berkas_immersion b ON b.id = l.berkas_id
-           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
-           WHERE ($2 AND l.status = 'diajukan' AND pe.mentor_id = $1)
-              OR ($3 AND l.status = 'dikonfirmasi_mentor' AND d.pengguna_id = $1)
-           ORDER BY l.status_sejak ASC, l.id
-           LIMIT $4"#,
-        pengguna.id,
-        mentor,
-        dosen,
-        BATAS_BARIS
-    )
-    .fetch_all(&status.db)
-    .await?;
-    let total = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!"
-           FROM logbook l
-           JOIN berkas_immersion b ON b.id = l.berkas_id
-           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
-           WHERE ($2 AND l.status = 'diajukan' AND pe.mentor_id = $1)
-              OR ($3 AND l.status = 'dikonfirmasi_mentor' AND d.pengguna_id = $1)"#,
+        r#"SELECT jenis AS "jenis!", id AS "id!", berkas_id AS "berkas_id!", judul AS "judul!", nomor,
+                  periode_mulai AS "periode_mulai!", periode_selesai,
+                  mahasiswa AS "mahasiswa!", nim AS "nim!", giliran_mentor AS "giliran_mentor!",
+                  to_char(status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "status_sejak!",
+                  FLOOR(EXTRACT(EPOCH FROM (now() - status_sejak)) / 86400)::int AS "umur_hari!",
+                  terlambat AS "terlambat!"
+           FROM (
+               SELECT 'logbook'::text AS jenis, l.id, l.berkas_id, 'Logbook'::text AS judul, NULL::int AS nomor,
+                      l.minggu_mulai AS periode_mulai, (l.minggu_mulai + 6) AS periode_selesai,
+                      m.nama AS mahasiswa, m.nim, (l.status = 'diajukan') AS giliran_mentor, l.status_sejak,
+                      (COALESCE(l.pertama_diajukan_pada, now())
+                           > ((l.minggu_mulai + 8)::timestamp AT TIME ZONE 'Asia/Jakarta' - interval '1 second')) AS terlambat
+               FROM logbook l
+               JOIN berkas_immersion b ON b.id = l.berkas_id
+               JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+               LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
+               LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+               WHERE ($2 AND l.status = 'diajukan' AND pe.mentor_id = $1)
+                  OR ($3 AND l.status = 'dikonfirmasi_mentor' AND d.pengguna_id = $1)
+               UNION ALL
+               SELECT 'laporan'::text, r.id, r.berkas_id, r.jenis, r.nomor, r.periode_mulai, r.periode_selesai,
+                      m.nama, m.nim, (r.status = 'diunggah'), r.status_sejak,
+                      COALESCE(r.pertama_diunggah_pada
+                           > ((date_trunc('week', r.periode_selesai::timestamp) + interval '8 days')
+                              AT TIME ZONE 'Asia/Jakarta' - interval '1 second'), false)
+               FROM laporan r
+               JOIN berkas_immersion b ON b.id = r.berkas_id
+               JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+               LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
+               LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+               WHERE ($2 AND r.status = 'diunggah' AND pe.mentor_id = $1)
+                  OR ($3 AND r.status = 'diperiksa_mentor' AND d.pengguna_id = $1)
+           ) t
+           ORDER BY status_sejak ASC, id"#,
         pengguna.id,
         mentor,
         dosen
     )
-    .fetch_one(&status.db)
+    .fetch_all(&status.db)
     .await?;
 
+    let total = baris.len();
     let tugas = baris
         .into_iter()
-        .filter_map(|b| {
-            let st = StatusLogbook::dari_str(&b.status)?;
-            Some(TugasLogbook {
-                logbook_id: b.logbook_id,
-                berkas_id: b.berkas_id,
-                mahasiswa: b.mahasiswa,
-                nim: b.nim,
-                minggu_mulai: b.minggu_mulai.to_string(),
-                minggu_selesai: (b.minggu_mulai + chrono::Duration::days(6)).to_string(),
-                status: st,
-                status_label: st.label(),
-                sebagai: if b.giliran_mentor {
-                    "mentor_mitra"
-                } else {
-                    "dosen_pembimbing"
-                },
-                status_sejak: b.status_sejak,
-                umur_hari: b.umur_hari,
-                tahap: TahapTenggat::dari_hari(b.umur_hari),
-                terlambat: b.terlambat,
-            })
+        .take(BATAS_BARIS)
+        .map(|b| TugasPemeriksa {
+            jenis: if b.jenis == "laporan" {
+                "laporan"
+            } else {
+                "logbook"
+            },
+            id: b.id,
+            berkas_id: b.berkas_id,
+            mahasiswa: b.mahasiswa,
+            nim: b.nim,
+            judul: b.judul,
+            nomor: b.nomor,
+            periode_mulai: b.periode_mulai.to_string(),
+            periode_selesai: b.periode_selesai.map(|d| d.to_string()),
+            sebagai: if b.giliran_mentor {
+                "mentor_mitra"
+            } else {
+                "dosen_pembimbing"
+            },
+            status_label: if b.giliran_mentor {
+                "Menunggu Mentor"
+            } else {
+                "Menunggu Dosen"
+            },
+            status_sejak: b.status_sejak,
+            umur_hari: b.umur_hari,
+            tahap: TahapTenggat::dari_hari(b.umur_hari),
+            terlambat: b.terlambat,
         })
         .collect();
-    Ok(Json(AntreanLogbook {
+    Ok(Json(AntreanPemeriksa {
         total,
         tenggat_hari: TENGGAT_HARI,
         tugas,

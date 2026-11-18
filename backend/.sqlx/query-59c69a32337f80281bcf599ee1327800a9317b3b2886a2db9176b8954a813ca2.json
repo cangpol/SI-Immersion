@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.jenis_laporan FROM berkas_immersion b\n         JOIN program p ON p.id = b.program_id JOIN aturan_skema a ON a.id = p.aturan_skema_id\n         WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jenis_laporan",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "59c69a32337f80281bcf599ee1327800a9317b3b2886a2db9176b8954a813ca2"
+}

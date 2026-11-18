@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.jenis, l.nomor, l.periode_mulai, l.periode_selesai, l.status::text AS \"status!\",\n                  l.pertama_diunggah_pada, l.diperiksa_oleh,\n                  d.versi AS \"versi!\", d.nama_asli AS \"nama_asli!\", d.jenis_isi AS \"jenis_isi!\",\n                  d.ukuran_byte AS \"ukuran_byte!\",\n                  (SELECT r.alasan FROM riwayat_status r\n                    WHERE r.entitas = 'laporan' AND r.entitas_id = l.id AND r.aksi = 'kembalikan'\n                    ORDER BY r.id DESC LIMIT 1) AS \"alasan?\",\n                  (SELECT r.peran::text FROM riwayat_status r\n                    WHERE r.entitas = 'laporan' AND r.entitas_id = l.id AND r.aksi = 'kembalikan'\n                    ORDER BY r.id DESC LIMIT 1) AS \"peran_kembali?\"\n           FROM laporan l\n           JOIN LATERAL (SELECT versi, nama_asli, jenis_isi, ukuran_byte FROM laporan_dokumen\n                          WHERE laporan_id = l.id ORDER BY versi DESC LIMIT 1) d ON true\n           WHERE l.berkas_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "jenis",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nomor",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "periode_mulai",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 4,
+        "name": "periode_selesai",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "pertama_diunggah_pada",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "diperiksa_oleh",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "versi!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "nama_asli!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "jenis_isi!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "ukuran_byte!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "alasan?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "peran_kembali?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "cc0f5ca055bc5924283afcb7422ca85e974c42ab9e2ec418f36b21b3bd793374"
+}

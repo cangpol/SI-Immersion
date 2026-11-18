@@ -5,6 +5,7 @@
 
 pub mod antrean;
 pub mod bukti;
+pub mod laporan;
 pub mod logbook;
 
 use axum::{
@@ -21,7 +22,10 @@ pub fn rute() -> Router<Status> {
             "/api/pelaksanaan/berkas/{id}/logbook/{minggu}",
             get(logbook::detail).put(logbook::simpan),
         )
-        .route("/api/pelaksanaan/logbook/antrean", get(antrean::antrean))
+        .route("/api/pelaksanaan/antrean", get(antrean::antrean))
+        .route("/api/pelaksanaan/berkas/{id}/laporan", get(laporan::daftar))
+        .route("/api/pelaksanaan/laporan/{id}/aksi", post(laporan::aksi))
+        .route("/api/pelaksanaan/laporan/{id}/unduh", get(laporan::unduh))
         .route("/api/pelaksanaan/logbook/{id}/aksi", post(logbook::aksi))
         .route("/api/pelaksanaan/bukti/{id}/unduh", get(bukti::unduh))
         .route("/api/pelaksanaan/bukti/{id}", delete(bukti::hapus))

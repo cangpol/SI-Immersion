@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE laporan SET status = 'diperiksa_mentor', diperiksa_pada = now(), diperiksa_oleh = $2,\n                        status_sejak = now(), versi = versi + 1, diperbarui_pada = now()\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "346cafe1e118e8d9c893e1b0d6c84ecef0049967734e1f234efa0f4d4b454ec0"
+}

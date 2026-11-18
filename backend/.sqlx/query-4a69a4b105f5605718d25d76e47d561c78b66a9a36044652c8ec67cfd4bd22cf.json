@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.berkas_id, d.kunci_objek, d.nama_asli, d.versi\n         FROM laporan l\n         JOIN LATERAL (SELECT kunci_objek, nama_asli, versi FROM laporan_dokumen\n                        WHERE laporan_id = l.id ORDER BY versi DESC LIMIT 1) d ON true\n         WHERE l.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kunci_objek",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama_asli",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "versi",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4a69a4b105f5605718d25d76e47d561c78b66a9a36044652c8ec67cfd4bd22cf"
+}

@@ -81,19 +81,22 @@ impl StatusLogbook {
 // ---------------------------------------------------------------------------------------------------------------
 // Konteks berkas: status berkas, penempatan aktif, dan tanggal hari ini (WIB). Semuanya dari basis data.
 
-struct KonteksBerkas {
-    berkas_berjalan: bool,
+pub(super) struct KonteksBerkas {
+    pub(super) berkas_berjalan: bool,
     /// (id, tanggal mulai, tanggal selesai) penempatan aktif.
-    penempatan: Option<(Uuid, NaiveDate, Option<NaiveDate>)>,
-    hari_ini: NaiveDate,
+    pub(super) penempatan: Option<(Uuid, NaiveDate, Option<NaiveDate>)>,
+    pub(super) hari_ini: NaiveDate,
     mulai_pertama: Option<NaiveDate>,
 }
 
-fn senin(d: NaiveDate) -> NaiveDate {
+pub(super) fn senin(d: NaiveDate) -> NaiveDate {
     d - Duration::days(i64::from(d.weekday().num_days_from_monday()))
 }
 
-async fn muat_konteks(db: &mut PgConnection, berkas_id: Uuid) -> Result<KonteksBerkas, GalatApi> {
+pub(super) async fn muat_konteks(
+    db: &mut PgConnection,
+    berkas_id: Uuid,
+) -> Result<KonteksBerkas, GalatApi> {
     let b = sqlx::query!(
         r#"SELECT status::text AS "status!",
                   (now() AT TIME ZONE 'Asia/Jakarta')::date AS "hari_ini!",
@@ -149,7 +152,7 @@ pub(super) fn sebagai_dosen(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
         && pengguna.punya_peran(Peran::DosenPembimbing)
 }
 
-fn pemilik(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
+pub(super) fn pemilik(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
     objek.mahasiswa_pengguna_id == Some(pengguna.id) && pengguna.punya_peran(Peran::Mahasiswa)
 }
 
