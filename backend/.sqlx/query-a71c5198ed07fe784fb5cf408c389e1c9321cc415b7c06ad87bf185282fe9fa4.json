@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.fakultas, c.isi, u.nama AS dekan FROM catatan_dekan c JOIN pengguna u ON u.id = c.dibuat_oleh\n           WHERE c.paket_id = $1 ORDER BY c.dibuat_pada, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fakultas",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "isi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "dekan",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a71c5198ed07fe784fb5cf408c389e1c9321cc415b7c06ad87bf185282fe9fa4"
+}

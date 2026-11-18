@@ -1719,3 +1719,336 @@ async fn paket_dikembalikan_dengan_alasan_membebaskan_berkas_untuk_paket_baru(po
     assert_eq!(r.status, 200, "{:?}", r.json());
     assert_eq!(status_paket(&d, &paket2).await.0, "dikembalikan");
 }
+
+// ============================================================ irisan C: SK PDF
+
+async fn unduh_sk(d: &Dunia, sesi: &Sesi, paket: &str) -> common::Respons {
+    panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/gate/paket/{paket}/sk.pdf"),
+        sesi,
+        None,
+    )
+    .await
+}
+
+fn mengandung(isi: &[u8], cari: &[u8]) -> bool {
+    isi.windows(cari.len()).any(|w| w == cari)
+}
+
+/// Semua teks yang tampil di PDF: operand string tiap perintah `Tj`, dilepas dari tanda lolos dan digabung dengan
+/// spasi (baris yang dipotong menjadi satu kalimat lagi). Bita dibaca sebagai Latin-1/WinAnsi.
+fn teks_pdf(pdf: &[u8]) -> String {
+    let mut hasil: Vec<String> = Vec::new();
+    for baris in pdf.split(|b| *b == b'\n') {
+        // Teks dengan bita di luar ASCII ditulis sebagai string heksadesimal `<52656e e9...> Tj`.
+        if let Some(hex) = baris
+            .strip_suffix(b"> Tj")
+            .and_then(|b| b.strip_prefix(b"<"))
+        {
+            let teks: String = hex
+                .chunks(2)
+                .filter_map(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok())
+                .map(char::from)
+                .collect();
+            hasil.push(teks);
+            continue;
+        }
+        let Some(isi) = baris.strip_suffix(b") Tj") else {
+            continue;
+        };
+        let Some(awal) = isi.iter().position(|b| *b == b'(') else {
+            continue;
+        };
+        let mut teks = String::new();
+        let mut i = awal + 1;
+        while i < isi.len() {
+            if isi[i] == b'\\' && i + 1 < isi.len() {
+                // Bita di luar ASCII ditulis sebagai \ddd (oktal); lainnya (\\, \(, \)) hanya dilepas tanda lolosnya.
+                if i + 3 < isi.len() && isi[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c))
+                {
+                    let nilai = isi[i + 1..i + 4]
+                        .iter()
+                        .fold(0_u32, |a, c| a * 8 + u32::from(c - b'0'));
+                    teks.push(char::from_u32(nilai).unwrap_or('?'));
+                    i += 4;
+                    continue;
+                }
+                i += 1;
+            }
+            teks.push(char::from(isi[i]));
+            i += 1;
+        }
+        hasil.push(teks);
+    }
+    hasil.join(" ")
+}
+
+fn hitung(isi: &[u8], cari: &[u8]) -> usize {
+    isi.windows(cari.len()).filter(|w| *w == cari).count()
+}
+
+/// Struktur PDF yang benar: penanda awal dan akhir, `startxref` menunjuk tabel `xref`, dan tiap offset objek
+/// menunjuk objek bernomor itu. Mengembalikan jumlah halaman.
+fn periksa_struktur(pdf: &[u8]) -> usize {
+    assert!(pdf.starts_with(b"%PDF-"), "tanpa penanda awal");
+    let akhir = String::from_utf8_lossy(&pdf[pdf.len().saturating_sub(64)..]).to_string();
+    assert!(akhir.trim_end().ends_with("%%EOF"), "tanpa penanda akhir");
+    // Offset berupa bita, jadi hanya bagian ASCII (tabel xref dan sesudahnya) yang diubah menjadi teks.
+    let sx = pdf
+        .windows(9)
+        .rposition(|w| w == b"startxref")
+        .expect("startxref");
+    let sesudah = String::from_utf8_lossy(&pdf[sx + 9..]).to_string();
+    let offset: usize = sesudah
+        .lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(
+        pdf[offset..].starts_with(b"xref"),
+        "startxref tidak menunjuk tabel xref"
+    );
+    let tabel = String::from_utf8_lossy(&pdf[offset..sx]).to_string();
+    let mut baris = tabel.lines().skip(1);
+    let kepala: Vec<&str> = baris.next().unwrap().split_whitespace().collect();
+    assert_eq!(kepala[0], "0");
+    let jumlah: usize = kepala[1].parse().unwrap();
+    let entri: Vec<&str> = baris
+        .filter(|l| {
+            let k: Vec<&str> = l.split_whitespace().collect();
+            k.len() == 3 && k[0].len() == 10 && (k[2] == "n" || k[2] == "f")
+        })
+        .collect();
+    assert_eq!(entri.len(), jumlah, "jumlah entri xref");
+    for (nomor, e) in entri.iter().enumerate().skip(1) {
+        let kolom: Vec<&str> = e.split_whitespace().collect();
+        if kolom[2] != "n" {
+            continue; // objek bebas
+        }
+        let o: usize = kolom[0].parse().unwrap();
+        let awal = format!("{nomor} 0 obj");
+        assert!(
+            pdf[o..].starts_with(awal.as_bytes()),
+            "offset objek {nomor} salah"
+        );
+    }
+    // Objek halaman memakai "/Type /Page" diikuti baris baru; "/Type /Pages" adalah pohon halaman.
+    hitung(
+        pdf,
+        b"/Type /Page
+",
+    )
+}
+
+#[sqlx::test]
+async fn sk_hanya_untuk_paket_ditetapkan_dan_peran_berwenang(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "a", d.prodi_f1, "eligible").await;
+    let r = susun(&d, &d.staf, "eligibility", false).await;
+    let paket = r.json()["paket"]["id"].as_str().unwrap().to_string();
+
+    // Belum ditetapkan di tiap tahap: 409 dengan penjelasan.
+    assert_eq!(kode(&unduh_sk(&d, &d.staf, &paket).await), 409, "disusun");
+    aksi_sederhana(&d, &d.staf, &paket, "ajukan").await;
+    assert_eq!(
+        kode(&unduh_sk(&d, &d.rektor, &paket).await),
+        409,
+        "diajukan"
+    );
+    aksi_sederhana(&d, &d.wr, &paket, "rekomendasikan").await;
+    let r = unduh_sk(&d, &d.rektor, &paket).await;
+    assert_eq!(r.status, 409, "direkomendasikan");
+    assert!(r.json()["pesan"]
+        .as_str()
+        .unwrap()
+        .contains("setelah paket ditetapkan"));
+    aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await;
+
+    for (nama, sesi) in [
+        ("staf", &d.staf),
+        ("kepala", &d.kepala),
+        ("wr", &d.wr),
+        ("rektor", &d.rektor),
+    ] {
+        assert_eq!(kode(&unduh_sk(&d, sesi, &paket).await), 200, "{nama}");
+    }
+    for (nama, sesi) in [
+        ("dekan", &d.dekan_f1),
+        ("kaprodi", &d.kaprodi),
+        ("mahasiswa", &d.mahasiswa),
+    ] {
+        assert_eq!(kode(&unduh_sk(&d, sesi, &paket).await), 403, "{nama}");
+    }
+    assert_eq!(
+        kode(&unduh_sk(&d, &d.staf, &Uuid::new_v4().to_string()).await),
+        404
+    );
+
+    // Paket yang dikembalikan tidak pernah punya SK.
+    berkas(&d, "b", d.prodi_f1, "eligible").await;
+    let r = susun(&d, &d.staf, "eligibility", true).await;
+    let p2 = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    aksi_sederhana(&d, &d.staf, &p2, "ajukan").await;
+    aksi_paket(
+        &d,
+        &d.wr,
+        &p2,
+        json!({ "aksi": "kembalikan", "alasan": "Tunda" }),
+    )
+    .await;
+    assert_eq!(kode(&unduh_sk(&d, &d.staf, &p2).await), 409, "dikembalikan");
+}
+
+#[sqlx::test]
+async fn sk_memuat_keputusan_yang_tercatat_dengan_struktur_pdf_yang_benar(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "lolos satu", d.prodi_f1, "eligible").await;
+    berkas(&d, "lolos dua", d.prodi_f2, "eligible").await;
+    let dicoret = berkas(&d, "dicoret tiga", d.prodi_f1, "eligible").await;
+    let paket = paket_siap(&d, "eligibility", true).await;
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/gate/paket/{paket}/catatan"),
+        &d.dekan_f1,
+        Some(json!({ "isi": "Fakultas 1 siap" })),
+    )
+    .await;
+    let r = aksi_paket(
+        &d,
+        &d.rektor,
+        &paket,
+        json!({ "aksi": "tetapkan", "coret": [{ "berkas_id": dicoret, "alasan": "Dokumen pendukung belum lengkap" }] }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let nomor = r.json()["nomor_sk"].as_str().unwrap().to_string();
+
+    let r = unduh_sk(&d, &d.staf, &paket).await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.header("content-type"), Some("application/pdf"));
+    assert_eq!(r.header("cache-control"), Some("no-store"));
+    let nama_berkas = nomor.replace('/', "-");
+    assert_eq!(
+        r.header("content-disposition"),
+        Some(format!("attachment; filename=\"{nama_berkas}.pdf\"").as_str())
+    );
+    assert_eq!(periksa_struktur(&r.body), 1);
+
+    let teks = teks_pdf(&r.body);
+    for harus in [
+        nomor.as_str(),
+        "SURAT KEPUTUSAN REKTOR",
+        "PENETAPAN GATE ELIGIBILITY PROGRAM IMMERSION PERIODE P",
+        "2 berkas dinyatakan lolos Gate Eligibility",
+        "Matching dan Penempatan (Tahap 4)",
+        "1 berkas dicoret dan dinyatakan tidak lolos",
+        "lolos satu",
+        "lolos dua",
+        "dicoret tiga",
+        "Alasan: Dokumen pendukung belum lengkap",
+        "Fak 1 (dekan1@uji.test): Fakultas 1 siap",
+        "Ditetapkan secara elektronik pada",
+        "oleh rektor@uji.test, Rektor.",
+        "Disusun oleh staf@uji.test; diajukan oleh staf@uji.test; direkomendasikan oleh wr@uji.test",
+    ] {
+        assert!(teks.contains(harus), "SK tidak memuat: {harus}");
+    }
+    // Tanggal dokumen dari waktu penetapan, bukan jam unduh: dua unduhan menghasilkan byte yang sama.
+    let lagi = unduh_sk(&d, &d.kepala, &paket).await;
+    assert_eq!(lagi.body, r.body, "keluaran harus deterministik");
+
+    // Setiap unduhan tercatat dengan pelaku dan peran.
+    let audit: Vec<(Option<String>, Value)> = sqlx::query_as(
+        "SELECT peran::text, nilai_baru FROM jejak_audit WHERE aksi = 'unduh_sk_gate' ORDER BY id",
+    )
+    .fetch_all(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(audit.len(), 2);
+    assert_eq!(audit[0].0.as_deref(), Some("staf_biro_immersion"));
+    assert_eq!(audit[1].0.as_deref(), Some("kepala_biro_immersion"));
+    assert_eq!(audit[0].1["nomor_sk"], nomor);
+}
+
+#[sqlx::test]
+async fn sk_placement_menurut_penetap_dan_status_susulan(pool: PgPool) {
+    let d = dunia(pool).await;
+    panggil(
+        &d.pool,
+        "PUT",
+        "/api/gate/konfigurasi/placement",
+        &d.rektor,
+        Some(json!({ "peran_penetap": "wr_akademik" })),
+    )
+    .await;
+    berkas_la_lengkap(&d, "tempat satu", d.prodi_f1).await;
+    let dicoret = berkas_la_lengkap(&d, "tempat dua", d.prodi_f1).await;
+    let paket = paket_siap(&d, "placement", false).await;
+    let r = aksi_paket(
+        &d,
+        &d.wr,
+        &paket,
+        json!({ "aksi": "tetapkan", "coret": [{ "berkas_id": dicoret, "alasan": "KRS belum terpasang" }] }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let sk = unduh_sk(&d, &d.rektor, &paket).await;
+    assert_eq!(sk.status, 200);
+    periksa_struktur(&sk.body);
+    let teks = teks_pdf(&sk.body);
+    for harus in [
+        "SURAT KEPUTUSAN WAKIL REKTOR AKADEMIK",
+        "PENETAPAN GATE PLACEMENT",
+        "Pelaksanaan (Tahap 5)",
+        "tetap berada di Tahap 4",
+        "paket susulan",
+        "oleh wr@uji.test, Wakil Rektor Akademik.",
+    ] {
+        assert!(teks.contains(harus), "SK tidak memuat: {harus}");
+    }
+    assert!(
+        !teks.contains("dinyatakan tidak lolos"),
+        "Placement tidak menyatakan tidak lolos"
+    );
+    assert!(!teks.contains("PAKET SUSULAN"));
+
+    // Paket susulan diberi tanda di judul.
+    let r = susun(&d, &d.staf, "placement", true).await;
+    let susulan = r.json()["paket"]["id"].as_str().unwrap().to_string();
+    aksi_sederhana(&d, &d.staf, &susulan, "ajukan").await;
+    aksi_sederhana(&d, &d.wr, &susulan, "tetapkan").await;
+    let sk = unduh_sk(&d, &d.staf, &susulan).await;
+    assert!(teks_pdf(&sk.body).contains("(PAKET SUSULAN)"));
+}
+
+#[sqlx::test]
+async fn sk_meloloskan_karakter_khusus_dan_mengganti_aksara_di_luar_winansi(pool: PgPool) {
+    let d = dunia(pool).await;
+    berkas(&d, "Ana (Budi) \\ Cantik", d.prodi_f1, "eligible").await;
+    berkas(&d, "Tanda ) Tutup", d.prodi_f1, "eligible").await;
+    berkas(&d, "René Müller", d.prodi_f1, "eligible").await;
+    berkas(&d, "Li 漢字", d.prodi_f1, "eligible").await;
+    let paket = paket_siap(&d, "eligibility", true).await;
+    aksi_sederhana(&d, &d.rektor, &paket, "tetapkan").await;
+    let sk = unduh_sk(&d, &d.staf, &paket).await;
+    assert_eq!(sk.status, 200);
+    periksa_struktur(&sk.body);
+    let teks = teks_pdf(&sk.body);
+    // Tanda kurung dan garis miring terbalik di nama dibaca utuh (yang tidak berpasangan diloloskan di berkasnya).
+    assert!(teks.contains("Ana (Budi) \\ Cantik"), "{teks}");
+    assert!(teks.contains("Tanda ) Tutup"));
+    assert!(
+        mengandung(&sk.body, b"Tanda \\) Tutup"),
+        "kurung tak berpasangan harus diloloskan"
+    );
+    // Aksen Latin-1 tampil sebagai satu bita WinAnsi (bukan UTF-8 dua bita).
+    assert!(teks.contains("René Müller"), "{teks:?}");
+    assert!(!mengandung(&sk.body, "é".as_bytes()));
+    // Aksara di luar WinAnsi diganti tanda tanya, bukan dibuang atau merusak berkas.
+    assert!(teks.contains("Li ??"));
+}

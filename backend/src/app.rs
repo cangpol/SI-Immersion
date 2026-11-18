@@ -31,7 +31,9 @@ use crate::{
     },
     modules::{
         berkas::{self, BodyAksi, RingkasanBerkas},
-        gate::{self, keputusan as kep, konfigurasi as konf, paket as pak, JenisGate},
+        gate::{
+            self, keputusan as kep, konfigurasi as konf, paket as pak, sk as sk_gate, JenisGate,
+        },
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
         matching::{
@@ -134,6 +136,7 @@ impl Status {
         pak::detail,
         pak::susun,
         kep::aksi,
+        sk_gate::unduh,
         kep::catatan,
         konf::lihat,
         konf::ubah,

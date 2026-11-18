@@ -1318,6 +1318,7 @@ dependencies = [
  "http-body-util",
  "object_store",
  "openidconnect",
+ "pdf-writer",
  "rand 0.9.5",
  "serde",
  "serde_json",
@@ -1804,6 +1805,18 @@ dependencies = [
  "base64ct",
  "rand_core 0.6.4",
  "subtle",
+]
+
+[[package]]
+name = "pdf-writer"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5e456864a7a304047bff84977dc6fb162bd956475d40ba50b2dcecaada7f753"
+dependencies = [
+ "bitflags",
+ "itoa",
+ "memchr",
+ "ryu",
 ]
 
 [[package]]

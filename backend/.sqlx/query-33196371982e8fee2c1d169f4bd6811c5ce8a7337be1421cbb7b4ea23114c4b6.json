@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pk.jenis::text AS \"jenis!\", pk.status::text AS \"status!\", pk.nomor_sk, pk.susulan,\n                  pe.nama AS periode, pk.peran_penetap::text AS \"peran_penetap?\",\n                  pn.nama AS \"penetap?\", pu.nama AS penyusun, pa.nama AS \"pengaju?\", pr.nama AS \"peninjau?\",\n                  to_char(pk.ditetapkan_pada AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS') AS \"waktu?\"\n           FROM paket_gate pk\n           JOIN periode pe ON pe.id = pk.periode_id\n           JOIN pengguna pu ON pu.id = pk.disusun_oleh\n           LEFT JOIN pengguna pa ON pa.id = pk.diajukan_oleh\n           LEFT JOIN pengguna pr ON pr.id = pk.direkomendasikan_oleh\n           LEFT JOIN pengguna pn ON pn.id = pk.ditetapkan_oleh\n           WHERE pk.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nomor_sk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "susulan",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "peran_penetap?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "penetap?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "penyusun",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "pengaju?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "peninjau?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "waktu?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "33196371982e8fee2c1d169f4bd6811c5ce8a7337be1421cbb7b4ea23114c4b6"
+}
