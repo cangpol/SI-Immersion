@@ -1156,6 +1156,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presensi/berkas/{id}/izin-bukti": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mahasiswa pemilik mengajukan izin sakit atau izin dengan bukti (PDF, PNG, atau JPEG, maksimal 5 MB) sebagai isi
+         *     mentah permintaan. Hari itu tidak boleh sudah punya presensi.
+         */
+        post: operations["presensi_izin_bukti"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presensi/berkas/{id}/izin-lokasi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mahasiswa pemilik mengajukan Izin Lokasi Lain untuk hari kerja yang akan datang. Setelah disetujui Mentor, absen hari
+         *     itu dibandingkan dengan lokasi di izin ini, bukan titik absen biasa.
+         */
+        post: operations["presensi_izin_lokasi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presensi/izin/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mentor menyetujui atau menolak izin. Hanya Mentor pada penempatan aktif, hanya dari `diajukan`; izin yang ditolak
+         *     boleh diajukan lagi oleh mahasiswa untuk hari yang sama.
+         */
+        post: operations["presensi_izin_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presensi/izin/{id}/bukti": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tautan unduh bukti izin (5 menit), hanya untuk Mentor, Dosen Pembimbing, dan Biro Immersion dalam cakupannya.
+         *     Bukti sakit adalah data kesehatan (UU 27/2022), jadi Kaprodi dan pemilik tidak termasuk. Dicatat di audit.
+         */
+        get: operations["presensi_izin_bukti_unduh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presensi/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mentor mengonfirmasi atau menolak absen di luar titik. Absen yang ditolak tidak dihitung hadir dan tidak ada absen
+         *     susulan; mahasiswa melihat alasannya di kalender kehadiran.
+         */
+        post: operations["presensi_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/presensi/{id}/foto": {
         parameters: {
             query?: never;
@@ -1308,6 +1408,8 @@ export interface components {
          */
         Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
         /** @enum {string} */
+        AksiIzin: "setujui" | "tolak";
+        /** @enum {string} */
         AksiKandidat: "terima" | "tolak";
         /** @enum {string} */
         AksiLaporan: "periksa" | "terima" | "kembalikan";
@@ -1321,6 +1423,8 @@ export interface components {
         AksiPaket: "ajukan" | "rekomendasikan" | "kembalikan" | "tetapkan";
         /** @enum {string} */
         AksiPks: "tandatangani" | "berlakukan";
+        /** @enum {string} */
+        AksiPresensi: "konfirmasi" | "tolak";
         AksiTersedia: {
             aksi: string;
             ke_status: components["schemas"]["StatusBerkas"];
@@ -1329,6 +1433,11 @@ export interface components {
         AntreanPemeriksa: {
             /** Format: int32 */
             tenggat_hari: number;
+            /**
+             * Format: int32
+             * @description Tenggat Mentor untuk absen di luar titik dan izin, dalam hari kerja (Senin sampai Jumat).
+             */
+            tenggat_presensi_hari_kerja: number;
             /** @description Jumlah seluruh tugas Anda (daftar dibatasi 100 baris). */
             total: number;
             /** @description Terlama lebih dulu. */
@@ -1406,6 +1515,11 @@ export interface components {
             /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
             alasan?: string | null;
         };
+        BodyAksiIzin: {
+            aksi: components["schemas"]["AksiIzin"];
+            /** @description Wajib untuk `tolak`; diabaikan untuk `setujui`. */
+            alasan?: string | null;
+        };
         BodyAksiKandidat: {
             aksi: components["schemas"]["AksiKandidat"];
             /** @description Wajib untuk `tolak`; opsional untuk `terima`. */
@@ -1436,6 +1550,11 @@ export interface components {
         };
         BodyAksiPks: {
             aksi: components["schemas"]["AksiPks"];
+        };
+        BodyAksiPresensi: {
+            aksi: components["schemas"]["AksiPresensi"];
+            /** @description Wajib untuk `tolak`; diabaikan untuk `konfirmasi`. */
+            alasan?: string | null;
         };
         BodyAmandemen: {
             /** @description Alasan amandemen; wajib. */
@@ -1488,6 +1607,22 @@ export interface components {
              * @description Ganti program selama masih draf. Kosong = tidak berubah.
              */
             program_id?: string | null;
+        };
+        BodyIzinLokasi: {
+            keterangan: string;
+            /** Format: double */
+            latitude: number;
+            /** @description Nama tempat kerja hari itu (mis. kantor klien). */
+            lokasi_nama: string;
+            /** Format: double */
+            longitude: number;
+            /**
+             * Format: int32
+             * @description 10 sampai 5000 meter; bawaan 100.
+             */
+            radius_m?: number | null;
+            /** @description Tanggal kerja di lokasi lain, `TTTT-BB-HH`; harus sesudah hari ini (diajukan sebelum hari itu). */
+            tanggal: string;
         };
         BodyKonfigurasiGate: {
             peran_penetap: components["schemas"]["PenetapGate"];
@@ -1938,6 +2073,20 @@ export interface components {
             /** @description Status berkas sesudah aksi (`diterima_mitra` bila diterima; tetap `matching` bila ditolak). */
             status_berkas: string;
         };
+        HasilKeputusanIzin: {
+            alasan?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `disetujui` atau `ditolak`. */
+            status: string;
+        };
+        HasilKeputusanPresensi: {
+            alasan?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `dikonfirmasi` atau `ditolak`. */
+            konfirmasi: string;
+        };
         HasilPenempatan: {
             /** Format: uuid */
             berkas_id: string;
@@ -1997,6 +2146,8 @@ export interface components {
             motivasi?: string | null;
         };
         IzinDto: {
+            /** @description Ada bukti terunggah (sakit atau izin). Bukti hanya dapat dibuka Mentor, Dosen, dan Biro. */
+            ada_bukti: boolean;
             alasan?: string | null;
             /** Format: uuid */
             id: string;
@@ -2010,6 +2161,8 @@ export interface components {
         };
         /** @enum {string} */
         JenisGate: "eligibility" | "placement";
+        /** @enum {string} */
+        JenisIzinBukti: "sakit" | "izin";
         JenisLaporan: {
             frekuensi: components["schemas"]["Frekuensi"];
             nama: string;
@@ -2549,11 +2702,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description `logbook` atau `laporan`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi` atau
-             *     `/api/pelaksanaan/laporan/{id}/aksi` sesuai jenis ini.
+             * @description `logbook`, `laporan`, `presensi`, atau `izin`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi`,
+             *     `/api/pelaksanaan/laporan/{id}/aksi`, `/api/presensi/{id}/aksi`, atau `/api/presensi/izin/{id}/aksi`
+             *     sesuai jenis ini.
              */
             jenis: string;
-            /** @description "Logbook" atau nama jenis laporan menurut Aturan Skema. */
+            /** @description "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik", atau jenis izin. */
             judul: string;
             mahasiswa: string;
             nim: string;
@@ -2562,7 +2716,7 @@ export interface components {
              * @description Nomor slot laporan; kosong untuk logbook.
              */
             nomor?: number | null;
-            /** @description Awal periode (Senin untuk logbook), TTTT-BB-HH. */
+            /** @description Awal periode (Senin untuk logbook; tanggal kejadian untuk absen dan izin), TTTT-BB-HH. */
             periode_mulai: string;
             periode_selesai?: string | null;
             /** @description Peran Anda pada tugas ini: `mentor_mitra` (konfirmasi atau periksa) atau `dosen_pembimbing` (validasi atau terima). */
@@ -6479,6 +6633,373 @@ export interface operations {
             };
             /** @description Penyimpanan berkas belum tersedia */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_izin_bukti: {
+        parameters: {
+            query: {
+                /** @description `sakit` atau `izin`. */
+                jenis: components["schemas"]["JenisIzinBukti"];
+                /** @description Tanggal tidak masuk, `TTTT-BB-HH`; hari ini sampai 3 hari ke belakang. */
+                tanggal: string;
+                keterangan: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Bukti PDF, PNG, atau JPEG */
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IzinDto"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum berjalan, sudah ada izin, atau sudah absen pada tanggal itu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tanggal, keterangan, atau bukti tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_izin_lokasi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyIzinLokasi"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IzinDto"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum berjalan atau sudah ada izin pada tanggal itu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tanggal, lokasi, atau keterangan tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_izin_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID izin */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiIzin"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilKeputusanIzin"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Mentor penempatan ini atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Izin tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Izin sudah diputuskan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan penolakan belum diisi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_izin_bukti_unduh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID izin */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TautanUnduh"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran atau cakupan tidak berhak melihat bukti */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Izin atau bukti tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID presensi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiPresensi"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilKeputusanPresensi"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Mentor penempatan ini atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Presensi tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Absen tidak sedang menunggu konfirmasi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan penolakan belum diisi */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

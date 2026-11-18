@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT berkas_id, konfirmasi::text AS \"konfirmasi!\" FROM presensi WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "konfirmasi!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "d4e9c39277a833beceb204641fefbf9316b58b4ac133b031a9d926434c863ada"
+}

@@ -47,7 +47,7 @@ use crate::{
         pelaksanaan::{
             self, antrean as antr, bukti as bukti_log, laporan as lapor, logbook as logb,
         },
-        presensi::{self, absen as absn, geo as geografi},
+        presensi::{self, absen as absn, geo as geografi, izin as izn, keputusan as kptsn},
         program::{
             self, aturan as aturan_skema, AturanDto, BodyKuota, BodyPeriode, BodyProgramBaru,
             PeriodeDto, ProgramDto, SkemaDto,
@@ -160,6 +160,11 @@ impl Status {
         absn::absen,
         absn::daftar,
         absn::foto,
+        kptsn::aksi,
+        izn::ajukan_lokasi,
+        izn::ajukan_bukti,
+        izn::aksi,
+        izn::bukti,
         mitra::daftar,
         mitra::undang,
         mitra::lihat,
@@ -284,6 +289,14 @@ impl Status {
         absn::IzinDto,
         absn::HariIni,
         absn::DaftarPresensi,
+        kptsn::AksiPresensi,
+        kptsn::BodyAksiPresensi,
+        kptsn::HasilKeputusanPresensi,
+        izn::BodyIzinLokasi,
+        izn::JenisIzinBukti,
+        izn::AksiIzin,
+        izn::BodyAksiIzin,
+        izn::HasilKeputusanIzin,
         geografi::Sebab,
         presensi::jadwal::SlotJadwal,
         HalamanInbox,
@@ -370,6 +383,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(pelaksanaan::bukti::rute_unggah(konfig.percaya_proxy))
         .merge(pelaksanaan::laporan::rute_unggah(konfig.percaya_proxy))
         .merge(presensi::absen::rute_unggah(konfig.percaya_proxy))
+        .merge(presensi::izin::rute_unggah(konfig.percaya_proxy))
         .fallback(tidak_ditemukan)
         .with_state(status.clone());
 

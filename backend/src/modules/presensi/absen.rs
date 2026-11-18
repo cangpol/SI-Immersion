@@ -45,7 +45,7 @@ use crate::{
 const ABSEN_PER_MENIT: u32 = 20;
 /// Peran yang boleh MELIHAT foto presensi (cakupan berkas tetap diperiksa): Mentor, Dosen Pembimbing, dan Biro
 /// Immersion. Kaprodi dan peran lain tidak: foto wajah adalah data pribadi (UU 27/2022).
-const PERAN_FOTO: &[Peran] = &[
+pub(super) const PERAN_FOTO: &[Peran] = &[
     Peran::MentorMitra,
     Peran::DosenPembimbing,
     Peran::StafBiroImmersion,
@@ -121,6 +121,8 @@ pub struct IzinDto {
     pub keterangan: String,
     pub lokasi_nama: Option<String>,
     pub alasan: Option<String>,
+    /// Ada bukti terunggah (sakit atau izin). Bukti hanya dapat dibuka Mentor, Dosen, dan Biro.
+    pub ada_bukti: bool,
 }
 
 /// Keadaan absen hari ini, dihitung server dengan aturan yang sama seperti saat absen. Hanya untuk mahasiswa pemilik.
@@ -171,23 +173,24 @@ pub struct ParameterBulan {
 
 // ---------------------------------------------------------------- konteks absen
 
-struct Izin {
+pub(super) struct Izin {
     id: Uuid,
     jenis: String,
     status: String,
     lokasi: Option<TitikBanding>,
 }
 
-struct Konteks {
-    berkas_berjalan: bool,
-    penempatan_id: Option<Uuid>,
+pub(super) struct Konteks {
+    pub(super) berkas_berjalan: bool,
+    pub(super) penempatan_id: Option<Uuid>,
     lowongan_id: Option<Uuid>,
     waktu: DateTime<Utc>,
-    tanggal: NaiveDate,
+    /// Tanggal hari ini menurut server (WIB).
+    pub(super) tanggal: NaiveDate,
     hari: u8,
     la_berlaku: bool,
     lokasi_disetujui: bool,
-    jadwal: Option<Vec<SlotJadwal>>,
+    pub(super) jadwal: Option<Vec<SlotJadwal>>,
     izin: Option<Izin>,
     sudah_masuk: bool,
     sudah_pulang: bool,
@@ -198,7 +201,10 @@ fn jam(menit: u32) -> String {
 }
 
 /// Semua yang menentukan boleh tidaknya absen, dibaca dari basis data (termasuk jam server).
-async fn muat_konteks(db: &mut PgConnection, berkas_id: Uuid) -> Result<Konteks, GalatApi> {
+pub(super) async fn muat_konteks(
+    db: &mut PgConnection,
+    berkas_id: Uuid,
+) -> Result<Konteks, GalatApi> {
     let b = sqlx::query!(
         r#"SELECT status::text AS "status!", now() AS "waktu!" FROM berkas_immersion WHERE id = $1"#,
         berkas_id
@@ -544,7 +550,7 @@ pub async fn absen(
 
 // ---------------------------------------------------------------- baca
 
-fn wajib_baca(pengguna: &Pengguna, objek: &ObjekBerkas) -> Result<(), GalatApi> {
+pub(super) fn wajib_baca(pengguna: &Pengguna, objek: &ObjekBerkas) -> Result<(), GalatApi> {
     let boleh = pengguna.peran.iter().any(|p| {
         PERAN_PEMBACA.contains(&p.peran) && peran_boleh_lihat_berkas(pengguna.id, p, objek)
     });
@@ -636,7 +642,8 @@ pub async fn daftar(
     .collect();
     let izin = sqlx::query!(
         r#"SELECT id, jenis::text AS "jenis!", to_char(tanggal, 'YYYY-MM-DD') AS "tanggal!",
-                  status::text AS "status!", keterangan, lokasi_nama, alasan
+                  status::text AS "status!", keterangan, lokasi_nama, alasan,
+                  kunci_bukti IS NOT NULL AS "ada_bukti!"
            FROM izin_presensi WHERE berkas_id = $1 AND tanggal >= $2 AND tanggal < $3
            ORDER BY tanggal, diajukan_pada"#,
         berkas_id,
@@ -654,6 +661,7 @@ pub async fn daftar(
         keterangan: i.keterangan,
         lokasi_nama: i.lokasi_nama,
         alasan: i.alasan,
+        ada_bukti: i.ada_bukti,
     })
     .collect();
 

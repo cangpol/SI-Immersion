@@ -96,9 +96,12 @@ export function HalamanPemeriksa() {
             {antrean.data.total} tugas menunggu Anda. Tenggat pemeriksaan {antrean.data.tenggat_hari} hari; yang terlama tampil lebih dulu.
           </p>
           <ul className="flex flex-col gap-3" aria-label="Antrean pemeriksaan">
-            {antrean.data.tugas.map((t) => (
-              <KartuTugas key={`${t.jenis}:${t.id}`} t={t} />
-            ))}
+            {/* Absen di luar titik dan izin baru punya layarnya di irisan D; sementara tidak ditampilkan agar tidak salah tautan. */}
+            {antrean.data.tugas
+              .filter((t) => t.jenis === "logbook" || t.jenis === "laporan")
+              .map((t) => (
+                <KartuTugas key={`${t.jenis}:${t.id}`} t={t} />
+              ))}
           </ul>
         </div>
       )}

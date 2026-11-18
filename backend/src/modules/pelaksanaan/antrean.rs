@@ -1,4 +1,5 @@
-//! Antrean pemeriksa logbook dan laporan: SATU antrean untuk Mentor dan Dosen. DITURUNKAN saat dibaca dari status,
+//! Antrean pemeriksa logbook, laporan, absen di luar titik, dan izin presensi: SATU antrean untuk Mentor dan Dosen
+//! (absen dan izin hanya untuk Mentor, dengan tenggat 3 hari kerja). DITURUNKAN saat dibaca dari status,
 //! penempatan aktif (Mentor), dan dosen berkas, bukan disalin ke tabel antrean: bila PIC mengganti Mentor di modul
 //! Mitra, antreannya ikut pindah tanpa kode tambahan, dan begitu status berpindah tugasnya hilang sendiri. Eskalasi hari
 //! ke-10 dan ke-14 hanya ditampilkan di sini; pekerja yang bertindak (PIC Mitra dan kasus otomatis ke Staf Biro)
@@ -13,6 +14,7 @@ use crate::{
     app::Status,
     auth::{wajib_peran, Pengguna, Peran},
     error::GalatApi,
+    modules::presensi::{jadwal::hari_kerja_sesudah, keputusan::TENGGAT_HARI_KERJA},
 };
 
 /// Tenggat pemeriksa (hari). Lewat ini tugas ditandai; hari 10 dan 14 adalah ambang eskalasi.
@@ -50,18 +52,19 @@ impl TahapTenggat {
 
 #[derive(Serialize, ToSchema)]
 pub struct TugasPemeriksa {
-    /// `logbook` atau `laporan`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi` atau
-    /// `/api/pelaksanaan/laporan/{id}/aksi` sesuai jenis ini.
+    /// `logbook`, `laporan`, `presensi`, atau `izin`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi`,
+    /// `/api/pelaksanaan/laporan/{id}/aksi`, `/api/presensi/{id}/aksi`, atau `/api/presensi/izin/{id}/aksi`
+    /// sesuai jenis ini.
     pub jenis: &'static str,
     pub id: Uuid,
     pub berkas_id: Uuid,
     pub mahasiswa: String,
     pub nim: String,
-    /// "Logbook" atau nama jenis laporan menurut Aturan Skema.
+    /// "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik", atau jenis izin.
     pub judul: String,
     /// Nomor slot laporan; kosong untuk logbook.
     pub nomor: Option<i32>,
-    /// Awal periode (Senin untuk logbook), TTTT-BB-HH.
+    /// Awal periode (Senin untuk logbook; tanggal kejadian untuk absen dan izin), TTTT-BB-HH.
     pub periode_mulai: String,
     pub periode_selesai: Option<String>,
     /// Peran Anda pada tugas ini: `mentor_mitra` (konfirmasi atau periksa) atau `dosen_pembimbing` (validasi atau terima).
@@ -81,6 +84,8 @@ pub struct AntreanPemeriksa {
     /// Jumlah seluruh tugas Anda (daftar dibatasi 100 baris).
     pub total: usize,
     pub tenggat_hari: i32,
+    /// Tenggat Mentor untuk absen di luar titik dan izin, dalam hari kerja (Senin sampai Jumat).
+    pub tenggat_presensi_hari_kerja: i32,
     /// Terlama lebih dulu.
     pub tugas: Vec<TugasPemeriksa>,
 }
@@ -107,7 +112,9 @@ pub async fn antrean(
                   mahasiswa AS "mahasiswa!", nim AS "nim!", giliran_mentor AS "giliran_mentor!",
                   to_char(status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "status_sejak!",
                   FLOOR(EXTRACT(EPOCH FROM (now() - status_sejak)) / 86400)::int AS "umur_hari!",
-                  terlambat AS "terlambat!"
+                  terlambat AS "terlambat!",
+                  (status_sejak AT TIME ZONE 'Asia/Jakarta')::date AS "sejak_wib!",
+                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS "hari_ini!"
            FROM (
                SELECT 'logbook'::text AS jenis, l.id, l.berkas_id, 'Logbook'::text AS judul, NULL::int AS nomor,
                       l.minggu_mulai AS periode_mulai, (l.minggu_mulai + 6) AS periode_selesai,
@@ -134,6 +141,24 @@ pub async fn antrean(
                LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
                WHERE ($2 AND r.status = 'diunggah' AND pe.mentor_id = $1)
                   OR ($3 AND r.status = 'diperiksa_mentor' AND d.pengguna_id = $1)
+               UNION ALL
+               SELECT 'presensi'::text, p.id, p.berkas_id, ('Absen ' || p.jenis::text || ' di luar titik')::text,
+                      NULL::int, p.tanggal, NULL::date, m.nama, m.nim, true, p.waktu, false
+               FROM presensi p
+               JOIN berkas_immersion b ON b.id = p.berkas_id
+               JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+               LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
+               WHERE $2 AND p.konfirmasi = 'menunggu' AND pe.mentor_id = $1
+               UNION ALL
+               SELECT 'izin'::text, i.id, i.berkas_id,
+                      (CASE i.jenis::text WHEN 'lokasi_lain' THEN 'Izin lokasi lain' WHEN 'sakit' THEN 'Izin sakit'
+                                          ELSE 'Izin' END)::text,
+                      NULL::int, i.tanggal, NULL::date, m.nama, m.nim, true, i.diajukan_pada, false
+               FROM izin_presensi i
+               JOIN berkas_immersion b ON b.id = i.berkas_id
+               JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+               LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
+               WHERE $2 AND i.status = 'diajukan' AND pe.mentor_id = $1
            ) t
            ORDER BY status_sejak ASC, id"#,
         pengguna.id,
@@ -148,10 +173,11 @@ pub async fn antrean(
         .into_iter()
         .take(BATAS_BARIS)
         .map(|b| TugasPemeriksa {
-            jenis: if b.jenis == "laporan" {
-                "laporan"
-            } else {
-                "logbook"
+            jenis: match b.jenis.as_str() {
+                "laporan" => "laporan",
+                "presensi" => "presensi",
+                "izin" => "izin",
+                _ => "logbook",
             },
             id: b.id,
             berkas_id: b.berkas_id,
@@ -166,20 +192,30 @@ pub async fn antrean(
             } else {
                 "dosen_pembimbing"
             },
-            status_label: if b.giliran_mentor {
-                "Menunggu Mentor"
-            } else {
-                "Menunggu Dosen"
+            status_label: match (b.jenis.as_str(), b.giliran_mentor) {
+                ("presensi", _) => "Menunggu konfirmasi Mentor",
+                ("izin", _) => "Menunggu keputusan Mentor",
+                (_, true) => "Menunggu Mentor",
+                (_, false) => "Menunggu Dosen",
             },
             status_sejak: b.status_sejak,
             umur_hari: b.umur_hari,
-            tahap: TahapTenggat::dari_hari(b.umur_hari),
+            tahap: if matches!(b.jenis.as_str(), "presensi" | "izin") {
+                if hari_kerja_sesudah(b.sejak_wib, b.hari_ini) > TENGGAT_HARI_KERJA {
+                    TahapTenggat::LewatTenggat
+                } else {
+                    TahapTenggat::Normal
+                }
+            } else {
+                TahapTenggat::dari_hari(b.umur_hari)
+            },
             terlambat: b.terlambat,
         })
         .collect();
     Ok(Json(AntreanPemeriksa {
         total,
         tenggat_hari: TENGGAT_HARI,
+        tenggat_presensi_hari_kerja: TENGGAT_HARI_KERJA,
         tugas,
     }))
 }

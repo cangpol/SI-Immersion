@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE izin_presensi SET status = $2::text::status_izin_presensi, diputuskan_oleh = $3,\n                diputuskan_pada = now(), alasan = $4 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "644d84fb892ccea49b18f8fc384189491099ee13a923f62d30c71628be7adb85"
+}

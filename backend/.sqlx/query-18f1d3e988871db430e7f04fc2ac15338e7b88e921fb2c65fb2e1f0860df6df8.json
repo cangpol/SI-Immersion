@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tanggal_mulai, tanggal_selesai FROM penempatan WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tanggal_mulai",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 1,
+        "name": "tanggal_selesai",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "18f1d3e988871db430e7f04fc2ac15338e7b88e921fb2c65fb2e1f0860df6df8"
+}

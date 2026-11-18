@@ -97,6 +97,20 @@ pub fn ringkas_hari(jadwal: &[SlotJadwal], hari: u8) -> String {
         .join(", ")
 }
 
+/// Jumlah hari kerja (Senin sampai Jumat) sesudah `dari` sampai dengan `sampai`; hari `dari` sendiri tidak dihitung.
+/// Hari libur nasional tidak dikenali (tidak ada datanya). Dipakai untuk tenggat Mentor (3 hari kerja).
+pub fn hari_kerja_sesudah(dari: NaiveDate, sampai: NaiveDate) -> i32 {
+    let mut jumlah = 0;
+    let mut hari = dari;
+    while hari < sampai {
+        hari += Duration::days(1);
+        if hari.weekday().number_from_monday() <= 5 {
+            jumlah += 1;
+        }
+    }
+    jumlah
+}
+
 /// Apakah hari WIB tersebut hari kerja menurut jadwal.
 pub fn hari_kerja(jadwal: &[SlotJadwal], tanggal: NaiveDate) -> bool {
     let hari = u8::try_from(tanggal.weekday().number_from_monday()).unwrap_or(1);
@@ -192,6 +206,23 @@ mod tes {
         assert_eq!(dari_json(&serde_json::json!([])), None);
         assert_eq!(dari_json(&serde_json::json!({ "hari": 1 })), None);
         assert_eq!(dari_json(&Value::Null), None);
+    }
+
+    #[test]
+    fn hari_kerja_sesudah_menghitung_senin_sampai_jumat_tanpa_hari_awal() {
+        let tgl = |h: u32| NaiveDate::from_ymd_opt(2026, 11, h).unwrap();
+        // Senin 2 Nov: Selasa, Rabu, Kamis = 3; Jumat = 4.
+        assert_eq!(hari_kerja_sesudah(tgl(2), tgl(2)), 0);
+        assert_eq!(hari_kerja_sesudah(tgl(2), tgl(5)), 3);
+        assert_eq!(hari_kerja_sesudah(tgl(2), tgl(6)), 4);
+        // Jumat 6 Nov ke Senin 9 Nov: Sabtu dan Minggu tidak dihitung.
+        assert_eq!(hari_kerja_sesudah(tgl(6), tgl(8)), 0);
+        assert_eq!(hari_kerja_sesudah(tgl(6), tgl(9)), 1);
+        assert_eq!(hari_kerja_sesudah(tgl(6), tgl(12)), 4);
+        // Diajukan hari Sabtu: hitungan mulai Senin.
+        assert_eq!(hari_kerja_sesudah(tgl(7), tgl(10)), 2);
+        // Mundur tidak negatif.
+        assert_eq!(hari_kerja_sesudah(tgl(9), tgl(2)), 0);
     }
 
     #[test]

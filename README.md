@@ -181,7 +181,7 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Antrean pemeriksa** (irisan E): Mentor dan Dosen membuka `/modul/pelaksanaan` (daftar tugas gabungan, terlama dulu, badge tahap 7/10/14 hari) lalu halaman tinjauan hanya-baca (`/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu` dan `.../laporan/:berkasId/:laporanId`); tombol aksi mengikuti flag `boleh_*` dari server. e2e spek 07 menjalankan rantai penuh. **Catatan**: belum ada fitur yang menunjuk Dosen Pembimbing pada berkas (spesifikasi: Kaprodi menunjuk); `seeds/e2e_m6.sql` menutup celah itu hanya di database e2e lewat trigger, dan menggeser tanggal mulai penempatan 14 hari agar ada minggu logbook.
 - **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
 
-## Presensi foto berlokasi (M6, irisan A dan B)
+## Presensi foto berlokasi (M6, irisan A sampai C)
 
 Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_presensi.sql` dan modul `modules/presensi/`.
 
@@ -198,6 +198,14 @@ Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_p
 - `GET /api/presensi/berkas/{id}?bulan=YYYY-MM`: kalender bulan itu, jadwal kerja, dan keadaan tombol hari ini (hanya untuk pemilik). Pembaca: pemilik, Mentor, Dosen, Kaprodi, Staf Biro, Kepala Biro, dibatasi cakupan berkas.
 - `GET /api/presensi/{id}/foto`: tautan 5 menit hanya untuk Mentor, Dosen Pembimbing, dan Biro Immersion dalam cakupannya (Kaprodi dan pemilik tidak). Dicatat di audit; sesudah masa simpan dijawab 410.
 - Audit tidak memuat koordinat mentah; koordinat hanya ada pada baris presensi.
+
+### Irisan C: keputusan Mentor dan izin
+
+- `POST /api/presensi/{id}/aksi` (`konfirmasi` atau `tolak` + alasan): hanya Mentor pada penempatan aktif berkas itu, hanya dari `menunggu`. Absen sesuai titik tidak punya aksi. Yang ditolak tidak dihitung hadir dan tidak ada absen susulan.
+- Izin Lokasi Lain: `POST /api/presensi/berkas/{id}/izin-lokasi` (JSON; harus sesudah hari ini, paling jauh 30 hari, pada hari kerja menurut LA). Sakit atau Izin: `POST /api/presensi/berkas/{id}/izin-bukti?jenis=&tanggal=&keterangan=` dengan bukti PDF/PNG/JPEG sebagai isi mentah (hari ini sampai 3 hari ke belakang, hari itu belum punya presensi). Dua endpoint terpisah karena bentuk isinya berbeda dan baris izin tidak bisa diubah, jadi bukti harus ada sejak dibuat.
+- `POST /api/presensi/izin/{id}/aksi` (`setujui` atau `tolak` + alasan): hanya Mentor, hanya dari `diajukan`; yang ditolak boleh diajukan lagi untuk hari yang sama. `GET /api/presensi/izin/{id}/bukti`: tautan 5 menit untuk Mentor, Dosen, dan Biro saja (bukti sakit adalah data kesehatan), dicatat di audit.
+- Izin Lokasi Lain yang disetujui menjadi pembanding absen hari itu menggantikan titik absen.
+- Antrean Mentor memakai `GET /api/pelaksanaan/antrean` yang sama (jenis `presensi` dan `izin`, hanya untuk Mentor), diturunkan saat dibaca sehingga ikut pindah saat Mentor diganti. Tenggat 3 hari kerja (Senin sampai Jumat); hari libur nasional tidak dikenali karena tidak ada datanya. Hanya penanda: tidak ada keputusan otomatis.
 
 ## Pemeriksaan sebelum komit
 

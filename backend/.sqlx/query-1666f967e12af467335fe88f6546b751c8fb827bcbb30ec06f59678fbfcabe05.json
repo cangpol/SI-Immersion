@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE presensi SET konfirmasi = $2::text::konfirmasi_presensi, dikonfirmasi_oleh = $3,\n                dikonfirmasi_pada = now(), alasan = $4 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1666f967e12af467335fe88f6546b751c8fb827bcbb30ec06f59678fbfcabe05"
+}

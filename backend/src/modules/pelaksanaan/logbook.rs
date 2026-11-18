@@ -142,7 +142,7 @@ impl KonteksBerkas {
 }
 
 /// Mentor pada penempatan aktif berkas ini (dibaca langsung dari penempatan, jadi ikut pindah bila PIC mengganti Mentor).
-pub(super) fn sebagai_mentor(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
+pub(crate) fn sebagai_mentor(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
     objek.mentor_pengguna_id == Some(pengguna.id) && pengguna.punya_peran(Peran::MentorMitra)
 }
 

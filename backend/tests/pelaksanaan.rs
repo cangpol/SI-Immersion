@@ -2921,3 +2921,695 @@ async fn foto_presensi_hanya_untuk_mentor_dosen_dan_biro_dengan_audit_dan_masa_s
     let k = kalender(&d, &d.mentor, "").await.json();
     assert_eq!(k["presensi"][0]["foto_tersedia"], false);
 }
+
+// ---------------------------------------------------------------- presensi (irisan C): keputusan Mentor dan izin
+
+/// Tanggal WIB menurut server digeser `n` hari, `YYYY-MM-DD`.
+async fn tgl(d: &Dunia, n: i32) -> String {
+    sqlx::query_scalar(
+        "SELECT to_char((now() AT TIME ZONE 'Asia/Jakarta')::date + $1, 'YYYY-MM-DD')",
+    )
+    .bind(n)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap()
+}
+
+async fn aksi_presensi(d: &Dunia, sesi: &Sesi, id: &str, body: Value) -> common::Respons {
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/presensi/{id}/aksi"),
+        sesi,
+        Some(body),
+    )
+    .await
+}
+
+async fn aksi_izin(d: &Dunia, sesi: &Sesi, id: &str, body: Value) -> common::Respons {
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/presensi/izin/{id}/aksi"),
+        sesi,
+        Some(body),
+    )
+    .await
+}
+
+async fn ajukan_lokasi(d: &Dunia, sesi: &Sesi, body: Value) -> common::Respons {
+    panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/presensi/berkas/{}/izin-lokasi", d.berkas),
+        sesi,
+        Some(body),
+    )
+    .await
+}
+
+fn isian_lokasi(tanggal: &str) -> Value {
+    json!({
+        "tanggal": tanggal, "keterangan": "Kunjungan ke kantor klien",
+        "lokasi_nama": "Kantor klien", "latitude": -6.2, "longitude": 106.8, "radius_m": 200,
+    })
+}
+
+async fn ajukan_bukti(d: &Dunia, sesi: &Sesi, query: &str, isi: &[u8]) -> common::Respons {
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!(
+            "/api/presensi/berkas/{}/izin-bukti?{query}",
+            d.berkas
+        ))
+        .header("cookie", format!("sesi={}; csrf={}", sesi.token, sesi.csrf))
+        .header("x-csrf-token", sesi.csrf.as_str())
+        .header("content-type", "application/octet-stream")
+        .body(Body::from(isi.to_vec()))
+        .unwrap();
+    kirim_toko(d, req).await
+}
+
+async fn ajukan_sakit(d: &Dunia, sesi: &Sesi, jenis: &str, tanggal: &str) -> common::Respons {
+    ajukan_bukti(
+        d,
+        sesi,
+        &format!("jenis={jenis}&tanggal={tanggal}&keterangan=Demam%20tinggi"),
+        PDF,
+    )
+    .await
+}
+
+fn id_json(r: &common::Respons) -> String {
+    r.json()["id"].as_str().unwrap().to_string()
+}
+
+async fn status_konfirmasi(d: &Dunia, id: &str) -> String {
+    skalar(
+        &d.pool,
+        &format!("SELECT konfirmasi::text FROM presensi WHERE id = '{id}'"),
+    )
+    .await
+}
+
+#[sqlx::test]
+async fn mentor_mengonfirmasi_atau_menolak_absen_di_luar_titik_dengan_riwayat_dan_audit(
+    pool: PgPool,
+) {
+    let d = dunia_absen(pool).await;
+    let a = id_json(&absen(&d, &d.mhs, "masuk", LAT_JAUH, LON, 8.0).await);
+    let b = id_json(&absen(&d, &d.mhs, "pulang", LAT_JAUH, LON, 8.0).await);
+    assert_eq!(status_konfirmasi(&d, &a).await, "menunggu");
+
+    let r = aksi_presensi(&d, &d.mentor, &a, json!({ "aksi": "konfirmasi" })).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["konfirmasi"], "dikonfirmasi");
+    // Menolak wajib beralasan: kosong atau spasi saja 422, status tetap menunggu.
+    for alasan in [json!(null), json!("   ")] {
+        let r = aksi_presensi(
+            &d,
+            &d.mentor,
+            &b,
+            json!({ "aksi": "tolak", "alasan": alasan }),
+        )
+        .await;
+        assert_eq!(r.status, 422, "{:?}", r.json());
+    }
+    assert_eq!(status_konfirmasi(&d, &b).await, "menunggu");
+    let r = aksi_presensi(
+        &d,
+        &d.mentor,
+        &b,
+        json!({ "aksi": "tolak", "alasan": "Foto bukan di lokasi kerja" }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["konfirmasi"], "ditolak");
+
+    // Keputusan final: tidak bisa diputuskan lagi, dengan aksi apa pun.
+    for (id, aksi) in [
+        (&a, json!({ "aksi": "tolak", "alasan": "Berubah" })),
+        (&b, json!({ "aksi": "konfirmasi" })),
+    ] {
+        assert_eq!(aksi_presensi(&d, &d.mentor, id, aksi).await.status, 409);
+    }
+    // Riwayat dan audit tercatat atas nama Mentor, dalam transaksi yang sama.
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM riwayat_status WHERE entitas = 'presensi' AND dari_status = 'menunggu' AND peran = 'mentor_mitra'").await,
+        "2"
+    );
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM jejak_audit WHERE entitas = 'presensi' AND aksi IN ('konfirmasi_presensi', 'tolak_presensi')").await,
+        "2"
+    );
+    // Mahasiswa melihat hasil dan alasan di kalender.
+    let k = kalender(&d, &d.mhs, "").await.json();
+    let p = k["presensi"].as_array().unwrap();
+    assert_eq!(p[0]["konfirmasi"], "dikonfirmasi");
+    assert_eq!(p[1]["konfirmasi"], "ditolak");
+    assert_eq!(p[1]["alasan"], "Foto bukan di lokasi kerja");
+}
+
+#[sqlx::test]
+async fn aksi_presensi_hanya_untuk_mentor_penempatan_dan_hanya_dari_menunggu(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let sesuai = id_json(&absen(&d, &d.mhs, "masuk", LAT, LON, 5.0).await);
+    let menunggu = id_json(&absen(&d, &d.mhs, "pulang", LAT_JAUH, LON, 5.0).await);
+    // Absen sesuai titik tidak punya aksi.
+    let r = aksi_presensi(&d, &d.mentor, &sesuai, json!({ "aksi": "konfirmasi" })).await;
+    assert_eq!(r.status, 409);
+    assert!(r.json()["pesan"].as_str().unwrap().contains("sesuai titik"));
+    // Peran salah atau di luar cakupan: 403, apa pun aksinya; tidak ada keputusan atas nama Mentor.
+    for (nama, sesi) in [
+        ("dosen pembimbing", &d.dosen),
+        ("pic mitra", &d.pic),
+        ("staf biro", &d.staf),
+        ("kepala biro", &d.kepala),
+        ("kaprodi", &d.kaprodi),
+        ("mahasiswa pemilik", &d.mhs),
+        ("mahasiswa lain", &d.mhs_lain),
+        ("mentor mitra lain", &d.mentor_lain),
+        ("kaprodi prodi lain", &d.kaprodi_lain),
+        ("biro it", &d.biro_it),
+    ] {
+        for aksi in [
+            json!({ "aksi": "konfirmasi" }),
+            json!({ "aksi": "tolak", "alasan": "x" }),
+        ] {
+            let r = aksi_presensi(&d, sesi, &menunggu, aksi).await;
+            assert_eq!(r.status, 403, "{nama}: {:?}", r.json());
+        }
+    }
+    assert_eq!(status_konfirmasi(&d, &menunggu).await, "menunggu");
+    assert_eq!(
+        aksi_presensi(
+            &d,
+            &d.mentor,
+            &Uuid::new_v4().to_string(),
+            json!({ "aksi": "konfirmasi" })
+        )
+        .await
+        .status,
+        404
+    );
+    // Status tidak pernah dikirim dari klien, dan aksi asing ditolak.
+    for rusak in [
+        json!({ "aksi": "konfirmasi", "konfirmasi": "dikonfirmasi" }),
+        json!({ "aksi": "setujui" }),
+        json!({ "konfirmasi": "dikonfirmasi" }),
+    ] {
+        let r = aksi_presensi(&d, &d.mentor, &menunggu, rusak).await;
+        assert!(r.status == 400 || r.status == 422, "{}", r.status);
+    }
+    assert_eq!(status_konfirmasi(&d, &menunggu).await, "menunggu");
+}
+
+#[sqlx::test]
+async fn antrean_mentor_memuat_absen_dan_izin_dengan_tenggat_tiga_hari_kerja_dan_ikut_pindah(
+    pool: PgPool,
+) {
+    let d = dunia_absen(pool).await;
+    // Absen lama (waktu diatur langsung di basis data) dan absen baru lewat API.
+    sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, waktu, kunci_foto, latitude, longitude, akurasi_m,
+                               hasil, konfirmasi)
+         SELECT $1, id, ((now() - interval '10 days') AT TIME ZONE 'Asia/Jakarta')::date, 'masuk',
+                now() - interval '10 days', 'presensi/lama', -6.1, 106.8, 5, 'di_luar_titik', 'menunggu'
+         FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+    )
+    .bind(d.berkas)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let baru = id_json(&absen(&d, &d.mhs, "masuk", LAT_JAUH, LON, 5.0).await);
+    let besok = tgl(&d, 1).await;
+    let izin = id_json(&ajukan_lokasi(&d, &d.mhs, isian_lokasi(&besok)).await);
+    let sakit = id_json(&ajukan_sakit(&d, &d.mhs, "sakit", &tgl(&d, -1).await).await);
+
+    let a = antrean(&d, &d.mentor).await.json();
+    assert_eq!(a["total"], 4, "{a}");
+    assert_eq!(a["tenggat_presensi_hari_kerja"], 3);
+    let jenis_tahap = |id: &str| {
+        let t = a["tugas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == id)
+            .unwrap()
+            .clone();
+        (
+            t["jenis"].as_str().unwrap().to_string(),
+            t["tahap"].as_str().unwrap().to_string(),
+            t["sebagai"].as_str().unwrap().to_string(),
+            t["judul"].as_str().unwrap().to_string(),
+        )
+    };
+    assert_eq!(
+        jenis_tahap(&baru),
+        (
+            "presensi".into(),
+            "normal".into(),
+            "mentor_mitra".into(),
+            "Absen masuk di luar titik".into()
+        )
+    );
+    assert_eq!(
+        jenis_tahap(&izin),
+        (
+            "izin".into(),
+            "normal".into(),
+            "mentor_mitra".into(),
+            "Izin lokasi lain".into()
+        )
+    );
+    assert_eq!(jenis_tahap(&sakit).3, "Izin sakit");
+    let lama = a["tugas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["jenis"] == "presensi" && t["id"] != baru.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(lama["tahap"], "lewat_tenggat");
+    assert!(lama["umur_hari"].as_i64().unwrap() >= 10);
+    assert_eq!(lama["status_label"], "Menunggu konfirmasi Mentor");
+
+    // Dosen dan Mentor mitra lain tidak melihat tugas ini; Dosen tidak punya aksi atasnya.
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0);
+    assert_eq!(antrean(&d, &d.mentor_lain).await.json()["total"], 0);
+
+    // Mentor diganti oleh PIC (modul Mitra): antrean ikut pindah dan Mentor lama tidak berwenang lagi.
+    let mitra_a = mitra_penempatan(&d).await;
+    let (baru_id, mentor_baru) = pengguna_dengan_sesi(
+        &d.pool,
+        "mentor3@uji.test",
+        "mitra",
+        &[("mentor_mitra", None, Some(mitra_a))],
+    )
+    .await;
+    sqlx::query("UPDATE penempatan SET mentor_id = $2 WHERE berkas_id = $1 AND status = 'aktif'")
+        .bind(d.berkas)
+        .bind(baru_id)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(antrean(&d, &d.mentor).await.json()["total"], 0);
+    assert_eq!(antrean(&d, &mentor_baru).await.json()["total"], 4);
+    assert_eq!(
+        aksi_presensi(&d, &d.mentor, &baru, json!({ "aksi": "konfirmasi" }))
+            .await
+            .status,
+        403
+    );
+    assert_eq!(
+        aksi_izin(&d, &d.mentor, &izin, json!({ "aksi": "setujui" }))
+            .await
+            .status,
+        403
+    );
+    // Keputusan menghapus tugas dari antrean.
+    assert_eq!(
+        aksi_presensi(&d, &mentor_baru, &baru, json!({ "aksi": "konfirmasi" }))
+            .await
+            .status,
+        200
+    );
+    assert_eq!(
+        aksi_izin(&d, &mentor_baru, &izin, json!({ "aksi": "setujui" }))
+            .await
+            .status,
+        200
+    );
+    assert_eq!(antrean(&d, &mentor_baru).await.json()["total"], 2);
+}
+
+#[sqlx::test]
+async fn izin_lokasi_lain_diajukan_sebelum_hari_kerja_dan_divalidasi_server(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let hari_ini = tgl(&d, 0).await;
+    // Tanggal tidak sah: hari ini, lampau, terlalu jauh, atau format salah. Tidak ada izin yang tersimpan.
+    for tanggal in [
+        hari_ini.clone(),
+        tgl(&d, -1).await,
+        tgl(&d, 31).await,
+        "17-11-2026".into(),
+        "besok".into(),
+    ] {
+        let r = ajukan_lokasi(&d, &d.mhs, isian_lokasi(&tanggal)).await;
+        assert_eq!(r.status, 422, "{tanggal}: {:?}", r.json());
+    }
+    let besok = tgl(&d, 1).await;
+    for (kolom, nilai) in [
+        ("keterangan", json!("   ")),
+        ("lokasi_nama", json!("")),
+        ("latitude", json!(91)),
+        ("longitude", json!(-181)),
+        ("radius_m", json!(5)),
+        ("radius_m", json!(5001)),
+    ] {
+        let mut salah = isian_lokasi(&besok);
+        salah[kolom] = nilai;
+        let r = ajukan_lokasi(&d, &d.mhs, salah.clone()).await;
+        assert_eq!(r.status, 422, "{kolom}: {:?}", r.json());
+    }
+    // Status tidak pernah dikirim klien.
+    let mut dengan_status = isian_lokasi(&besok);
+    dengan_status["status"] = json!("disetujui");
+    let r = ajukan_lokasi(&d, &d.mhs, dengan_status).await;
+    assert!(r.status == 400 || r.status == 422);
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM izin_presensi").await,
+        "0"
+    );
+
+    // Sah: tanggal besok dan paling jauh 30 hari ke depan.
+    let r = ajukan_lokasi(&d, &d.mhs, isian_lokasi(&besok)).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "diajukan");
+    assert_eq!(r.json()["jenis"], "lokasi_lain");
+    assert_eq!(r.json()["ada_bukti"], false);
+    assert_eq!(
+        ajukan_lokasi(&d, &d.mhs, isian_lokasi(&tgl(&d, 30).await))
+            .await
+            .status,
+        201
+    );
+    // Satu izin per hari: 409.
+    assert_eq!(
+        ajukan_lokasi(&d, &d.mhs, isian_lokasi(&besok)).await.status,
+        409
+    );
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM riwayat_status WHERE entitas = 'izin_presensi' AND aksi = 'ajukan'").await,
+        "2"
+    );
+    // Hanya mahasiswa pemilik; tidak ada input atas nama.
+    for (nama, sesi) in [
+        ("mahasiswa lain", &d.mhs_lain),
+        ("mentor", &d.mentor),
+        ("dosen", &d.dosen),
+        ("pic", &d.pic),
+        ("staf", &d.staf),
+        ("kaprodi", &d.kaprodi),
+    ] {
+        let r = ajukan_lokasi(&d, sesi, isian_lokasi(&tgl(&d, 2).await)).await;
+        assert_eq!(r.status, 403, "{nama}");
+    }
+    // Izin muncul di kalender pemilik dan Mentor.
+    let k = kalender(&d, &d.mentor, &format!("?bulan={}", &besok[..7]))
+        .await
+        .json();
+    assert!(!k["izin"].as_array().unwrap().is_empty());
+}
+
+#[sqlx::test]
+async fn izin_lokasi_lain_hanya_untuk_hari_kerja_menurut_la(pool: PgPool) {
+    let d = dunia(pool).await;
+    let hari_ini = hari_wib_ini(&d.pool).await;
+    // Jadwal hanya hari ini (dalam pekan): besok bukan hari kerja, tujuh hari lagi hari kerja yang sama.
+    la_berlaku(
+        &d,
+        Some(json!([{ "hari": hari_ini, "mulai": "08:00", "selesai": "17:00" }])),
+        true,
+    )
+    .await;
+    let r = ajukan_lokasi(&d, &d.mhs, isian_lokasi(&tgl(&d, 1).await)).await;
+    assert_eq!(r.status, 422, "{:?}", r.json());
+    assert!(r.json()["pesan"]
+        .as_str()
+        .unwrap()
+        .contains("bukan hari kerja"));
+    let r = ajukan_lokasi(&d, &d.mhs, isian_lokasi(&tgl(&d, 7).await)).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+}
+
+#[sqlx::test]
+async fn izin_sakit_dan_izin_wajib_bukti_tanggal_sah_dan_belum_absen(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    // Bukti: kosong, bukan PDF atau gambar, dan lebih dari 5 MB ditolak; jenis asing ditolak.
+    let q = |jenis: &str, t: &str| format!("jenis={jenis}&tanggal={t}&keterangan=Demam");
+    let hari_ini = tgl(&d, 0).await;
+    assert_eq!(
+        ajukan_bukti(&d, &d.mhs, &q("sakit", &hari_ini), b"")
+            .await
+            .status,
+        422
+    );
+    assert_eq!(
+        ajukan_bukti(&d, &d.mhs, &q("sakit", &hari_ini), b"bukan berkas")
+            .await
+            .status,
+        422
+    );
+    let besar = [PDF.to_vec(), vec![0u8; 5 * 1024 * 1024]].concat();
+    assert_eq!(
+        ajukan_bukti(&d, &d.mhs, &q("sakit", &hari_ini), &besar)
+            .await
+            .status,
+        413
+    );
+    let r = ajukan_bukti(&d, &d.mhs, &q("demam", &hari_ini), PDF).await;
+    assert!(r.status == 400 || r.status == 422);
+    assert_eq!(
+        ajukan_bukti(
+            &d,
+            &d.mhs,
+            &format!("jenis=sakit&tanggal={hari_ini}&keterangan=%20"),
+            PDF
+        )
+        .await
+        .status,
+        422
+    );
+    // Tanggal: besok dan 4 hari lalu ditolak; hari ini dan 3 hari lalu sah.
+    for t in [tgl(&d, 1).await, tgl(&d, -4).await] {
+        let r = ajukan_sakit(&d, &d.mhs, "sakit", &t).await;
+        assert_eq!(r.status, 422, "{t}: {:?}", r.json());
+    }
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM izin_presensi").await,
+        "0"
+    );
+    let r = ajukan_sakit(&d, &d.mhs, "sakit", &hari_ini).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+    assert_eq!(r.json()["ada_bukti"], true);
+    assert_eq!(r.json()["status"], "diajukan");
+    let kunci: String = skalar(&d.pool, "SELECT kunci_bukti FROM izin_presensi").await;
+    assert!(kunci.starts_with(&format!("presensi-izin/{}/", d.berkas)) && kunci.ends_with(".pdf"));
+    assert_eq!(d.toko.ambil(&kunci).await.unwrap().to_vec(), PDF.to_vec());
+    assert_eq!(
+        ajukan_sakit(&d, &d.mhs, "izin", &tgl(&d, -3).await)
+            .await
+            .status,
+        201
+    );
+    // Satu izin per hari, dan hari yang sudah punya presensi tidak bisa diberi izin.
+    assert_eq!(
+        ajukan_sakit(&d, &d.mhs, "izin", &hari_ini).await.status,
+        409
+    );
+    let kemarin = tgl(&d, -2).await;
+    sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m, hasil, konfirmasi)
+         SELECT $1, id, $2::text::date, 'masuk', 'x', -6.1, 106.8, 5, 'sesuai_titik', 'tidak_perlu'
+         FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+    )
+    .bind(d.berkas)
+    .bind(&kemarin)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let r = ajukan_sakit(&d, &d.mhs, "sakit", &kemarin).await;
+    assert_eq!(r.status, 409, "{:?}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("sudah absen"));
+    // Hanya mahasiswa pemilik.
+    for sesi in [&d.mhs_lain, &d.mentor, &d.dosen, &d.pic, &d.staf] {
+        assert_eq!(
+            ajukan_sakit(&d, sesi, "sakit", &tgl(&d, -1).await)
+                .await
+                .status,
+            403
+        );
+    }
+}
+
+#[sqlx::test]
+async fn mentor_memutuskan_izin_dan_yang_ditolak_boleh_diajukan_lagi(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let hari_ini = tgl(&d, 0).await;
+    let sakit = id_json(&ajukan_sakit(&d, &d.mhs, "sakit", &hari_ini).await);
+    // Menolak wajib beralasan.
+    let r = aksi_izin(&d, &d.mentor, &sakit, json!({ "aksi": "tolak" })).await;
+    assert_eq!(r.status, 422);
+    let r = aksi_izin(
+        &d,
+        &d.mentor,
+        &sakit,
+        json!({ "aksi": "tolak", "alasan": "Bukti tidak terbaca" }),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "ditolak");
+    // Final: tidak bisa diputuskan lagi.
+    assert_eq!(
+        aksi_izin(&d, &d.mentor, &sakit, json!({ "aksi": "setujui" }))
+            .await
+            .status,
+        409
+    );
+    // Yang ditolak boleh diajukan ulang untuk hari yang sama, lalu disetujui.
+    let ulang = id_json(&ajukan_sakit(&d, &d.mhs, "sakit", &hari_ini).await);
+    let r = aksi_izin(&d, &d.mentor, &ulang, json!({ "aksi": "setujui" })).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["status"], "disetujui");
+    assert_eq!(
+        aksi_izin(
+            &d,
+            &d.mentor,
+            &ulang,
+            json!({ "aksi": "tolak", "alasan": "x" })
+        )
+        .await
+        .status,
+        409
+    );
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM riwayat_status WHERE entitas = 'izin_presensi' AND peran = 'mentor_mitra'").await,
+        "2"
+    );
+    assert_eq!(
+        skalar(&d.pool, "SELECT count(*)::text FROM jejak_audit WHERE entitas = 'izin_presensi' AND aksi IN ('setujui_izin_presensi', 'tolak_izin_presensi')").await,
+        "2"
+    );
+    // Izin sakit yang disetujui menutup absen hari itu.
+    let r = absen(&d, &d.mhs, "masuk", LAT, LON, 5.0).await;
+    assert_eq!(r.status, 409);
+    assert!(r.json()["pesan"].as_str().unwrap().contains("izin sakit"));
+    // Peran salah dan di luar cakupan: 403 (tidak ada keputusan atas nama Mentor).
+    let lain = id_json(&ajukan_sakit(&d, &d.mhs, "izin", &tgl(&d, -1).await).await);
+    for (nama, sesi) in [
+        ("dosen", &d.dosen),
+        ("pic", &d.pic),
+        ("staf", &d.staf),
+        ("kepala", &d.kepala),
+        ("kaprodi", &d.kaprodi),
+        ("mahasiswa pemilik", &d.mhs),
+        ("mentor mitra lain", &d.mentor_lain),
+        ("kaprodi prodi lain", &d.kaprodi_lain),
+    ] {
+        let r = aksi_izin(&d, sesi, &lain, json!({ "aksi": "setujui" })).await;
+        assert_eq!(r.status, 403, "{nama}: {:?}", r.json());
+    }
+    assert_eq!(
+        aksi_izin(
+            &d,
+            &d.mentor,
+            &Uuid::new_v4().to_string(),
+            json!({ "aksi": "setujui" })
+        )
+        .await
+        .status,
+        404
+    );
+    let r = aksi_izin(
+        &d,
+        &d.mentor,
+        &lain,
+        json!({ "aksi": "setujui", "status": "disetujui" }),
+    )
+    .await;
+    assert!(r.status == 400 || r.status == 422);
+    assert_eq!(
+        skalar(
+            &d.pool,
+            &format!("SELECT status::text FROM izin_presensi WHERE id = '{lain}'")
+        )
+        .await,
+        "diajukan"
+    );
+}
+
+#[sqlx::test]
+async fn izin_lokasi_lain_yang_disetujui_mentor_dipakai_saat_absen(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let mhs = id_pengguna(&d.pool, "mhs@uji.test").await;
+    // Izin untuk hari ini disisipkan langsung (API mewajibkan diajukan sebelum harinya); keputusannya lewat API.
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO izin_presensi (berkas_id, penempatan_id, jenis, tanggal, keterangan, lokasi_nama, latitude, longitude,
+                                    radius_m, diajukan_oleh)
+         SELECT $1, id, 'lokasi_lain', (now() AT TIME ZONE 'Asia/Jakarta')::date, 'Kunjungan klien', 'Kantor klien',
+                -6.2, 106.8, 200, $2
+         FROM penempatan WHERE berkas_id = $1 AND status = 'aktif' RETURNING id",
+    )
+    .bind(d.berkas)
+    .bind(mhs)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    // Belum diputuskan: pembandingnya masih titik biasa.
+    let belum = absen(&d, &d.mhs, "masuk", LAT, LON, 5.0).await;
+    assert_eq!(belum.json()["hasil"], "sesuai_titik", "{:?}", belum.json());
+    assert_eq!(belum.json()["memakai_izin_lokasi"], false);
+    let r = aksi_izin(&d, &d.mentor, &id.to_string(), json!({ "aksi": "setujui" })).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    // Sesudah disetujui, pulang dibandingkan dengan lokasi izin.
+    let r = absen(&d, &d.mhs, "pulang", -6.2, 106.8, 5.0).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+    assert_eq!(r.json()["hasil"], "sesuai_titik");
+    assert_eq!(r.json()["memakai_izin_lokasi"], true);
+}
+
+#[sqlx::test]
+async fn bukti_izin_hanya_untuk_mentor_dosen_dan_biro_dengan_audit(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let sakit = id_json(&ajukan_sakit(&d, &d.mhs, "sakit", &tgl(&d, 0).await).await);
+    let lokasi = id_json(&ajukan_lokasi(&d, &d.mhs, isian_lokasi(&tgl(&d, 1).await)).await);
+    let rute = format!("/api/presensi/izin/{sakit}/bukti");
+    for (nama, sesi) in [
+        ("mentor", &d.mentor),
+        ("dosen", &d.dosen),
+        ("staf", &d.staf),
+        ("kepala", &d.kepala),
+    ] {
+        let r = foto_get(&d, sesi, &rute).await;
+        assert_eq!(r.status, 200, "{nama}: {:?}", r.json());
+        assert_eq!(r.json()["berlaku_detik"], 300);
+        assert!(r.json()["nama"].as_str().unwrap().ends_with("-sakit.pdf"));
+    }
+    assert_eq!(
+        skalar(
+            &d.pool,
+            "SELECT count(*)::text FROM jejak_audit WHERE aksi = 'lihat_bukti_izin_presensi'"
+        )
+        .await,
+        "4"
+    );
+    // Bukti sakit adalah data kesehatan: pemilik sendiri, Kaprodi, PIC, dan Mentor mitra lain 403.
+    for (nama, sesi) in [
+        ("mahasiswa pemilik", &d.mhs),
+        ("mahasiswa lain", &d.mhs_lain),
+        ("kaprodi", &d.kaprodi),
+        ("pic", &d.pic),
+        ("mentor mitra lain", &d.mentor_lain),
+        ("biro it", &d.biro_it),
+    ] {
+        assert_eq!(foto_get(&d, sesi, &rute).await.status, 403, "{nama}");
+    }
+    // Izin Lokasi Lain tidak punya bukti.
+    assert_eq!(
+        foto_get(&d, &d.mentor, &format!("/api/presensi/izin/{lokasi}/bukti"))
+            .await
+            .status,
+        404
+    );
+    assert_eq!(
+        foto_get(
+            &d,
+            &d.mentor,
+            &format!("/api/presensi/izin/{}/bukti", Uuid::new_v4())
+        )
+        .await
+        .status,
+        404
+    );
+}
