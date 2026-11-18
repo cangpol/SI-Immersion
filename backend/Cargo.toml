@@ -26,6 +26,8 @@ rand = "0.9.5"
 csv = "1.4.0"
 object_store = { version = "0.12.5", default-features = false, features = ["aws"] }
 pdf-writer = "0.15"
+# SMTP untuk email OTP dan notifikasi (tanpa fitur bawaan agar tidak menarik OpenSSL).
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls-tls"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

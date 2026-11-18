@@ -34,4 +34,8 @@ pub fn rute(konfig: &Konfigurasi) -> Router<Status> {
         .route("/api/auth/keluar", post(saya::keluar));
     dengan_pembatas(auth, konfig.batas_laju_auth_per_menit, konfig.percaya_proxy)
         .route("/api/saya", get(saya::saya))
+        .route(
+            "/api/saya/whatsapp",
+            get(saya::lihat_whatsapp).put(saya::atur_whatsapp),
+        )
 }

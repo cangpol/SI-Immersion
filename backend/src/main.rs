@@ -58,6 +58,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         konfig.presensi_masa_simpan_hari,
         std::time::Duration::from_secs(6 * 3600),
     );
+    // Pekerja notifikasi: memecah penerima dan mengirim email/WhatsApp, tiap 30 detik. Aman dijalankan di beberapa
+    // instance sekaligus (FOR UPDATE SKIP LOCKED).
+    immersion_backend::jobs::notifikasi::jalankan_berkala(
+        immersion_backend::jobs::notifikasi::Pekerja::baru(
+            status.db.clone(),
+            status.email.clone(),
+            status.whatsapp.clone(),
+            konfig
+                .frontend_origin
+                .to_str()
+                .unwrap_or_default()
+                .to_string(),
+        ),
+        std::time::Duration::from_secs(30),
+    );
     let router = bangun_router(status);
     let listener = TcpListener::bind(konfig.alamat_bind).await?;
     tracing::info!(alamat = %konfig.alamat_bind, "server berjalan");

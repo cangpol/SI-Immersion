@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pengiriman_notifikasi SET percobaan = $2, galat = $3,\n                                    coba_lagi_pada = now() + make_interval(mins => $4) WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6eb4d03bc3e4bf850a639141618ee43b779ebb1dc280537bf661adc1071c49d4"
+}

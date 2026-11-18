@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pengguna SET nomor_whatsapp = $2,\n                persetujuan_whatsapp_pada = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1761f3336a757165bcff0300204bf10fd898e2e3a0fc0e05a896f8059246e085"
+}

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, jenis, berkas_id, penerima_peran::text AS penerima_peran, penerima_pengguna_id\n                 FROM antrean_notifikasi WHERE diproses_pada IS NULL\n                 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "jenis",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "penerima_peran",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "penerima_pengguna_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "a84da298e69c37f535a02afdb6eb35faa2204767e8fa0791e1bca25732cc7ef6"
+}

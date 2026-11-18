@@ -50,6 +50,30 @@ impl fmt::Debug for ConfigOidc {
     }
 }
 
+/// Server SMTP untuk email OTP dan notifikasi. Kata sandi tidak pernah tampil di log/Debug.
+#[derive(Clone)]
+pub struct ConfigSmtp {
+    pub host: String,
+    /// 465 = TLS langsung; port lain memakai STARTTLS (bawaan 587).
+    pub port: u16,
+    pub pengguna: String,
+    pub kata_sandi: String,
+    /// Alamat pengirim, mis. `Portal Immersion UPITRA <immersion@upitra.ac.id>`.
+    pub dari: String,
+}
+
+impl fmt::Debug for ConfigSmtp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ConfigSmtp")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("pengguna", &"***")
+            .field("kata_sandi", &"***")
+            .field("dari", &self.dari)
+            .finish()
+    }
+}
+
 /// Penyimpanan berkas S3-kompatibel (MinIO). Kunci akses tidak pernah tampil di log/Debug.
 #[derive(Clone)]
 pub struct ConfigS3 {
@@ -99,6 +123,8 @@ pub struct Konfigurasi {
     pub database_url_sinkron: Option<String>,
     /// Penyimpanan berkas. Wajib di production; di development boleh kosong (unggah dijawab 503).
     pub s3: Option<ConfigS3>,
+    /// Kosong = email tidak terkirim (development mencatat ke log; production menjawab 503 pada OTP mitra).
+    pub smtp: Option<ConfigSmtp>,
     /// Masa simpan foto presensi dan bukti izin (hari) sejak berkas direkognisi atau ditutup; sesudahnya dihapus
     /// otomatis (UU 27/2022).
     pub presensi_masa_simpan_hari: u32,
@@ -250,6 +276,45 @@ impl Konfigurasi {
             }
         }
 
+        // SMTP: semua variabel wajib terisi bersama (kecuali port); kosong seluruhnya berarti email tidak dikirim.
+        let nama_smtp = ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_DARI"];
+        let nilai_smtp: Vec<Option<String>> = nama_smtp.iter().map(|k| nilai(k)).collect();
+        let terisi_smtp = nilai_smtp.iter().filter(|v| v.is_some()).count();
+        let port_smtp: Option<u16> = pilihan(
+            &nilai,
+            "SMTP_PORT",
+            "587",
+            "angka port antara 1 dan 65535",
+            &mut masalah,
+        );
+        let smtp = if terisi_smtp == nama_smtp.len() {
+            let mut v = nilai_smtp.into_iter().map(Option::unwrap);
+            port_smtp.filter(|p| *p > 0).map(|port| ConfigSmtp {
+                host: v.next().unwrap(),
+                port,
+                pengguna: v.next().unwrap(),
+                kata_sandi: v.next().unwrap(),
+                dari: v.next().unwrap(),
+            })
+        } else {
+            if terisi_smtp > 0 {
+                let kurang: Vec<&str> = nama_smtp
+                    .iter()
+                    .zip(&nilai_smtp)
+                    .filter(|(_, v)| v.is_none())
+                    .map(|(k, _)| *k)
+                    .collect();
+                masalah.push(format!(
+                    "Konfigurasi SMTP tidak lengkap: isi {}.",
+                    kurang.join(", ")
+                ));
+            }
+            None
+        };
+        if port_smtp == Some(0) {
+            masalah.push("SMTP_PORT harus antara 1 dan 65535.".into());
+        }
+
         // SSO: wajib lengkap di production; di development boleh kosong (pakai login pengembangan).
         let nama_oidc = [
             "OIDC_ISSUER",
@@ -339,6 +404,7 @@ impl Konfigurasi {
                 siakad_csv_dir,
                 database_url_sinkron,
                 s3,
+                smtp,
                 presensi_masa_simpan_hari,
             }),
             _ => Err(GalatKonfigurasi { masalah }),
@@ -581,6 +647,46 @@ mod tests {
         let k = dari(&gabung(&DASAR, &S3)).unwrap();
         assert_eq!(k.s3.as_ref().unwrap().region, "us-east-1");
         assert!(!format!("{k:?}").contains("rahasia-s3-uji"));
+    }
+
+    #[test]
+    fn smtp_harus_lengkap_atau_kosong_dan_rahasianya_tidak_tampil() {
+        assert!(dari(&DASAR).unwrap().smtp.is_none());
+        let setengah = dari(&gabung(&DASAR, &[("SMTP_HOST", "smtp.uji.test")]))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            setengah.contains("SMTP_USER")
+                && setengah.contains("SMTP_PASSWORD")
+                && setengah.contains("SMTP_DARI"),
+            "{setengah}"
+        );
+        let lengkap = [
+            ("SMTP_HOST", "smtp.uji.test"),
+            ("SMTP_USER", "pengguna-smtp-uji"),
+            ("SMTP_PASSWORD", "rahasia-smtp-uji"),
+            ("SMTP_DARI", "Portal <portal@uji.test>"),
+        ];
+        let k = dari(&gabung(&DASAR, &lengkap)).unwrap();
+        assert_eq!(k.smtp.as_ref().unwrap().port, 587);
+        let teks = format!("{k:?}");
+        assert!(
+            !teks.contains("rahasia-smtp-uji") && !teks.contains("pengguna-smtp-uji"),
+            "{teks}"
+        );
+        let galat = dari(&gabung(
+            &DASAR,
+            &[
+                lengkap[0],
+                lengkap[1],
+                lengkap[2],
+                lengkap[3],
+                ("SMTP_PORT", "0"),
+            ],
+        ))
+        .unwrap_err()
+        .to_string();
+        assert!(galat.contains("SMTP_PORT"), "{galat}");
     }
 
     #[test]

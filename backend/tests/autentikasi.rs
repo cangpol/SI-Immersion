@@ -100,6 +100,14 @@ impl PengirimEmail for EmailTangkap {
     fn tersedia(&self) -> bool {
         true
     }
+    fn kirim_pesan<'a>(
+        &'a self,
+        _ke: &'a str,
+        _subjek: &'a str,
+        _isi: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async { Ok(()) })
+    }
     fn kirim_otp<'a>(
         &'a self,
         ke: &'a str,

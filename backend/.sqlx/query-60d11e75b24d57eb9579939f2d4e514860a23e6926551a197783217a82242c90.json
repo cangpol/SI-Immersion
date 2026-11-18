@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pengiriman_notifikasi SET status = 'terkirim', dikirim_pada = now(),\n                                percobaan = percobaan + 1, galat = NULL WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "60d11e75b24d57eb9579939f2d4e514860a23e6926551a197783217a82242c90"
+}

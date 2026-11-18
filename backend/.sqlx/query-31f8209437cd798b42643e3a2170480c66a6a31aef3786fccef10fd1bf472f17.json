@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO pengiriman_notifikasi (notifikasi_id, penerima_id, kanal)\n                         SELECT $1, u.id, $3::text::kanal_notifikasi FROM pengguna u\n                         WHERE u.id = $2 AND u.aktif AND ($3 = 'email' OR u.nomor_whatsapp IS NOT NULL)\n                         ON CONFLICT (notifikasi_id, penerima_id, kanal) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "31f8209437cd798b42643e3a2170480c66a6a31aef3786fccef10fd1bf472f17"
+}

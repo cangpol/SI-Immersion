@@ -1,6 +1,7 @@
 //! Pekerjaan terjadwal. Semuanya idempoten dan aman dijalankan berulang atau dari beberapa instance sekaligus
 //! (baris dikunci `FOR UPDATE SKIP LOCKED`); pelakunya "sistem" (pelaku_id kosong) di riwayat dan audit.
 
+pub mod notifikasi;
 pub mod presensi;
 pub mod siakad;
 

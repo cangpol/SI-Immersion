@@ -20,7 +20,7 @@ use utoipa::OpenApi;
 use crate::{
     audit, auth,
     auth::{
-        email::{EmailLog, EmailTidakDikonfigurasi, PengirimEmail},
+        email::{EmailLog, EmailSmtp, EmailTidakDikonfigurasi, PengirimEmail},
         oidc::OidcCache,
     },
     config::{Konfigurasi, Lingkungan},
@@ -65,18 +65,28 @@ pub struct Status {
     pub db: PgPool,
     pub konfig: Arc<Konfigurasi>,
     pub email: Arc<dyn PengirimEmail>,
+    /// Pengirim WhatsApp; implementasi awal hanya mencatat ke log.
+    pub whatsapp: Arc<dyn crate::integrations::whatsapp::PengirimWhatsapp>,
     pub oidc: Arc<OidcCache>,
     /// Kosong bila S3 belum dikonfigurasi: unggah dan unduh dokumen dijawab 503.
     pub penyimpanan: Option<crate::integrations::penyimpanan::Penyimpanan>,
 }
 
 impl Status {
-    /// Pengirim email dipilih dari lingkungan: development mencatat OTP ke log, production memakai
-    /// implementasi yang belum dikonfigurasi sampai SMTP tersedia.
+    /// Pengirim email dipilih dari konfigurasi: SMTP bila lengkap; bila tidak, development mencatat ke log dan production
+    /// memakai implementasi yang belum dikonfigurasi (login mitra menjawab 503 dengan pesan jelas).
     pub fn baru(db: PgPool, konfig: Konfigurasi) -> Self {
-        let email: Arc<dyn PengirimEmail> = match konfig.lingkungan {
-            Lingkungan::Development => Arc::new(EmailLog),
-            Lingkungan::Production => Arc::new(EmailTidakDikonfigurasi),
+        let smtp = konfig.smtp.as_ref().and_then(|c| match EmailSmtp::baru(c) {
+            Ok(s) => Some(Arc::new(s) as Arc<dyn PengirimEmail>),
+            Err(e) => {
+                tracing::error!(galat = %e, "konfigurasi SMTP tidak dapat dipakai; email tidak dikirim");
+                None
+            }
+        });
+        let email: Arc<dyn PengirimEmail> = match (smtp, konfig.lingkungan) {
+            (Some(s), _) => s,
+            (None, Lingkungan::Development) => Arc::new(EmailLog),
+            (None, Lingkungan::Production) => Arc::new(EmailTidakDikonfigurasi),
         };
         let penyimpanan = konfig.s3.as_ref().map(|c| {
             crate::integrations::penyimpanan::Penyimpanan::dari_config(c)
@@ -86,6 +96,7 @@ impl Status {
             db,
             konfig: Arc::new(konfig),
             email,
+            whatsapp: Arc::new(crate::integrations::whatsapp::WhatsappLog),
             oidc: Arc::new(OidcCache::default()),
             penyimpanan,
         }
@@ -103,6 +114,14 @@ impl Status {
         self.email = email;
         self
     }
+
+    pub fn dengan_whatsapp(
+        mut self,
+        whatsapp: Arc<dyn crate::integrations::whatsapp::PengirimWhatsapp>,
+    ) -> Self {
+        self.whatsapp = whatsapp;
+        self
+    }
 }
 
 #[derive(OpenApi)]
@@ -113,6 +132,8 @@ impl Status {
         kesehatan::siap,
         auth::saya::saya,
         auth::saya::keluar,
+        auth::saya::lihat_whatsapp,
+        auth::saya::atur_whatsapp,
         auth::dev::masuk_dev,
         auth::mitra::masuk,
         auth::mitra::verifikasi_otp,
@@ -217,6 +238,8 @@ impl Status {
         StatusLayanan,
         BodyGalat,
         auth::saya::Saya,
+        auth::saya::StatusWhatsapp,
+        auth::saya::BodyWhatsapp,
         auth::peran::Peran,
         auth::peran::PeranBerlaku,
         auth::peran::Cakupan,

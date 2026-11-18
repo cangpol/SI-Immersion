@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pengiriman_notifikasi SET status = 'gagal', percobaan = $2, galat = $3 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "286ee1e5a83905f8544e76e0b6fc4f6badb72ec276737bc1c4176cec8d461e8b"
+}
