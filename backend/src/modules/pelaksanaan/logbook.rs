@@ -138,6 +138,17 @@ impl KonteksBerkas {
     }
 }
 
+/// Mentor pada penempatan aktif berkas ini (dibaca langsung dari penempatan, jadi ikut pindah bila PIC mengganti Mentor).
+pub(super) fn sebagai_mentor(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
+    objek.mentor_pengguna_id == Some(pengguna.id) && pengguna.punya_peran(Peran::MentorMitra)
+}
+
+/// Dosen Pembimbing yang ditunjuk pada berkas ini.
+pub(super) fn sebagai_dosen(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
+    objek.dosen_pembimbing_pengguna_id == Some(pengguna.id)
+        && pengguna.punya_peran(Peran::DosenPembimbing)
+}
+
 fn pemilik(pengguna: &Pengguna, objek: &ObjekBerkas) -> bool {
     objek.mahasiswa_pengguna_id == Some(pengguna.id) && pengguna.punya_peran(Peran::Mahasiswa)
 }
@@ -266,6 +277,18 @@ pub struct DetailLogbook {
     pub boleh_diisi: bool,
     /// Anda pemilik logbook dan boleh mengajukannya sekarang (status draf yang sudah ada).
     pub boleh_diajukan: bool,
+    /// Anda Mentor pada penempatan aktif berkas ini dan logbook menunggu konfirmasi Anda.
+    pub boleh_konfirmasi: bool,
+    /// Anda Dosen Pembimbing berkas ini, logbook sudah dikonfirmasi Mentor, dan Anda bukan yang mengonfirmasinya.
+    pub boleh_validasi: bool,
+    /// Anda pemeriksa yang sedang giliran (Mentor saat diajukan, Dosen saat dikonfirmasi); alasan wajib.
+    pub boleh_kembalikan: bool,
+    /// Alasan pengembalian terakhir; tampil selagi logbook berstatus draf setelah dikembalikan.
+    pub alasan_kembali: Option<String>,
+    /// Peran pengembali: `mentor_mitra` atau `dosen_pembimbing`.
+    pub dikembalikan_oleh: Option<String>,
+    /// Waktu pengembalian (UTC, ISO 8601).
+    pub dikembalikan_pada: Option<String>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -358,7 +381,7 @@ async fn muat_detail(
 ) -> Result<DetailLogbook, GalatApi> {
     let ctx = muat_konteks(koneksi, objek.berkas_id).await?;
     let l = sqlx::query!(
-        r#"SELECT id, status::text AS "status!", kendala, refleksi, versi, pertama_diajukan_pada
+        r#"SELECT id, status::text AS "status!", kendala, refleksi, versi, pertama_diajukan_pada, dikonfirmasi_oleh
            FROM logbook WHERE berkas_id = $1 AND minggu_mulai = $2"#,
         objek.berkas_id,
         minggu
@@ -421,6 +444,23 @@ async fn muat_detail(
         (Vec::new(), Vec::new(), Vec::new())
     };
 
+    let dikonfirmasi_oleh = l.as_ref().and_then(|l| l.dikonfirmasi_oleh);
+    let kembali = match logbook_id {
+        Some(id) if st == StatusLogbook::Draf => {
+            sqlx::query!(
+                r#"SELECT alasan, peran::text AS "peran?",
+                          to_char(waktu AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "waktu!"
+                   FROM riwayat_status
+                   WHERE entitas = 'logbook' AND entitas_id = $1 AND aksi = 'kembalikan'
+                   ORDER BY id DESC LIMIT 1"#,
+                id
+            )
+            .fetch_optional(&mut *koneksi)
+            .await?
+        }
+        _ => None,
+    };
+
     let pilihan_cpl = sqlx::query_as!(
         PilihanCpl,
         "SELECT id, kode, deskripsi FROM cpl WHERE prodi_id = $1 ORDER BY kode",
@@ -464,6 +504,15 @@ async fn muat_detail(
         pilihan_cpl,
         boleh_diisi: boleh_isi,
         boleh_diajukan: boleh_isi && st == StatusLogbook::Draf,
+        boleh_konfirmasi: sebagai_mentor(pengguna, objek) && st == StatusLogbook::Diajukan,
+        boleh_validasi: sebagai_dosen(pengguna, objek)
+            && st == StatusLogbook::DikonfirmasiMentor
+            && dikonfirmasi_oleh != Some(pengguna.id),
+        boleh_kembalikan: (sebagai_mentor(pengguna, objek) && st == StatusLogbook::Diajukan)
+            || (sebagai_dosen(pengguna, objek) && st == StatusLogbook::DikonfirmasiMentor),
+        alasan_kembali: kembali.as_ref().and_then(|k| k.alasan.clone()),
+        dikembalikan_oleh: kembali.as_ref().and_then(|k| k.peran.clone()),
+        dikembalikan_pada: kembali.map(|k| k.waktu),
     })
 }
 
@@ -777,8 +826,14 @@ pub async fn simpan(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AksiLogbook {
-    /// Mahasiswa mengajukan draf ke Mentor Mitra.
+    /// Mahasiswa pemilik mengajukan draf ke Mentor Mitra.
     Ajukan,
+    /// Mentor Mitra berwenang mengonfirmasi kegiatan.
+    Konfirmasi,
+    /// Dosen Pembimbing memvalidasi secara akademik; logbook lalu terkunci.
+    Validasi,
+    /// Mentor (saat diajukan) atau Dosen (saat dikonfirmasi) mengembalikan ke mahasiswa; alasan wajib.
+    Kembalikan,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -815,8 +870,48 @@ pub(super) async fn catat_riwayat(
     Ok(())
 }
 
+/// Riwayat dan audit satu perpindahan status oleh pemeriksa, di transaksi pemanggil.
+#[allow(clippy::too_many_arguments)]
+async fn catat_perpindahan(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    pengguna: &Pengguna,
+    id: Uuid,
+    dari: &str,
+    ke: &str,
+    aksi: &str,
+    peran: Peran,
+    alasan: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    catat_riwayat(
+        tx,
+        id,
+        Some(dari),
+        ke,
+        aksi,
+        pengguna.id,
+        Some(peran),
+        alasan,
+    )
+    .await?;
+    audit::catat(
+        tx,
+        konteks,
+        Entri {
+            aksi: &format!("{aksi}_logbook"),
+            entitas: "logbook",
+            entitas_id: Some(id),
+            peran: Some(peran),
+            nilai_lama: Some(json!({ "status": dari })),
+            nilai_baru: Some(json!({ "status": ke })),
+            alasan,
+        },
+    )
+    .await
+}
+
 /// Menjalankan satu aksi pada logbook. Aksi divalidasi terhadap status saat ini, peran, dan cakupan; status tidak
-/// pernah dikirim klien. Mahasiswa pemilik mengajukan; Mentor mengonfirmasi dan Dosen memvalidasi (irisan berikutnya).
+/// pernah dikirim klien. Mahasiswa pemilik mengajukan; Mentor mengonfirmasi; Dosen memvalidasi; Mentor atau Dosen (sesuai giliran) mengembalikan dengan alasan.
 #[utoipa::path(post, path = "/api/pelaksanaan/logbook/{id}/aksi", operation_id = "logbook_aksi",
     params(("id" = Uuid, Path, description = "ID logbook")), request_body = BodyAksiLogbook, responses(
     (status = 200, body = DetailLogbook),
@@ -835,7 +930,7 @@ pub async fn aksi(
 ) -> Result<Json<DetailLogbook>, GalatApi> {
     let mut tx = status.db.begin().await?;
     let l = sqlx::query!(
-        r#"SELECT berkas_id, minggu_mulai, status::text AS "status!", refleksi FROM logbook WHERE id = $1 FOR UPDATE"#,
+        r#"SELECT berkas_id, minggu_mulai, status::text AS "status!", refleksi, dikonfirmasi_oleh FROM logbook WHERE id = $1 FOR UPDATE"#,
         id
     )
     .fetch_optional(&mut *tx)
@@ -918,6 +1013,126 @@ pub async fn aksi(
                     ),
                     alasan: None,
                 },
+            )
+            .await?;
+        }
+        AksiLogbook::Konfirmasi => {
+            if !sebagai_mentor(&pengguna, &objek) {
+                return Err(GalatApi::Dilarang(
+                    "Hanya Mentor Mitra yang membimbing mahasiswa ini yang dapat mengonfirmasi logbook. Konfirmasi tidak bisa dilakukan atas nama Mentor.".into(),
+                ));
+            }
+            if l.status != "diajukan" {
+                return Err(GalatApi::UrutanTidakSah(
+                    "Logbook ini tidak sedang menunggu konfirmasi Mentor. Muat ulang antrean untuk melihat status terbarunya.".into(),
+                ));
+            }
+            sqlx::query!(
+                "UPDATE logbook SET status = 'dikonfirmasi_mentor', dikonfirmasi_pada = now(), dikonfirmasi_oleh = $2,
+                        status_sejak = now(), versi = versi + 1, diperbarui_pada = now()
+                 WHERE id = $1",
+                id,
+                pengguna.id
+            )
+            .execute(&mut *tx)
+            .await?;
+            catat_perpindahan(
+                &mut tx,
+                &konteks,
+                &pengguna,
+                id,
+                "diajukan",
+                "dikonfirmasi_mentor",
+                "konfirmasi",
+                Peran::MentorMitra,
+                None,
+            )
+            .await?;
+        }
+        AksiLogbook::Validasi => {
+            if !sebagai_dosen(&pengguna, &objek) {
+                return Err(GalatApi::Dilarang(
+                    "Hanya Dosen Pembimbing mahasiswa ini yang dapat memvalidasi logbook. Validasi tidak bisa dilakukan atas nama Dosen.".into(),
+                ));
+            }
+            if l.status != "dikonfirmasi_mentor" {
+                return Err(GalatApi::UrutanTidakSah(
+                    "Logbook ini belum dikonfirmasi Mentor atau sudah divalidasi. Dosen baru dapat memvalidasi setelah Mentor mengonfirmasi.".into(),
+                ));
+            }
+            if l.dikonfirmasi_oleh == Some(pengguna.id) {
+                return Err(GalatApi::Dilarang(
+                    "Anda sendiri yang mengonfirmasi logbook ini sebagai Mentor, sehingga tidak boleh memvalidasinya juga. Minta Dosen Pembimbing lain atau pihak yang berwenang.".into(),
+                ));
+            }
+            sqlx::query!(
+                "UPDATE logbook SET status = 'divalidasi_pembimbing', divalidasi_pada = now(), divalidasi_oleh = $2,
+                        status_sejak = now(), versi = versi + 1, diperbarui_pada = now()
+                 WHERE id = $1",
+                id,
+                pengguna.id
+            )
+            .execute(&mut *tx)
+            .await?;
+            catat_perpindahan(
+                &mut tx,
+                &konteks,
+                &pengguna,
+                id,
+                "dikonfirmasi_mentor",
+                "divalidasi_pembimbing",
+                "validasi",
+                Peran::DosenPembimbing,
+                None,
+            )
+            .await?;
+        }
+        AksiLogbook::Kembalikan => {
+            let mentor = sebagai_mentor(&pengguna, &objek);
+            let dosen = sebagai_dosen(&pengguna, &objek);
+            if !mentor && !dosen {
+                return Err(GalatApi::Dilarang(
+                    "Hanya Mentor atau Dosen Pembimbing mahasiswa ini yang dapat mengembalikan logbook.".into(),
+                ));
+            }
+            let (peran, dari) = match l.status.as_str() {
+                "diajukan" if mentor => (Peran::MentorMitra, "diajukan"),
+                "dikonfirmasi_mentor" if dosen => (Peran::DosenPembimbing, "dikonfirmasi_mentor"),
+                "diajukan" | "dikonfirmasi_mentor" => {
+                    return Err(GalatApi::Dilarang(
+                        "Pada tahap ini giliran pemeriksa lain: Mentor memeriksa logbook yang baru diajukan, Dosen memeriksa yang sudah dikonfirmasi Mentor.".into(),
+                    ))
+                }
+                _ => {
+                    return Err(GalatApi::UrutanTidakSah(
+                        "Logbook ini tidak sedang menunggu pemeriksaan sehingga tidak bisa dikembalikan. Logbook yang sudah divalidasi terkunci.".into(),
+                    ))
+                }
+            };
+            let alasan = b.alasan.as_deref().map(str::trim).unwrap_or("");
+            if alasan.is_empty() || alasan.chars().count() > 1000 {
+                return Err(GalatApi::DataTidakValid(
+                    "Tulis alasan pengembalian (1 sampai 1000 karakter) agar mahasiswa tahu bagian mana yang perlu diperbaiki.".into(),
+                ));
+            }
+            sqlx::query!(
+                "UPDATE logbook SET status = 'draf', diajukan_pada = NULL, dikonfirmasi_pada = NULL, dikonfirmasi_oleh = NULL,
+                        status_sejak = now(), versi = versi + 1, diperbarui_pada = now()
+                 WHERE id = $1",
+                id
+            )
+            .execute(&mut *tx)
+            .await?;
+            catat_perpindahan(
+                &mut tx,
+                &konteks,
+                &pengguna,
+                id,
+                dari,
+                "draf",
+                "kembalikan",
+                peran,
+                Some(alasan),
             )
             .await?;
         }

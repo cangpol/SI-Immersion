@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE logbook SET status = 'divalidasi_pembimbing', divalidasi_pada = now(), divalidasi_oleh = $2,\n                        status_sejak = now(), versi = versi + 1, diperbarui_pada = now()\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0674729c11ccc8cf7cb8cc248a38ce8df7f407b15bddbc67a7fd87c4bf91bd7a"
+}

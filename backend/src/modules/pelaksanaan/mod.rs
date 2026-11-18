@@ -3,6 +3,7 @@
 //! sama dengan perubahannya. Frontend hanya mengirim AKSI, tidak pernah status.
 //! Logbook HANYA dibuat dan diisi mahasiswa pemilik berkas; tidak ada endpoint pembuatan untuk peran lain.
 
+pub mod antrean;
 pub mod bukti;
 pub mod logbook;
 
@@ -20,6 +21,7 @@ pub fn rute() -> Router<Status> {
             "/api/pelaksanaan/berkas/{id}/logbook/{minggu}",
             get(logbook::detail).put(logbook::simpan),
         )
+        .route("/api/pelaksanaan/logbook/antrean", get(antrean::antrean))
         .route("/api/pelaksanaan/logbook/{id}/aksi", post(logbook::aksi))
         .route("/api/pelaksanaan/bukti/{id}/unduh", get(bukti::unduh))
         .route("/api/pelaksanaan/bukti/{id}", delete(bukti::hapus))

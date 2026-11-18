@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, status::text AS \"status!\", kendala, refleksi, versi, pertama_diajukan_pada\n           FROM logbook WHERE berkas_id = $1 AND minggu_mulai = $2",
+  "query": "SELECT id, status::text AS \"status!\", kendala, refleksi, versi, pertama_diajukan_pada, dikonfirmasi_oleh\n           FROM logbook WHERE berkas_id = $1 AND minggu_mulai = $2",
   "describe": {
     "columns": [
       {
@@ -32,6 +32,11 @@
         "ordinal": 5,
         "name": "pertama_diajukan_pada",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "dikonfirmasi_oleh",
+        "type_info": "Uuid"
       }
     ],
     "parameters": {
@@ -46,8 +51,9 @@
       false,
       false,
       false,
+      true,
       true
     ]
   },
-  "hash": "aa7e43b1e46a8c38c3503e17e46faab60bf1e6cd9c6da395eb9d0ef1f2074438"
+  "hash": "6f21f3f1f862b9342cd5f1c4671fc36016dbd8c8cc09dc13d6cf468d59b08512"
 }

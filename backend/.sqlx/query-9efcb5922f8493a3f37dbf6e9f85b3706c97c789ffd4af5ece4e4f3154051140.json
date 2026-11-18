@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT berkas_id, minggu_mulai, status::text AS \"status!\", refleksi FROM logbook WHERE id = $1 FOR UPDATE",
+  "query": "SELECT berkas_id, minggu_mulai, status::text AS \"status!\", refleksi, dikonfirmasi_oleh FROM logbook WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -22,6 +22,11 @@
         "ordinal": 3,
         "name": "refleksi",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "dikonfirmasi_oleh",
+        "type_info": "Uuid"
       }
     ],
     "parameters": {
@@ -33,8 +38,9 @@
       false,
       false,
       null,
-      false
+      false,
+      true
     ]
   },
-  "hash": "ac6d0cd061970e380504d5111b00c9c851d748f4b79cf17d3d65e2faedafdcc2"
+  "hash": "9efcb5922f8493a3f37dbf6e9f85b3706c97c789ffd4af5ece4e4f3154051140"
 }
