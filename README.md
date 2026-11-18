@@ -172,6 +172,14 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Frontend** `/modul/gate`: tab Paket (daftar dengan penanda "Menunggu Anda", dialog Susun paket yang menampilkan berkas belum masuk) dan Penetap gate (hanya Rektor mengubah); `/modul/gate/paket/:id` memuat isi paket, tindakan menurut peran, dan tautan Unduh SK. Menu `gate` kini juga untuk Staf Biro.
 - e2e (irisan E): spek 04 (Gate Eligibility) dan 06 (Gate Placement, delegasi ke WR) menjalankan alur penuh lewat antarmuka dan menggantikan seed pengganti Gate.
 
+## Pelaksanaan: logbook dan laporan (M6, irisan A sampai D)
+
+- **Logbook mingguan** (Senin sampai Minggu) hanya dibuat dan diisi mahasiswa pemilik berkas (`PUT /api/pelaksanaan/berkas/{id}/logbook/{minggu}`); tidak ada endpoint pembuatan untuk peran lain. Minggu diturunkan dari penempatan aktif (`belum_diisi` bukan baris). Draf membawa `versi` (penguncian optimistis, 409 bila berubah dari perangkat lain). Jam kegiatan menunggu presensi (Prompt 12) dan tidak bisa diisi manual. Bukti: PDF/PNG/JPEG, maksimal 5 MB, maksimal 5 per logbook.
+- **Rantai** lewat `POST /api/pelaksanaan/logbook/{id}/aksi`: `ajukan` (mahasiswa) → `konfirmasi` (Mentor penempatan aktif) → `validasi` (Dosen berkas, bukan orang yang sama; lalu terkunci). `kembalikan` (alasan wajib) oleh Mentor saat diajukan atau Dosen saat dikonfirmasi; ajukan ulang selalu mulai dari Mentor. Tidak ada aksi tolak dan tidak ada tindakan atas nama.
+- **Laporan berkala**: slot (jenis, nomor) diturunkan dari `aturan_skema.jenis_laporan` (entri "Logbook" dilewati); blok 7, 14, atau 28 hari dari Senin pertama penempatan, atau satu slot untuk "sekali". Unggah (`POST /api/pelaksanaan/berkas/{id}/laporan?jenis=&nomor=`) adalah pengajuan; `periksa` (Mentor), `terima` (Dosen), `kembalikan` (alasan wajib) lewat `POST /api/pelaksanaan/laporan/{id}/aksi`. Dokumen tersimpan per versi dan tidak pernah ditimpa. Unduh lewat tautan bertanda tangan 5 menit dan tercatat di audit.
+- **Tenggat** dari waktu server: Senin 23.59 WIB sesudah periode berakhir; lewat tenggat hanya penanda `terlambat`. Antrean pemeriksa (`GET /api/pelaksanaan/antrean`) diturunkan saat dibaca, jadi ikut pindah saat PIC mengganti Mentor; umur 7, 10, dan 14 hari hanya ditampilkan (pekerja eskalasi ada di Prompt 13).
+- **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

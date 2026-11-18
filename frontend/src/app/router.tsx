@@ -7,6 +7,8 @@ import { HalamanPaketGate } from "../features/gate/HalamanPaketGate";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
 import { HalamanMatching } from "../features/matching/HalamanMatching";
 import { HalamanModul } from "../features/modul/HalamanModul";
+import { HalamanLogbookMinggu } from "../features/pelaksanaan/HalamanLogbookMinggu";
+import { HalamanPelaksanaan } from "../features/pelaksanaan/HalamanPelaksanaan";
 import { HalamanDetailMitra } from "../features/mitra/HalamanDetailMitra";
 import { HalamanDetailLowongan } from "../features/mitra/HalamanDetailLowongan";
 import { HalamanLowongan } from "../features/mitra/HalamanLowongan";
@@ -33,6 +35,8 @@ export const router = createBrowserRouter([
       { path: "/modul/matching", element: <HalamanMatching /> },
       { path: "/modul/gate", element: <HalamanGate /> },
       { path: "/modul/gate/paket/:id", element: <HalamanPaketGate /> },
+      { path: "/modul/pelaksanaan", element: <HalamanPelaksanaan /> },
+      { path: "/modul/pelaksanaan/logbook/:minggu", element: <HalamanLogbookMinggu /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],
   },

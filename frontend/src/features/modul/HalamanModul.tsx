@@ -10,8 +10,9 @@ import { kelasButton } from "../../components/ui/Button";
  * Tempat sementara modul yang belum dibangun. Sesuai spesifikasi, proses yang modulnya belum ada BELUM DIBUKA
  * (tidak dijalankan sementara di tempat lain). Hanya modul yang diizinkan /api/saya yang dapat dibuka.
  */
-export function HalamanModul() {
-  const { kode = "" } = useParams();
+export function HalamanModul({ kode: kodeProp }: { kode?: string } = {}) {
+  const { kode: kodeRute = "" } = useParams();
+  const kode = kodeProp ?? kodeRute;
   const saya = useSaya();
   const diizinkan = saya.data?.menu.includes(kode) ?? false;
   const nama = namaModul(kode);

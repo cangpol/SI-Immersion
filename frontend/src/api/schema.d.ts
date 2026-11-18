@@ -800,6 +800,204 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pelaksanaan/antrean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logbook dan laporan yang menunggu Anda. Mentor melihat logbook yang diajukan dan laporan yang diunggah pada
+         *     penempatan aktifnya; Dosen Pembimbing melihat logbook yang sudah dikonfirmasi dan laporan yang sudah diperiksa
+         *     Mentor pada berkas bimbingannya. Orang yang memegang kedua peran melihat keduanya.
+         */
+        get: operations["pelaksanaan_antrean"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/berkas/{id}/laporan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar slot laporan sebuah berkas menurut Aturan Skema programnya: yang belum diunggah, yang sedang diperiksa, dan
+         *     yang sudah diterima, lengkap dengan tenggat dan aksi yang boleh Anda lakukan.
+         */
+        get: operations["laporan_daftar"];
+        put?: never;
+        /**
+         * Mengunggah laporan sebagai isi mentah permintaan; unggahan inilah pengajuannya. Hanya mahasiswa pemilik, hanya saat
+         *     berkas dalam pelaksanaan, hanya untuk slot menurut Aturan Skema yang sudah dimulai, dan hanya bila slot belum pernah
+         *     diunggah atau sedang dikembalikan (unggah ulang membuat versi baru dan mulai lagi dari Mentor).
+         */
+        post: operations["laporan_unggah"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/berkas/{id}/logbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar minggu logbook sebuah berkas: seluruh minggu dalam masa penempatan aktif sampai minggu ini, ditambah
+         *     minggu yang sudah punya logbook. Minggu tanpa baris berstatus `belum_diisi` (diturunkan, bukan disimpan).
+         */
+        get: operations["logbook_daftar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/berkas/{id}/logbook/{minggu}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Membuka logbook satu minggu (`minggu` = tanggal Senin). Minggu yang belum pernah disimpan dikembalikan sebagai
+         *     kerangka kosong berstatus `belum_diisi`.
+         */
+        get: operations["logbook_detail"];
+        /**
+         * Menyimpan draf logbook satu minggu. Hanya mahasiswa pemilik berkas, hanya saat berkas dalam pelaksanaan, hanya
+         *     untuk minggu dalam masa penempatan, dan hanya selagi logbook belum diajukan.
+         */
+        put: operations["logbook_simpan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/bukti/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Menghapus bukti. Hanya mahasiswa pemilik, hanya selagi logbook draf. */
+        delete: operations["logbook_bukti_hapus"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/bukti/{id}/unduh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Memberi tautan unduh bertanda tangan (5 menit) setelah cakupan ke logbooknya diperiksa. Pembukaan dicatat di audit. */
+        get: operations["logbook_bukti_unduh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/laporan/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menjalankan satu aksi pemeriksa pada laporan. Aksi divalidasi terhadap status, peran, dan cakupan. */
+        post: operations["laporan_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/laporan/{id}/unduh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memberi tautan unduh bertanda tangan (5 menit) untuk dokumen terbaru laporan, setelah cakupan diperiksa.
+         *     Pembukaan dicatat di audit.
+         */
+        get: operations["laporan_unduh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/logbook/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Menjalankan satu aksi pada logbook. Aksi divalidasi terhadap status saat ini, peran, dan cakupan; status tidak
+         *     pernah dikirim klien. Mahasiswa pemilik mengajukan; Mentor mengonfirmasi; Dosen memvalidasi; Mentor atau Dosen (sesuai giliran) mengembalikan dengan alasan.
+         */
+        post: operations["logbook_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pelaksanaan/logbook/{id}/bukti": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengunggah bukti kegiatan sebagai isi mentah permintaan. Hanya mahasiswa pemilik, hanya selagi logbook draf. */
+        post: operations["logbook_bukti_unggah"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pendaftaran": {
         parameters: {
             query?: never;
@@ -1054,6 +1252,10 @@ export interface components {
         /** @enum {string} */
         AksiKandidat: "terima" | "tolak";
         /** @enum {string} */
+        AksiLaporan: "periksa" | "terima" | "kembalikan";
+        /** @enum {string} */
+        AksiLogbook: "ajukan" | "konfirmasi" | "validasi" | "kembalikan";
+        /** @enum {string} */
         AksiLowongan: "ajukan" | "publikasikan" | "kembalikan" | "tutup";
         /** @enum {string} */
         AksiMitra: "verifikasi" | "aktifkan";
@@ -1065,6 +1267,14 @@ export interface components {
             aksi: string;
             ke_status: components["schemas"]["StatusBerkas"];
             wajib_alasan: boolean;
+        };
+        AntreanPemeriksa: {
+            /** Format: int32 */
+            tenggat_hari: number;
+            /** @description Jumlah seluruh tugas Anda (daftar dibatasi 100 baris). */
+            total: number;
+            /** @description Terlama lebih dulu. */
+            tugas: components["schemas"]["TugasPemeriksa"][];
         };
         AturanDto: {
             /** @description Waktu penguncian (UTC, ISO 8601); kosong bila masih dapat diubah. */
@@ -1143,6 +1353,14 @@ export interface components {
             /** @description Wajib untuk `tolak`; opsional untuk `terima`. */
             alasan?: string | null;
         };
+        BodyAksiLaporan: {
+            aksi: components["schemas"]["AksiLaporan"];
+            alasan?: string | null;
+        };
+        BodyAksiLogbook: {
+            aksi: components["schemas"]["AksiLogbook"];
+            alasan?: string | null;
+        };
         BodyAksiLowongan: {
             aksi: components["schemas"]["AksiLowongan"];
             /** @description Wajib untuk `kembalikan`: jelaskan apa yang harus diperbaiki PIC. */
@@ -1217,6 +1435,18 @@ export interface components {
         BodyKuota: {
             /** Format: int32 */
             kuota: number;
+        };
+        BodyLogbook: {
+            cpl_id?: string[];
+            kegiatan?: components["schemas"]["KegiatanHarian"][];
+            kendala?: string;
+            refleksi?: string;
+            /**
+             * Format: int32
+             * @description Versi yang Anda terima terakhir kali; kosongkan untuk minggu yang belum pernah disimpan. Bila tidak cocok,
+             *     penyimpanan ditolak 409 supaya isian dari perangkat lain tidak tertimpa diam-diam.
+             */
+            versi?: number | null;
         };
         BodyPaketBaru: {
             /** @description Catatan Biro untuk pimpinan, opsional. */
@@ -1308,6 +1538,14 @@ export interface components {
             pic_email: string;
             pic_nama: string;
         };
+        BuktiLogbook: {
+            /** Format: uuid */
+            id: string;
+            jenis_isi: string;
+            nama_asli: string;
+            /** Format: int32 */
+            ukuran_byte: number;
+        };
         /** @description Cakupan satu peran. `Global` = tidak dibatasi prodi/fakultas/mitra (peran tingkat universitas). */
         Cakupan: {
             /** @enum {string} */
@@ -1352,6 +1590,22 @@ export interface components {
         DaftarKonfigurasiGate: {
             konfigurasi: components["schemas"]["KonfigurasiGate"][];
         };
+        DaftarLaporan: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** @description Terbaru lebih dulu. */
+            slot: components["schemas"]["SlotLaporan"][];
+        };
+        DaftarLogbook: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** @description Anda adalah mahasiswa pemilik berkas ini dan berkasnya sedang dalam pelaksanaan. */
+            boleh_mengisi: boolean;
+            /** @description Terbaru lebih dulu. */
+            minggu: components["schemas"]["MingguLogbook"][];
+            penempatan_mulai?: string | null;
+            penempatan_selesai?: string | null;
+        };
         DaftarPaket: {
             paket: components["schemas"]["RingkasanPaket"][];
         };
@@ -1374,6 +1628,57 @@ export interface components {
             terbaru?: null | components["schemas"]["VersiLa"];
             /** @description Seluruh versi, terbaru lebih dulu. */
             versi: components["schemas"]["RingkasanVersiLa"][];
+        };
+        DetailLogbook: {
+            /** @description Alasan pengembalian terakhir; tampil selagi logbook berstatus draf setelah dikembalikan. */
+            alasan_kembali?: string | null;
+            /** Format: uuid */
+            berkas_id: string;
+            /** @description Anda pemilik logbook dan boleh mengajukannya sekarang (status draf yang sudah ada). */
+            boleh_diajukan: boolean;
+            /** @description Anda pemilik logbook dan masih boleh mengisi atau menyimpan draf. */
+            boleh_diisi: boolean;
+            /** @description Anda pemeriksa yang sedang giliran (Mentor saat diajukan, Dosen saat dikonfirmasi); alasan wajib. */
+            boleh_kembalikan: boolean;
+            /** @description Anda Mentor pada penempatan aktif berkas ini dan logbook menunggu konfirmasi Anda. */
+            boleh_konfirmasi: boolean;
+            /** @description Anda Dosen Pembimbing berkas ini, logbook sudah dikonfirmasi Mentor, dan Anda bukan yang mengonfirmasinya. */
+            boleh_validasi: boolean;
+            bukti: components["schemas"]["BuktiLogbook"][];
+            cpl_id: string[];
+            /** @description Peran pengembali: `mentor_mitra` atau `dosen_pembimbing`. */
+            dikembalikan_oleh?: string | null;
+            /** @description Waktu pengembalian (UTC, ISO 8601). */
+            dikembalikan_pada?: string | null;
+            /**
+             * Format: double
+             * @description Jam kegiatan dihitung dari presensi; belum tersedia sampai modul presensi aktif.
+             */
+            jam?: number | null;
+            jam_tersedia: boolean;
+            kegiatan: components["schemas"]["KegiatanHarian"][];
+            kendala: string;
+            /**
+             * Format: uuid
+             * @description Kosong selama minggu ini belum pernah disimpan.
+             */
+            logbook_id?: string | null;
+            minggu_mulai: string;
+            minggu_selesai: string;
+            /** Format: int32 */
+            nomor: number;
+            /** @description CPL milik prodi mahasiswa yang bisa dipilih. */
+            pilihan_cpl: components["schemas"]["PilihanCpl"][];
+            refleksi: string;
+            status: components["schemas"]["StatusLogbook"];
+            status_label: string;
+            tenggat: string;
+            terlambat: boolean;
+            /**
+             * Format: int32
+             * @description Nomor versi untuk penguncian optimistis; kirim kembali saat menyimpan. Kosong bila belum pernah disimpan.
+             */
+            versi?: number | null;
         };
         DetailLowongan: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
@@ -1460,6 +1765,14 @@ export interface components {
             /** @description `cv` atau `portofolio`. */
             jenis: string;
             nama: string;
+        };
+        DokumenLaporan: {
+            jenis_isi: string;
+            nama_asli: string;
+            /** Format: int32 */
+            ukuran_byte: number;
+            /** Format: int32 */
+            versi: number;
         };
         DokumenWajib: {
             /** Format: uuid */
@@ -1632,6 +1945,11 @@ export interface components {
             prodi: string;
             status: string;
         };
+        KegiatanHarian: {
+            /** @description Tanggal kegiatan, TTTT-BB-HH, di dalam minggu logbook. */
+            tanggal: string;
+            uraian: string;
+        };
         KomponenRubrik: {
             /**
              * Format: double
@@ -1699,6 +2017,29 @@ export interface components {
             email: string;
             kata_sandi: string;
         };
+        MingguLogbook: {
+            /** @description Minggu ini boleh diisi pemilik (belum diajukan dan dalam masa penempatan). */
+            bisa_diisi: boolean;
+            /** Format: int32 */
+            jumlah_hari_terisi: number;
+            /** Format: uuid */
+            logbook_id?: string | null;
+            /** @description Tanggal Senin, TTTT-BB-HH. */
+            minggu_mulai: string;
+            /** @description Tanggal Minggu. */
+            minggu_selesai: string;
+            /**
+             * Format: int32
+             * @description Minggu ke-n sejak penempatan dimulai (mulai dari 1).
+             */
+            nomor: number;
+            status: components["schemas"]["StatusLogbook"];
+            status_label: string;
+            /** @description Batas pengajuan: Senin 23.59 WIB minggu berikutnya (UTC, ISO 8601). */
+            tenggat: string;
+            /** @description Lewat tenggat. Hanya penanda: logbook terlambat tetap bisa diisi. */
+            terlambat: boolean;
+        };
         PendaftaranSaya: {
             /**
              * Format: uuid
@@ -1729,6 +2070,12 @@ export interface components {
             /** @description YYYY-MM-DD */
             tanggal_buka: string;
             tanggal_tutup: string;
+        };
+        PilihanCpl: {
+            deskripsi: string;
+            /** Format: uuid */
+            id: string;
+            kode: string;
         };
         PksAkanBerakhir: {
             mitra: string;
@@ -1930,15 +2277,43 @@ export interface components {
             jenis: string;
             nama: string;
         };
+        SlotLaporan: {
+            alasan_kembali?: string | null;
+            boleh_kembalikan: boolean;
+            boleh_periksa: boolean;
+            boleh_terima: boolean;
+            /** @description Anda pemilik berkas dan boleh mengunggah (atau mengunggah ulang) sekarang. */
+            boleh_unggah: boolean;
+            /** @description `mentor_mitra` atau `dosen_pembimbing`. */
+            dikembalikan_oleh?: string | null;
+            dokumen?: null | components["schemas"]["DokumenLaporan"];
+            jenis: string;
+            /** Format: uuid */
+            laporan_id?: string | null;
+            /** Format: int32 */
+            nomor: number;
+            periode_mulai: string;
+            periode_selesai?: string | null;
+            status: components["schemas"]["StatusLaporan"];
+            status_label: string;
+            /** @description Senin 23.59 WIB sesudah periode berakhir (UTC, ISO 8601); kosong bila periode belum punya tanggal selesai. */
+            tenggat?: string | null;
+            /** @description Lewat tenggat. Hanya penanda: laporan terlambat tetap bisa diunggah. */
+            terlambat: boolean;
+        };
         /**
          * @description Cermin ENUM `status_berkas` di PostgreSQL (urutan status: lihat spesifikasi "State machine tiap entitas").
          * @enum {string}
          */
         StatusBerkas: "draf" | "diajukan" | "terverifikasi" | "eligible" | "matching" | "diterima_mitra" | "ditempatkan" | "la_lengkap" | "berjalan" | "intervensi" | "selesai" | "dinilai" | "direkognisi" | "ditutup" | "tidak_lolos" | "kedaluwarsa" | "mengundurkan_diri" | "dibatalkan";
+        /** @enum {string} */
+        StatusLaporan: "belum_diunggah" | "diunggah" | "diperiksa_mentor" | "diterima_pembimbing" | "dikembalikan";
         StatusLayanan: {
             /** @description `sehat` atau `siap` */
             status: string;
         };
+        /** @enum {string} */
+        StatusLogbook: "belum_diisi" | "draf" | "diajukan" | "dikonfirmasi_mentor" | "divalidasi_pembimbing";
         SyaratEligibilitas: {
             /**
              * Format: double
@@ -1956,6 +2331,8 @@ export interface components {
          * @enum {string}
          */
         TahapMatching: "shortlist" | "penetapan" | "la";
+        /** @enum {string} */
+        TahapTenggat: "normal" | "lewat_tenggat" | "eskalasi_pic" | "kasus_biro";
         TandaTanganLa: {
             nama: string;
             peran: string;
@@ -2011,6 +2388,42 @@ export interface components {
              * @description Tahap 3 sampai 8; kosong pada status akhir.
              */
             tahap?: number | null;
+        };
+        TugasPemeriksa: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `logbook` atau `laporan`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi` atau
+             *     `/api/pelaksanaan/laporan/{id}/aksi` sesuai jenis ini.
+             */
+            jenis: string;
+            /** @description "Logbook" atau nama jenis laporan menurut Aturan Skema. */
+            judul: string;
+            mahasiswa: string;
+            nim: string;
+            /**
+             * Format: int32
+             * @description Nomor slot laporan; kosong untuk logbook.
+             */
+            nomor?: number | null;
+            /** @description Awal periode (Senin untuk logbook), TTTT-BB-HH. */
+            periode_mulai: string;
+            periode_selesai?: string | null;
+            /** @description Peran Anda pada tugas ini: `mentor_mitra` (konfirmasi atau periksa) atau `dosen_pembimbing` (validasi atau terima). */
+            sebagai: string;
+            status_label: string;
+            /** @description Waktu tugas masuk status ini (UTC, ISO 8601). */
+            status_sejak: string;
+            tahap: components["schemas"]["TahapTenggat"];
+            /** @description Pengajuan pertama sudah lewat tenggat mahasiswa (hanya penanda). */
+            terlambat: boolean;
+            /**
+             * Format: int32
+             * @description Hari penuh sejak masuk status ini.
+             */
+            umur_hari: number;
         };
         VerifikasiOtp: {
             /** @description 6 digit dari email */
@@ -4608,6 +5021,777 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pelaksanaan_antrean: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntreanPemeriksa"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Mentor Mitra dan Dosen Pembimbing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_daftar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarLaporan"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_unggah: {
+        parameters: {
+            query: {
+                /** @description Nama jenis laporan persis seperti pada daftar slot, mis. `Laporan Riset`. */
+                jenis: string;
+                /** @description Nomor slot (mulai dari 1). */
+                nomor: number;
+                /** @description Nama berkas asli untuk ditampilkan (opsional). */
+                nama?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotLaporan"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Laporan sudah diunggah atau berkas tidak sedang berjalan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Slot atau isi berkas tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_daftar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarLogbook"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+                /** @description Tanggal Senin, TTTT-BB-HH */
+                minggu: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLogbook"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tanggal bukan hari Senin */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_simpan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+                /** @description Tanggal Senin, TTTT-BB-HH */
+                minggu: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyLogbook"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLogbook"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sudah diajukan, versi tidak cocok, atau berkas tidak sedang berjalan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isian atau minggu tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_bukti_hapus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID bukti */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bukti dihapus */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukti tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Logbook sudah diajukan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_bukti_unduh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID bukti */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TautanUnduh"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukti tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID laporan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiLaporan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotLaporan"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran bukan pemilik langkah ini atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Laporan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sesuai status laporan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan pengembalian belum ditulis */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_unduh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID laporan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TautanUnduh"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Di luar cakupan Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Laporan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID logbook */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiLogbook"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLogbook"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran bukan pemilik langkah ini atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Logbook tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sesuai status logbook */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isian belum lengkap */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    logbook_bukti_unggah: {
+        parameters: {
+            query?: {
+                /** @description Nama berkas asli untuk ditampilkan (opsional). */
+                nama?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID logbook */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuktiLogbook"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa pemilik berkas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Logbook tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Logbook sudah diajukan atau bukti sudah penuh */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isi berkas tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
