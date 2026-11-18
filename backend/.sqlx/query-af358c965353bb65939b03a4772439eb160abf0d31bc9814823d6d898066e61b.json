@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(t.urutan) AS \"jumlah!\"\n                                   FROM learning_agreement la\n                                   LEFT JOIN tanda_tangan_la t ON t.la_id = la.id\n                                   WHERE la.penempatan_id = $1 AND la.status = 'berlaku'\n                                   GROUP BY la.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jumlah!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "af358c965353bb65939b03a4772439eb160abf0d31bc9814823d6d898066e61b"
+}

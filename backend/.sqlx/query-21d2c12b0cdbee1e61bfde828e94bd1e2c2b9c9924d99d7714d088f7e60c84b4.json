@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.fakultas, c.isi, u.nama AS dibuat_oleh,\n                  to_char(c.dibuat_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"dibuat_pada!\"\n           FROM catatan_dekan c JOIN pengguna u ON u.id = c.dibuat_oleh\n           WHERE c.paket_id = $1 AND ($2 OR c.fakultas = ANY($3))\n           ORDER BY c.dibuat_pada, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fakultas",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "isi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "dibuat_oleh",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "dibuat_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "21d2c12b0cdbee1e61bfde828e94bd1e2c2b9c9924d99d7714d088f7e60c84b4"
+}

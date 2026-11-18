@@ -1,0 +1,91 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pk.id, pk.jenis::text AS \"jenis!\", pk.periode_id, pe.nama AS periode, pk.susulan,\n                  pk.status::text AS \"status!\", pk.nomor_sk, pk.catatan_biro, pk.peran_penetap::text AS \"peran_penetap?\",\n                  u.nama AS disusun_oleh,\n                  to_char(pk.disusun_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"disusun_pada!\",\n                  (SELECT count(*) FROM paket_gate_berkas x WHERE x.paket_id = pk.id) AS \"jumlah_berkas!\"\n           FROM paket_gate pk\n           JOIN periode pe ON pe.id = pk.periode_id\n           JOIN pengguna u ON u.id = pk.disusun_oleh\n           WHERE ($1::uuid IS NULL OR pk.id = $1)\n             AND ($2::uuid IS NULL OR pk.periode_id = $2)\n             AND ($3::text IS NULL OR pk.jenis::text = $3)\n           ORDER BY pk.disusun_pada DESC, pk.id\n           LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "susulan",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "nomor_sk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "catatan_biro",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "peran_penetap?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "disusun_oleh",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "disusun_pada!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "jumlah_berkas!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "48943a3bc89b26cb568ef7b408c2378d0e47871b640aa1bb4ca75612f7ac8f3e"
+}

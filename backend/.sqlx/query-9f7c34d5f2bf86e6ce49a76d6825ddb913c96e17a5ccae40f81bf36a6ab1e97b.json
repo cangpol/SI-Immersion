@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO paket_gate_berkas (paket_id, berkas_id, periode_id, status_saat_disusun)\n             VALUES ($1, $2, $3, $4::text::status_berkas)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f7c34d5f2bf86e6ce49a76d6825ddb913c96e17a5ccae40f81bf36a6ab1e97b"
+}

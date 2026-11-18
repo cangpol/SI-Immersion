@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id AS berkas_id, m.nama AS mahasiswa, m.nim, pr.nama AS prodi, pr.fakultas,\n                  pb.status_saat_disusun::text AS \"status_saat_disusun!\", b.status::text AS \"status_kini!\",\n                  pb.dicoret, pb.alasan_coret\n           FROM paket_gate_berkas pb\n           JOIN berkas_immersion b ON b.id = pb.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE pb.paket_id = $1 AND ($2 OR pr.fakultas = ANY($3))\n           ORDER BY m.nama, b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "prodi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "fakultas",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "status_saat_disusun!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "status_kini!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "dicoret",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "alasan_coret",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "bfd3d8d5075ecc18d1f492e9ff00d349b2cb913f6910f4f0dbe641d6e9190d88"
+}

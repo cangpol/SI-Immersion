@@ -31,6 +31,7 @@ use crate::{
     },
     modules::{
         berkas::{self, BodyAksi, RingkasanBerkas},
+        gate::{self, paket as pak, JenisGate},
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
         matching::{
@@ -129,6 +130,9 @@ impl Status {
         lear::lihat,
         lear::tandatangani,
         lear::amandemen,
+        pak::daftar,
+        pak::detail,
+        pak::susun,
         inbox::inbox,
         mitra::daftar,
         mitra::undang,
@@ -213,6 +217,15 @@ impl Status {
         lear::HasilTandaTangan,
         lear::BodyAmandemen,
         lear::HasilAmandemen,
+        JenisGate,
+        pak::RingkasanPaket,
+        pak::BerkasPaket,
+        pak::CatatanDekanDto,
+        pak::DetailPaket,
+        pak::BerkasTidakLayak,
+        pak::HasilSusun,
+        pak::DaftarPaket,
+        pak::BodyPaketBaru,
         HalamanInbox,
         TugasInbox,
         JumlahPerStatus,
@@ -283,6 +296,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(berkas::rute())
         .merge(inbox::rute())
         .merge(matching::rute())
+        .merge(gate::rute())
         .merge(program::rute())
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))

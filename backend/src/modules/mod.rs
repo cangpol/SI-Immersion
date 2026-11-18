@@ -1,4 +1,5 @@
 pub mod berkas;
+pub mod gate;
 pub mod inbox;
 pub mod kesehatan;
 pub mod matching;

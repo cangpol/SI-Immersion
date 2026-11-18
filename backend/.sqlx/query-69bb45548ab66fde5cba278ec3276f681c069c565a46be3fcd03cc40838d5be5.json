@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status::text AS \"status!\" FROM paket_gate\n           WHERE jenis::text = $1 AND periode_id = $2 AND NOT susulan AND status <> 'dikembalikan'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "69bb45548ab66fde5cba278ec3276f681c069c565a46be3fcd03cc40838d5be5"
+}
