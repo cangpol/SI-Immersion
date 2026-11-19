@@ -56,7 +56,7 @@ function IsiPeriode({ periodeId }: { periodeId: string }) {
 /** Dashboard Mitra: PIC Mitra hanya melihat mitranya, Biro Kerja Sama semua mitra aktif. */
 export function DashboardMitra() {
   return (
-    <KartuDashboard judul="Dashboard Mitra" deskripsi="Kandidat dan peserta pada periode terpilih, serta kuota lowongan yang sudah dipublikasikan untuk periode berikutnya.">
+    <KartuDashboard judul="Dashboard Mitra" deskripsi="Kandidat dan peserta pada periode terpilih, serta kuota lowongan yang sudah dipublikasikan untuk periode berikutnya." unduh={["mitra"]}>
       {(periodeId) => <IsiPeriode periodeId={periodeId} />}
     </KartuDashboard>
   );

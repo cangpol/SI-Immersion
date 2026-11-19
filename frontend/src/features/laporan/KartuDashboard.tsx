@@ -5,9 +5,10 @@ import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormField } from "../../components/ui/FormField";
 import { Select } from "../../components/ui/Select";
+import { UnduhLaporan, type JenisLaporan } from "./UnduhLaporan";
 
 /** Kartu dashboard dengan pemilih periode. Isi dirender untuk periode terpilih; angka selalu dari server. */
-export function KartuDashboard({ judul, deskripsi, children }: { judul: string; deskripsi: string; children: (periodeId: string) => ReactNode }) {
+export function KartuDashboard({ judul, deskripsi, unduh = [], children }: { judul: string; deskripsi: string; unduh?: JenisLaporan[]; children: (periodeId: string) => ReactNode }) {
   const periode = usePeriode();
   const [dipilih, setDipilih] = useState("");
   const terpilih = periode.data?.find((p) => p.id === dipilih) ?? periode.data?.[0];
@@ -35,6 +36,7 @@ export function KartuDashboard({ judul, deskripsi, children }: { judul: string; 
               </FormField>
             </div>
             {children(terpilih.id)}
+            <UnduhLaporan periodeId={terpilih.id} jenis={unduh} />
           </>
         )}
       </CardBody>

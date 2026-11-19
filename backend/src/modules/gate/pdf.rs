@@ -8,9 +8,9 @@
 
 use pdf_writer::{Content, Date, Name, Pdf, Rect, Ref, Str, TextStr};
 
-const LEBAR: f32 = 595.0;
+pub const LEBAR: f32 = 595.0;
 const TINGGI: f32 = 842.0;
-const MARGIN_X: f32 = 56.0;
+pub const MARGIN_X: f32 = 56.0;
 const MARGIN_ATAS: f32 = 60.0;
 const MARGIN_BAWAH: f32 = 60.0;
 

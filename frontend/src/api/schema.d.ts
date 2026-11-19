@@ -841,6 +841,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/laporan/ekspor/{jenis}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mengunduh laporan sebagai CSV atau PDF. Peran dan cakupan mengikuti halaman yang sama; unduhan dicatat di audit. */
+        get: operations["laporan_ekspor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/laporan/indikator": {
         parameters: {
             query?: never;
@@ -7405,6 +7422,61 @@ export interface operations {
             };
             /** @description Hanya Dosen Pembimbing dan Mentor Mitra */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_ekspor: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+                /** @description `csv` atau `pdf`. */
+                format: string;
+            };
+            header?: never;
+            path: {
+                /** @description rekap_periode, akreditasi, ppepp, atau mitra */
+                jenis: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Berkas CSV (UTF-8, pemisah titik koma) atau PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Jenis laporan atau periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Format bukan csv atau pdf */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

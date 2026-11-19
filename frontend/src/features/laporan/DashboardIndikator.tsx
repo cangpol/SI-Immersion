@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useSaya } from "../../api/kueri";
 import { useIndikatorPeriode, type IndikatorPeriode, type Rasio } from "../../api/laporan";
 import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
+import { punyaPeran } from "../monitoring/peran";
 import { TabelBatang } from "../outcome/TabelBatang";
 import { KartuDashboard } from "./KartuDashboard";
 
@@ -142,8 +144,15 @@ function IsiIndikator({ periodeId, varian }: { periodeId: string; varian: Varian
 
 /** Dashboard Pimpinan dan Mutu: indikator utama satu periode. Angka dari server, disaring cakupan peran. */
 export function DashboardIndikator({ varian }: { varian: VarianDashboard }) {
+  const saya = useSaya();
+  // Hanya petunjuk tampilan: server menolak laporan PPEPP bagi Dekan dan Kaprodi walau tautannya dibuka.
+  const baca = punyaPeran(saya.data, "lpm", "staf_biro_immersion", "kepala_biro_immersion", "wr_akademik", "rektor");
   return (
-    <KartuDashboard judul={`Dashboard ${varian}`} deskripsi="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%.">
+    <KartuDashboard
+      judul={`Dashboard ${varian}`}
+      deskripsi="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%."
+      unduh={baca ? ["rekap_periode", "akreditasi", "ppepp"] : ["rekap_periode", "akreditasi"]}
+    >
       {(periodeId) => <IsiIndikator periodeId={periodeId} varian={varian} />}
     </KartuDashboard>
   );

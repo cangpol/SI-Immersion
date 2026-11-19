@@ -38,7 +38,9 @@ use crate::{
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
         keuangan::{self, komponen as kmp, tagihan as tgh},
-        laporan::{self, dashboard as dsb, dashboard_peran as dpr, indikator as ind},
+        laporan::{
+            self, dashboard as dsb, dashboard_peran as dpr, ekspor as eks, indikator as ind,
+        },
         matching::{
             self, kandidat as kan, la as lear, penempatan as pen, preferensi as pref,
             rekomendasi as rek,
@@ -267,6 +269,7 @@ impl Status {
         dpr::bimbingan,
         dpr::mitra,
         dpr::keuangan,
+        eks::ekspor,
         prn::ambang,
         prn::atur_ambang,
         prn::peringatan,

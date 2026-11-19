@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXTRACT(year FROM now() AT TIME ZONE 'Asia/Jakarta')::int AS \"tahun!\",\n                      EXTRACT(month FROM now() AT TIME ZONE 'Asia/Jakarta')::int AS \"bulan!\",\n                      EXTRACT(day FROM now() AT TIME ZONE 'Asia/Jakarta')::int AS \"hari!\",\n                      EXTRACT(hour FROM now() AT TIME ZONE 'Asia/Jakarta')::int AS \"jam!\",\n                      EXTRACT(minute FROM now() AT TIME ZONE 'Asia/Jakarta')::int AS \"menit!\",\n                      EXTRACT(second FROM now() AT TIME ZONE 'Asia/Jakarta')::int AS \"detik!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tahun!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "bulan!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "hari!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "jam!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "menit!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "detik!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1b9698918e47f4e0313e7d436adc0e25b0bed4e926f7af6b23847ae0c802c879"
+}

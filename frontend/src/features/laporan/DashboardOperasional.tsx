@@ -105,7 +105,7 @@ function IsiPeriode({ periodeId }: { periodeId: string }) {
 /** Dashboard Operasional untuk Biro Layanan Immersion: semua angka dihitung server dari data operasional. */
 export function DashboardOperasional() {
   return (
-    <KartuDashboard judul="Dashboard Operasional" deskripsi="Corong periode, keterisian program, kesiapan paket gate, dan kasus terbuka.">
+    <KartuDashboard judul="Dashboard Operasional" deskripsi="Corong periode, keterisian program, kesiapan paket gate, dan kasus terbuka." unduh={["rekap_periode", "akreditasi", "ppepp"]}>
       {(periodeId) => <IsiPeriode periodeId={periodeId} />}
     </KartuDashboard>
   );
