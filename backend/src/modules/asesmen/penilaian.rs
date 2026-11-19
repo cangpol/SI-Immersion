@@ -674,6 +674,7 @@ pub struct RingkasanPenilaian {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ParameterPenilaian {
     /// `dibuka`, `komponen_terisi`, `ditetapkan`, atau `terposting`.
     pub status: Option<String>,
@@ -747,6 +748,85 @@ pub async fn daftar(
                 status: r.status,
                 nilai_semester: r.nilai_semester,
                 nilai_huruf: r.nilai_huruf,
+            })
+            .collect(),
+    ))
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BerkasAsesmen {
+    pub berkas_id: Uuid,
+    pub nim: String,
+    pub mahasiswa: String,
+    pub status_berkas: String,
+    /// Status penilaian semester 1 dan 2; `belum_dimulai` bila belum ada skor.
+    pub semester_1: String,
+    pub semester_2: String,
+}
+
+/// Status berkas yang punya urusan asesmen (sudah berjalan sampai ditutup).
+const STATUS_DAFTAR: &[&str] = &[
+    "berjalan",
+    "intervensi",
+    "selesai",
+    "dinilai",
+    "direkognisi",
+    "ditutup",
+];
+
+/// Berkas yang terkait dengan Anda untuk asesmen: Dosen (bimbingannya), Mentor (penempatan aktifnya), Kaprodi
+/// (prodinya), mahasiswa (berkasnya sendiri); Staf, Kepala Biro, dan BAA melihat semuanya. Paling banyak 200.
+#[utoipa::path(get, path = "/api/asesmen/berkas", operation_id = "asesmen_daftar_berkas",
+    responses(
+    (status = 200, body = Vec<BerkasAsesmen>),
+    (status = 403, body = BodyGalat, description = "Peran tidak berwenang"),
+))]
+pub async fn daftar_berkas(
+    State(status): State<Status>,
+    pengguna: Pengguna,
+) -> Result<Json<Vec<BerkasAsesmen>>, GalatApi> {
+    wajib_peran(&pengguna, PERAN_BACA)?;
+    let semua = pengguna.punya_peran(Peran::StafBiroImmersion)
+        || pengguna.punya_peran(Peran::KepalaBiroImmersion)
+        || pengguna.punya_peran(Peran::Baa);
+    let prodi: Vec<Uuid> = pengguna
+        .peran
+        .iter()
+        .filter_map(|p| match (&p.peran, &p.cakupan) {
+            (Peran::Kaprodi, Cakupan::Prodi(id)) => Some(*id),
+            _ => None,
+        })
+        .collect();
+    let status_ok: Vec<String> = STATUS_DAFTAR.iter().map(|s| (*s).to_string()).collect();
+    let baris = sqlx::query!(
+        r#"SELECT b.id, m.nim, m.nama, b.status::text AS "status!",
+                  COALESCE((SELECT p.status::text FROM penilaian p WHERE p.berkas_id = b.id AND p.semester = 1), 'belum_dimulai') AS "s1!",
+                  COALESCE((SELECT p.status::text FROM penilaian p WHERE p.berkas_id = b.id AND p.semester = 2), 'belum_dimulai') AS "s2!"
+           FROM berkas_immersion b
+           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+           WHERE b.status::text = ANY($1)
+             AND ($2::bool OR m.pengguna_id = $3 OR d.pengguna_id = $3 OR m.prodi_id = ANY($4)
+                  OR EXISTS (SELECT 1 FROM penempatan pe
+                             WHERE pe.berkas_id = b.id AND pe.status = 'aktif' AND pe.mentor_id = $3))
+           ORDER BY m.nim LIMIT 200"#,
+        &status_ok,
+        semua,
+        pengguna.id,
+        &prodi
+    )
+    .fetch_all(&status.db)
+    .await?;
+    Ok(Json(
+        baris
+            .into_iter()
+            .map(|r| BerkasAsesmen {
+                berkas_id: r.id,
+                nim: r.nim,
+                mahasiswa: r.nama,
+                status_berkas: r.status,
+                semester_1: r.s1,
+                semester_2: r.s2,
             })
             .collect(),
     ))

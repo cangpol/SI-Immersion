@@ -326,6 +326,7 @@ pub struct RingkasanRekognisi {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ParameterRekognisi {
     /// `menunggu` (berkas dinilai, bawaan) atau `terposting`.
     pub tampil: Option<String>,
@@ -441,7 +442,7 @@ pub async fn posting(
     };
     let referensi = status.siakad_sink.kirim(&paket).await.map_err(|e| {
         tracing::error!(galat = %e, "posting rekognisi ke SIAKAD gagal");
-        GalatApi::LayananTidakTersedia
+        crate::integrations::siakad_sink::galat_pengiriman()
     })?;
     for m in &k.mata_kuliah {
         sqlx::query!(

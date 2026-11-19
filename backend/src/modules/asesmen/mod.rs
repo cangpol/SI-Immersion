@@ -15,6 +15,7 @@ use crate::app::Status;
 
 pub fn rute() -> Router<Status> {
     Router::new()
+        .route("/api/asesmen/berkas", get(penilaian::daftar_berkas))
         .route("/api/asesmen/berkas/{id}/penilaian", get(penilaian::lihat))
         .route(
             "/api/asesmen/berkas/{id}/penilaian/{semester}/nilai",

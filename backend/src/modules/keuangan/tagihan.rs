@@ -174,6 +174,7 @@ impl BarisTagihan {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ParameterTagihan {
     pub program_id: Option<Uuid>,
     /// `belum_lunas` atau `lunas`.

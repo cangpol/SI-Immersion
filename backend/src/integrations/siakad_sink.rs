@@ -121,6 +121,14 @@ impl SiakadSink for EksporBerkas {
     }
 }
 
+/// Galat untuk pengguna saat pengiriman ke SIAKAD gagal. Rincian teknis (jalur folder, galat sistem berkas) hanya
+/// masuk log server, tidak ke respons.
+pub fn galat_pengiriman() -> crate::error::GalatApi {
+    crate::error::GalatApi::LayananLuarGagal(
+        "Pengiriman ke SIAKAD gagal, jadi tidak ada yang berubah. Minta Biro IT memeriksa folder ekspor SIAKAD (SIAKAD_EKSPOR_DIR) dan izin tulisnya, lalu ulangi aksinya.".into(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

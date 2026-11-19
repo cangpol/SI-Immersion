@@ -458,6 +458,7 @@ pub struct RingkasanKoreksi {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ParameterKoreksi {
     /// `diajukan`, `disetujui`, atau `ditolak`.
     pub status: Option<String>,
@@ -774,7 +775,7 @@ pub async fn aksi(
             };
             let referensi = status.siakad_sink.kirim(&paket).await.map_err(|e| {
                 tracing::error!(galat = %e, "posting ulang rekognisi ke SIAKAD gagal");
-                GalatApi::LayananTidakTersedia
+                crate::integrations::siakad_sink::galat_pengiriman()
             })?;
             for m in &mk {
                 sqlx::query!(

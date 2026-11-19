@@ -4,6 +4,220 @@
  */
 
 export interface paths {
+    "/api/asesmen/berkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Berkas yang terkait dengan Anda untuk asesmen: Dosen (bimbingannya), Mentor (penempatan aktifnya), Kaprodi
+         *     (prodinya), mahasiswa (berkasnya sendiri); Staf, Kepala Biro, dan BAA melihat semuanya. Paling banyak 200.
+         */
+        get: operations["asesmen_daftar_berkas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/berkas/{id}/koreksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kaprodi mengajukan Koreksi Nilai untuk berkas yang nilainya sudah terposting. Server menghitung dampaknya. */
+        post: operations["asesmen_ajukan_koreksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/berkas/{id}/penilaian": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Penilaian dua semester sebuah berkas. Mahasiswa hanya melihat nilai setelah ditetapkan; Mentor hanya komponennya. */
+        get: operations["asesmen_lihat_penilaian"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/berkas/{id}/penilaian/{semester}/nilai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengisi atau mengoreksi skor satu komponen (versi baru; versi lama tetap tersimpan). Hanya penilai komponen itu. */
+        post: operations["asesmen_isi_nilai"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/berkas/{id}/rekognisi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kesiapan rekognisi dan hasil posting satu berkas. Mahasiswa hanya berkasnya sendiri; Kaprodi hanya prodinya. */
+        get: operations["asesmen_lihat_rekognisi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/berkas/{id}/rekognisi/posting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * BAA memposting rekognisi ke SIAKAD. Satu transaksi: aksi workflow `rekognisi` (urutan, peran, prasyarat), baris
+         *     rekognisi, pengiriman lewat `SiakadSink`, dan penguncian kedua penilaian. Bila pengiriman gagal, tidak ada yang
+         *     berubah. Tidak ada jalan lain: aksi `rekognisi` tidak tersedia di endpoint aksi umum.
+         */
+        post: operations["asesmen_posting_rekognisi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/koreksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar Koreksi Nilai: Kaprodi melihat prodinya; BAA, Staf, dan Kepala Biro melihat semuanya (paling banyak 200). */
+        get: operations["asesmen_daftar_koreksi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/koreksi/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail satu Koreksi Nilai dengan skor lama dan baru serta dampaknya pada nilai akhir. */
+        get: operations["asesmen_detail_koreksi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/koreksi/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * BAA memutus Koreksi Nilai. Menyetujui = mengoreksi dan memposting ulang dalam satu transaksi; bila pengiriman ke
+         *     SIAKAD gagal, tidak ada yang berubah dan koreksi tetap diajukan.
+         */
+        post: operations["asesmen_aksi_koreksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/penilaian": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar kerja penilaian: Kaprodi melihat prodinya; Staf, Kepala Biro, dan BAA melihat semuanya (paling banyak 500). */
+        get: operations["asesmen_daftar_penilaian"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/penilaian/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kaprodi menetapkan nilai semester. Nilai berbobot dihitung server dari skor terbaru, huruf dari skala nilai. */
+        post: operations["asesmen_aksi_penilaian"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asesmen/rekognisi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar kerja posting untuk BAA, Staf Biro, dan Kepala Biro (paling banyak 200). */
+        get: operations["asesmen_daftar_rekognisi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/aturan-skema/{id}": {
         parameters: {
             query?: never;
@@ -458,6 +672,95 @@ export interface paths {
          *     lain pada berkas yang sama, semuanya dalam satu transaksi. Menolak wajib beralasan dan berkas tetap Matching.
          */
         post: operations["kandidat_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keuangan/berkas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tagihan dan status lunas satu berkas. Mahasiswa pemilik, Kaprodi prodinya, dan pengelola keuangan yang membaca. */
+        get: operations["keuangan_per_berkas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keuangan/program/{id}/komponen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Komponen biaya sebuah program. */
+        get: operations["keuangan_daftar_komponen"];
+        put?: never;
+        /** Biro Keuangan menambah satu komponen biaya pada program. Komponen yang sudah ditagihkan tidak dapat diubah. */
+        post: operations["keuangan_tambah_komponen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keuangan/program/{id}/tagihan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Biro Keuangan menerbitkan tagihan seluruh komponen program untuk setiap berkas yang sudah ditempatkan. Aman
+         *     dijalankan berulang: tagihan yang sudah ada tidak digandakan, komponen baru ditagihkan.
+         */
+        post: operations["keuangan_terbitkan_tagihan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keuangan/tagihan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tagihan lintas berkas untuk pengelola (Biro Keuangan, Biro Immersion, BAA); paling banyak 500 baris. */
+        get: operations["keuangan_daftar_tagihan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/keuangan/tagihan/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Biro Keuangan mengonfirmasi pembayaran. Tagihan yang sudah lunas tidak dapat dikonfirmasi lagi (409). */
+        post: operations["keuangan_aksi_tagihan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1690,6 +1993,8 @@ export interface components {
         /** @enum {string} */
         AksiKasus: "triase" | "tangani" | "selesaikan" | "tutup" | "pindah_tempat" | "eskalasi";
         /** @enum {string} */
+        AksiKoreksi: "setujui" | "tolak";
+        /** @enum {string} */
         AksiKunjungan: "selesaikan" | "batalkan";
         /** @enum {string} */
         AksiLaporan: "periksa" | "terima" | "kembalikan";
@@ -1702,9 +2007,13 @@ export interface components {
         /** @enum {string} */
         AksiPaket: "ajukan" | "rekomendasikan" | "kembalikan" | "tetapkan";
         /** @enum {string} */
+        AksiPenilaian: "tetapkan";
+        /** @enum {string} */
         AksiPks: "tandatangani" | "berlakukan";
         /** @enum {string} */
         AksiPresensi: "konfirmasi" | "tolak";
+        /** @enum {string} */
+        AksiTagihan: "konfirmasi_lunas";
         AksiTersedia: {
             aksi: string;
             ke_status: components["schemas"]["StatusBerkas"];
@@ -1758,6 +2067,29 @@ export interface components {
             skema_id: string;
             /** Format: int32 */
             versi: number;
+        };
+        BarisRekognisi: {
+            diposting_pada: string;
+            kode_mk: string;
+            nama_mk: string;
+            /** Format: double */
+            nilai_angka: number;
+            nilai_huruf: string;
+            referensi_siakad: string;
+            /** Format: int32 */
+            sks: number;
+            /** Format: int32 */
+            versi: number;
+        };
+        BerkasAsesmen: {
+            /** Format: uuid */
+            berkas_id: string;
+            mahasiswa: string;
+            nim: string;
+            /** @description Status penilaian semester 1 dan 2; `belum_dimulai` bila belum ada skor. */
+            semester_1: string;
+            semester_2: string;
+            status_berkas: string;
         };
         BerkasCoret: {
             /** @description Alasan pencoretan; wajib dan tercatat di riwayat berkas. */
@@ -1843,6 +2175,11 @@ export interface components {
             /** @description `selesaikan`: wajib; tindakan yang sudah dilakukan. */
             tindakan?: string | null;
         };
+        BodyAksiKoreksi: {
+            aksi: components["schemas"]["AksiKoreksi"];
+            /** @description `tolak`: wajib. `setujui`: opsional. */
+            catatan?: string | null;
+        };
         BodyAksiKunjungan: {
             aksi: components["schemas"]["AksiKunjungan"];
             /** @description `batalkan`: wajib. */
@@ -1875,6 +2212,9 @@ export interface components {
             /** @description Hanya untuk `tetapkan`: nama yang dicoret pimpinan dari paket. */
             coret?: components["schemas"]["BerkasCoret"][] | null;
         };
+        BodyAksiPenilaian: {
+            aksi: components["schemas"]["AksiPenilaian"];
+        };
         BodyAksiPks: {
             aksi: components["schemas"]["AksiPks"];
         };
@@ -1882,6 +2222,9 @@ export interface components {
             aksi: components["schemas"]["AksiPresensi"];
             /** @description Wajib untuk `tolak`; diabaikan untuk `konfirmasi`. */
             alasan?: string | null;
+        };
+        BodyAksiTagihan: {
+            aksi: components["schemas"]["AksiTagihan"];
         };
         BodyAmandemen: {
             /** @description Alasan amandemen; wajib. */
@@ -1991,8 +2334,21 @@ export interface components {
             tanggal: string;
             tujuan: string;
         };
+        BodyKomponen: {
+            /**
+             * Format: int64
+             * @description Rupiah penuh, lebih dari 0.
+             */
+            jumlah: number;
+            /** @description 1 sampai 100 karakter, unik per program. */
+            nama: string;
+        };
         BodyKonfigurasiGate: {
             peran_penetap: components["schemas"]["PenetapGate"];
+        };
+        BodyKoreksi: {
+            alasan: string;
+            perubahan: components["schemas"]["UsulSkor"][];
         };
         BodyKuota: {
             /** Format: int32 */
@@ -2009,6 +2365,16 @@ export interface components {
              *     penyimpanan ditolak 409 supaya isian dari perangkat lain tidak tertimpa diam-diam.
              */
             versi?: number | null;
+        };
+        BodyNilai: {
+            catatan?: string | null;
+            /** @description Nama komponen persis seperti di rubrik. */
+            komponen: string;
+            /**
+             * Format: double
+             * @description 0 sampai 100, paling banyak dua desimal.
+             */
+            skor: number;
         };
         BodyPaketBaru: {
             /** @description Catatan Biro untuk pimpinan, opsional. */
@@ -2225,6 +2591,23 @@ export interface components {
             /** @description Versi terbaru tiap bulan, bulan terbaru lebih dulu. */
             laporan: components["schemas"]["ProgressReportDto"][];
         };
+        Dampak: {
+            huruf_baru: string;
+            huruf_lama: string;
+            /** Format: double */
+            nilai_akhir_baru: number;
+            /** Format: double */
+            nilai_akhir_lama: number;
+            semester: components["schemas"]["DampakSemester"][];
+        };
+        DampakSemester: {
+            /** Format: double */
+            baru: number;
+            /** Format: double */
+            lama: number;
+            /** Format: int32 */
+            semester: number;
+        };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
             /** @description Waktu sinkron SIAKAD terakhir (WIB), `YYYY-MM-DDTHH:MM:SS`. */
@@ -2372,6 +2755,43 @@ export interface components {
             eligibilitas_langsung: boolean;
             isian: components["schemas"]["IsianBerkas"];
             skema?: string | null;
+        };
+        DetailPenilaian: {
+            /** Format: uuid */
+            berkas_id: string;
+            mahasiswa: string;
+            nim: string;
+            /** @description Rubrik Aturan Skema program berkas sudah disusun; tanpa rubrik penilaian tidak dapat dimulai. */
+            rubrik_tersusun: boolean;
+            semester: components["schemas"]["SemesterPenilaian"][];
+        };
+        DetailRekognisi: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** @description Anda BAA, berkas berstatus `dinilai`, dan semua syarat terpenuhi. */
+            boleh_posting: boolean;
+            mahasiswa: string;
+            mata_kuliah: components["schemas"]["MataKuliah"][];
+            /**
+             * Format: double
+             * @description Rata-rata dua nilai semester yang sudah ditetapkan.
+             */
+            nilai_akhir?: number | null;
+            nilai_huruf?: string | null;
+            nim: string;
+            /** @description Baris yang sudah diposting ke SIAKAD (versi terbaru tiap mata kuliah). */
+            rekognisi: components["schemas"]["BarisRekognisi"][];
+            /** @description Semua syarat terpenuhi. */
+            siap: boolean;
+            /**
+             * Format: int64
+             * @description SKS yang sudah direkognisi.
+             */
+            sks_direkognisi: number;
+            status_berkas: string;
+            syarat: components["schemas"]["Syarat"][];
+            /** Format: int64 */
+            total_sks: number;
         };
         DokumenBerkas: {
             /** Format: uuid */
@@ -2538,6 +2958,13 @@ export interface components {
             /** @description Status berkas sesudah tanda tangan (`la_lengkap` setelah LA pertama berlaku). */
             status_berkas: string;
         };
+        HasilTerbit: {
+            /**
+             * Format: int64
+             * @description Tagihan baru yang diterbitkan; berkas yang sudah punya tagihan komponen itu dilewati.
+             */
+            diterbitkan: number;
+        };
         HasilUndang: {
             /** @description Hanya tampil SEKALI di respons ini; tidak disimpan dan tidak dicatat. Serahkan ke PIC lewat jalur aman. */
             kata_sandi_sementara: string;
@@ -2663,6 +3090,38 @@ export interface components {
             tanggal: string;
             uraian: string;
         };
+        KeuanganBerkas: {
+            status: components["schemas"]["StatusKeuangan"];
+            tagihan: components["schemas"]["TagihanDto"][];
+        };
+        KomponenBiayaDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Rupiah penuh.
+             */
+            jumlah: number;
+            nama: string;
+        };
+        KomponenNilai: {
+            /**
+             * Format: double
+             * @description Persen; seluruh komponen berjumlah 100.
+             */
+            bobot: number;
+            /** @description Anda penilai komponen ini dan penilaiannya belum ditetapkan. */
+            boleh_diisi: boolean;
+            catatan?: string | null;
+            diisi_oleh?: string | null;
+            diisi_pada?: string | null;
+            nama: string;
+            penilai: components["schemas"]["PenilaiKomponen"];
+            /** Format: double */
+            skor?: number | null;
+            /** Format: int32 */
+            versi?: number | null;
+        };
         KomponenRubrik: {
             /**
              * Format: double
@@ -2670,11 +3129,33 @@ export interface components {
              */
             bobot: number;
             nama: string;
+            /** @description Pengisi skor komponen ini; bawaan Dosen Pembimbing. */
+            penilai?: components["schemas"]["PenilaiKomponen"];
         };
         KonfigurasiGate: {
             diubah_pada: string;
             jenis: components["schemas"]["JenisGate"];
             peran_penetap: string;
+        };
+        KoreksiDto: {
+            aksi_tersedia: components["schemas"]["AksiKoreksi"][];
+            alasan: string;
+            /** Format: uuid */
+            berkas_id: string;
+            catatan_putusan?: string | null;
+            /** @description Sebelum diputus: perkiraan dari skor sekarang. Sesudah diputus: nilai yang dibekukan saat putusan. */
+            dampak: components["schemas"]["Dampak"];
+            diajukan_oleh: components["schemas"]["Orang"];
+            diajukan_pada: string;
+            diputus_oleh?: null | components["schemas"]["Orang"];
+            diputus_pada?: string | null;
+            /** Format: uuid */
+            id: string;
+            mahasiswa: string;
+            nim: string;
+            perubahan: components["schemas"]["PerubahanSkor"][];
+            /** @description `diajukan`, `disetujui`, atau `ditolak`. */
+            status: string;
         };
         KunjunganDto: {
             aksi_tersedia: components["schemas"]["AksiKunjungan"][];
@@ -2761,6 +3242,12 @@ export interface components {
             email: string;
             kata_sandi: string;
         };
+        MataKuliah: {
+            kode: string;
+            nama: string;
+            /** Format: int32 */
+            sks: number;
+        };
         MingguLogbook: {
             /** @description Minggu ini boleh diisi pemilik (belum diajukan dan dalam masa penempatan). */
             bisa_diisi: boolean;
@@ -2802,6 +3289,11 @@ export interface components {
         /** @enum {string} */
         PenetapGate: "rektor" | "wr_akademik";
         /**
+         * @description Siapa yang mengisi skor komponen rubrik (M8). Satu komponen, satu penilai.
+         * @enum {string}
+         */
+        PenilaiKomponen: "dosen" | "mentor";
+        /**
          * @description Enam belas peran (spesifikasi: "Peran dan hak akses"). Cermin ENUM `peran` di PostgreSQL.
          * @enum {string}
          */
@@ -2839,6 +3331,15 @@ export interface components {
             /** @description YYYY-MM-DD */
             tanggal_buka: string;
             tanggal_tutup: string;
+        };
+        PerubahanSkor: {
+            komponen: string;
+            /** Format: int32 */
+            semester: number;
+            /** Format: double */
+            skor_baru: number;
+            /** Format: double */
+            skor_lama: number;
         };
         PilihanCpl: {
             deskripsi: string;
@@ -3021,6 +3522,17 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        RingkasanKoreksi: {
+            alasan: string;
+            /** Format: uuid */
+            berkas_id: string;
+            diajukan_pada: string;
+            /** Format: uuid */
+            id: string;
+            mahasiswa: string;
+            nim: string;
+            status: string;
+        };
         RingkasanLowongan: {
             /** Format: uuid */
             id: string;
@@ -3069,6 +3581,30 @@ export interface components {
             /** @description Paket susulan: berkas yang belum siap saat paket utama diputuskan. */
             susulan: boolean;
         };
+        RingkasanPenilaian: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** Format: uuid */
+            id: string;
+            mahasiswa: string;
+            nilai_huruf?: string | null;
+            /** Format: double */
+            nilai_semester?: number | null;
+            nim: string;
+            /** Format: int32 */
+            semester: number;
+            status: string;
+        };
+        RingkasanRekognisi: {
+            belum: string[];
+            /** Format: uuid */
+            berkas_id: string;
+            mahasiswa: string;
+            nim: string;
+            /** @description Hanya terisi untuk berkas yang menunggu posting. */
+            siap?: boolean | null;
+            status_berkas: string;
+        };
         RingkasanVersiLa: {
             /** Format: uuid */
             id: string;
@@ -3100,6 +3636,29 @@ export interface components {
          * @enum {string}
          */
         Sebab: "tanpa_titik" | "gps_lemah" | "di_luar_radius";
+        SemesterPenilaian: {
+            aksi_tersedia: components["schemas"]["AksiPenilaian"][];
+            ditetapkan_pada?: string | null;
+            /**
+             * Format: uuid
+             * @description Kosong sampai skor pertama diisi.
+             */
+            id?: string | null;
+            /** @description Rincian komponen; kosong bagi mahasiswa, dan bagi Mentor hanya komponen bagiannya. */
+            komponen: components["schemas"]["KomponenNilai"][];
+            /** @description Semua komponen rubrik sudah punya skor. */
+            lengkap: boolean;
+            nilai_huruf?: string | null;
+            /**
+             * Format: double
+             * @description Nilai berbobot. Sebelum ditetapkan hanya pratinjau (pembaca penuh); mahasiswa hanya melihatnya setelah ditetapkan.
+             */
+            nilai_semester?: number | null;
+            /** Format: int32 */
+            semester: number;
+            /** @description `dibuka`, `komponen_terisi`, `ditetapkan`, atau `terposting`. */
+            status: string;
+        };
         SkemaDto: {
             /** Format: uuid */
             id: string;
@@ -3147,6 +3706,23 @@ export interface components {
          * @enum {string}
          */
         StatusBerkas: "draf" | "diajukan" | "terverifikasi" | "eligible" | "matching" | "diterima_mitra" | "ditempatkan" | "la_lengkap" | "berjalan" | "intervensi" | "selesai" | "dinilai" | "direkognisi" | "ditutup" | "tidak_lolos" | "kedaluwarsa" | "mengundurkan_diri" | "dibatalkan";
+        /**
+         * @description Keadaan administrasi keuangan satu berkas. Lunas = semua komponen biaya program sudah ditagihkan DAN sudah lunas;
+         *     program tanpa komponen biaya berarti tidak ada yang harus dibayar.
+         */
+        StatusKeuangan: {
+            /**
+             * Format: int64
+             * @description Tagihan yang sudah terbit tetapi belum lunas.
+             */
+            belum_lunas: number;
+            /**
+             * Format: int64
+             * @description Komponen biaya program yang belum diterbitkan tagihannya untuk berkas ini.
+             */
+            belum_terbit: number;
+            lunas: boolean;
+        };
         /** @enum {string} */
         StatusLaporan: "belum_diunggah" | "diunggah" | "diperiksa_mentor" | "diterima_pembimbing" | "dikembalikan";
         StatusLayanan: {
@@ -3159,6 +3735,13 @@ export interface components {
             /** @description Nomor yang tersimpan, disamarkan (mis. `+62*******7890`); kosong bila belum diisi. */
             nomor_tersamar?: string | null;
         };
+        Syarat: {
+            /** @description Keadaan sekarang dan, bila belum terpenuhi, cara memperbaikinya. */
+            keterangan: string;
+            /** @description `penilaian_ditetapkan`, `lunas`, atau `sks_40`. */
+            kunci: string;
+            terpenuhi: boolean;
+        };
         SyaratEligibilitas: {
             /**
              * Format: double
@@ -3169,6 +3752,27 @@ export interface components {
             semester_minimum?: number | null;
             /** Format: int32 */
             sks_lulus_minimum?: number | null;
+        };
+        TagihanDto: {
+            aksi_tersedia: components["schemas"]["AksiTagihan"][];
+            /** Format: uuid */
+            berkas_id: string;
+            dilunasi_pada?: string | null;
+            diterbitkan_pada: string;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Rupiah penuh.
+             */
+            jumlah: number;
+            komponen: string;
+            mahasiswa: string;
+            nim: string;
+            /** @description `belum_lunas` atau `lunas`. */
+            status: string;
+            /** @description `konfirmasi` (Biro Keuangan) atau `impor` (sistem keuangan). */
+            sumber_lunas?: string | null;
         };
         /**
          * @description Tahap antrean Matching. Aksi M5 bersifat `hanya_modul` dan tidak muncul di Inbox, jadi tiap pihak menemukan
@@ -3281,6 +3885,20 @@ export interface components {
              */
             umur_hari: number;
         };
+        UsulSkor: {
+            /** @description Nama komponen persis seperti di rubrik. */
+            komponen: string;
+            /**
+             * Format: int32
+             * @description 1 atau 2.
+             */
+            semester: number;
+            /**
+             * Format: double
+             * @description Skor yang seharusnya, 0 sampai 100.
+             */
+            skor: number;
+        };
         VerifikasiOtp: {
             /** @description 6 digit dari email */
             kode: string;
@@ -3315,6 +3933,591 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    asesmen_daftar_berkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BerkasAsesmen"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_ajukan_koreksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyKoreksi"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KoreksiDto"];
+                };
+            };
+            /** @description Hanya Kaprodi prodi mahasiswa */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nilai belum terposting, atau masih ada koreksi yang diajukan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan atau perubahan skor tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_lihat_penilaian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPenilaian"];
+                };
+            };
+            /** @description Di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_isi_nilai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+                /** @description 1 atau 2 */
+                semester: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyNilai"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPenilaian"];
+                };
+            };
+            /** @description Bukan penilai komponen ini, atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Rubrik belum disusun, berkas belum berjalan, atau nilai sudah ditetapkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Semester, komponen, atau skor tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_lihat_rekognisi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailRekognisi"];
+                };
+            };
+            /** @description Di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_posting_rekognisi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailRekognisi"];
+                };
+            };
+            /** @description Hanya BAA */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum dinilai atau sudah direkognisi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nilai, administrasi keuangan, atau konversi SKS belum lengkap */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Ekspor ke SIAKAD gagal; tidak ada yang berubah */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_daftar_koreksi: {
+        parameters: {
+            query?: {
+                /** @description `diajukan`, `disetujui`, atau `ditolak`. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanKoreksi"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Status tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_detail_koreksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID koreksi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KoreksiDto"];
+                };
+            };
+            /** @description Di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Koreksi tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_aksi_koreksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID koreksi */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiKoreksi"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KoreksiDto"];
+                };
+            };
+            /** @description Hanya BAA, dan bukan orang yang mengajukan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Koreksi tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Koreksi sudah diputus */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Catatan penolakan kosong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pengiriman ke SIAKAD gagal; tidak ada yang berubah */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_daftar_penilaian: {
+        parameters: {
+            query?: {
+                /** @description `dibuka`, `komponen_terisi`, `ditetapkan`, atau `terposting`. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanPenilaian"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Status tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_aksi_penilaian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID penilaian */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiPenilaian"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPenilaian"];
+                };
+            };
+            /** @description Bukan Kaprodi prodi mahasiswa */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penilaian tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Komponen belum lengkap atau nilai sudah ditetapkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    asesmen_daftar_rekognisi: {
+        parameters: {
+            query?: {
+                /** @description `menunggu` (berkas dinilai, bawaan) atau `terposting`. */
+                tampil?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RingkasanRekognisi"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pilihan tampil tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     lihat_aturan: {
         parameters: {
             query?: never;
@@ -4750,6 +5953,291 @@ export interface operations {
             };
             /** @description Alasan tidak valid */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_per_berkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeuanganBerkas"];
+                };
+            };
+            /** @description Di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_daftar_komponen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID program */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KomponenBiayaDto"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_tambah_komponen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID program */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyKomponen"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KomponenBiayaDto"];
+                };
+            };
+            /** @description Hanya Biro Keuangan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nama komponen sudah ada pada program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nama atau jumlah tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_terbitkan_tagihan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID program */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilTerbit"];
+                };
+            };
+            /** @description Hanya Biro Keuangan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Program belum punya komponen biaya */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_daftar_tagihan: {
+        parameters: {
+            query?: {
+                program_id?: string;
+                /** @description `belum_lunas` atau `lunas`. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagihanDto"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Status tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_aksi_tagihan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID tagihan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiTagihan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagihanDto"];
+                };
+            };
+            /** @description Hanya Biro Keuangan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tagihan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tagihan sudah lunas */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

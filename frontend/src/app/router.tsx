@@ -18,6 +18,11 @@ import { HalamanLowongan } from "../features/mitra/HalamanLowongan";
 import { HalamanMitra } from "../features/mitra/HalamanMitra";
 import { HalamanAturan } from "../features/program/HalamanAturan";
 import { HalamanProgram } from "../features/program/HalamanProgram";
+import { HalamanAsesmen } from "../features/asesmen/HalamanAsesmen";
+import { HalamanDetailKoreksi } from "../features/asesmen/HalamanDetailKoreksi";
+import { HalamanKoreksi } from "../features/asesmen/HalamanKoreksi";
+import { HalamanNilaiBerkas } from "../features/asesmen/HalamanNilaiBerkas";
+import { HalamanRekognisi } from "../features/asesmen/HalamanRekognisi";
 import { HalamanAmbang } from "../features/monitoring/HalamanAmbang";
 import { HalamanDetailKasus } from "../features/monitoring/HalamanDetailKasus";
 import { HalamanDetailKunjungan } from "../features/monitoring/HalamanDetailKunjungan";
@@ -51,6 +56,11 @@ export const router = createBrowserRouter([
       { path: "/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu", element: <TinjauLogbook /> },
       { path: "/modul/pelaksanaan/tinjau/laporan/:berkasId/:laporanId", element: <TinjauLaporan /> },
       { path: "/modul/pelaksanaan/kehadiran/:berkasId", element: <HalamanKehadiran /> },
+      { path: "/modul/asesmen", element: <HalamanAsesmen /> },
+      { path: "/modul/asesmen/berkas/:id", element: <HalamanNilaiBerkas /> },
+      { path: "/modul/asesmen/rekognisi", element: <HalamanRekognisi /> },
+      { path: "/modul/asesmen/koreksi", element: <HalamanKoreksi /> },
+      { path: "/modul/asesmen/koreksi/:id", element: <HalamanDetailKoreksi /> },
       { path: "/modul/monitoring", element: <HalamanKasus /> },
       { path: "/modul/monitoring/kasus/:id", element: <HalamanDetailKasus /> },
       { path: "/modul/monitoring/kunjungan", element: <HalamanKunjungan /> },

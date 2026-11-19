@@ -44,6 +44,8 @@ pub enum GalatApi {
     Internal,
     DbTidakSiap,
     LayananTidakTersedia,
+    /// Sistem luar (mis. SIAKAD) gagal; pesan menjelaskan apa yang dapat diperbaiki tanpa membocorkan detail teknis.
+    LayananLuarGagal(String),
 }
 
 impl GalatApi {
@@ -67,7 +69,9 @@ impl GalatApi {
             }
             Self::TerlaluBanyakPermintaan => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
-            Self::DbTidakSiap | Self::LayananTidakTersedia => StatusCode::SERVICE_UNAVAILABLE,
+            Self::DbTidakSiap | Self::LayananTidakTersedia | Self::LayananLuarGagal(_) => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
         }
     }
 
@@ -94,13 +98,14 @@ impl GalatApi {
             Self::Internal => "kesalahan_server",
             Self::DbTidakSiap => "db_tidak_siap",
             Self::LayananTidakTersedia => "layanan_tidak_tersedia",
+            Self::LayananLuarGagal(_) => "layanan_luar_gagal",
         }
     }
 
     pub fn pesan(&self) -> String {
         match self {
             Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::SudahDihapus(p) | Self::Konflik(p)
-            | Self::DataTidakValid(p) | Self::UrutanTidakSah(p) | Self::AksiTidakTersedia(p) => p.clone(),
+            | Self::DataTidakValid(p) | Self::UrutanTidakSah(p) | Self::AksiTidakTersedia(p) | Self::LayananLuarGagal(p) => p.clone(),
             Self::PrasyaratBelumTerpenuhi(daftar) => format!(
                 "Syarat belum terpenuhi: {}. Lengkapi syarat tersebut lalu ajukan kembali.",
                 daftar.join("; ")

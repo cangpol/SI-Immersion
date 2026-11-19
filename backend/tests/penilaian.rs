@@ -727,3 +727,35 @@ async fn daftar_penilaian_menurut_cakupan(pool: PgPool) {
         assert_eq!(daftar_penilaian(&d, sesi, "").await.status, 403);
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn daftar_berkas_asesmen_menurut_peran(pool: PgPool) {
+    let d = dunia(pool).await;
+    lengkapi(&d, d.berkas, 90.0, 70.0).await;
+    let jumlah = |r: Respons| r.json().as_array().map_or(usize::MAX, Vec::len);
+    // Berkas draf tidak termasuk; dua berkas berjalan.
+    assert_eq!(jumlah(ambil_berkas(&d, &d.dosen).await), 2);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.dosen_lain).await), 0);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.mentor).await), 2);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.kaprodi).await), 2);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.kaprodi_lain).await), 0);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.mhs).await), 1);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.staf).await), 2);
+    assert_eq!(jumlah(ambil_berkas(&d, &d.baa).await), 2);
+    let r = ambil_berkas(&d, &d.mhs).await;
+    assert_eq!(r.json()[0]["semester_1"], "komponen_terisi");
+    assert_eq!(r.json()[0]["semester_2"], "belum_dimulai");
+    // Peran tanpa urusan asesmen ditolak.
+    let (_, keu) = pengguna_dengan_sesi(
+        &d.pool,
+        "keu@uji.test",
+        "kampus",
+        &[("biro_keuangan", None, None)],
+    )
+    .await;
+    assert_eq!(ambil_berkas(&d, &keu).await.status, 403);
+}
+
+async fn ambil_berkas(d: &Dunia, sesi: &Sesi) -> Respons {
+    panggil(&d.pool, "GET", "/api/asesmen/berkas", sesi, None).await
+}

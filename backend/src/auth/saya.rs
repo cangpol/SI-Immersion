@@ -30,7 +30,14 @@ pub struct Saya {
 fn menu_peran(peran: Peran) -> &'static [&'static str] {
     use Peran::*;
     match peran {
-        Mahasiswa => &["berkas", "pelaksanaan", "presensi", "monitoring", "outcome"],
+        Mahasiswa => &[
+            "asesmen",
+            "berkas",
+            "pelaksanaan",
+            "presensi",
+            "monitoring",
+            "outcome",
+        ],
         DosenPembimbing => &["berkas", "pelaksanaan", "monitoring", "asesmen"],
         Kaprodi => &[
             "berkas",
@@ -45,7 +52,9 @@ fn menu_peran(peran: Peran) -> &'static [&'static str] {
         PicMitra => &["mitra", "matching", "pelaksanaan"],
         MentorMitra => &["pelaksanaan", "presensi", "monitoring", "asesmen"],
         StafBiroImmersion => &[
+            "asesmen",
             "berkas",
+            "keuangan",
             "mitra",
             "program",
             "matching",
@@ -56,7 +65,9 @@ fn menu_peran(peran: Peran) -> &'static [&'static str] {
             "laporan",
         ],
         KepalaBiroImmersion => &[
+            "asesmen",
             "berkas",
+            "keuangan",
             "mitra",
             "program",
             "matching",
@@ -68,7 +79,7 @@ fn menu_peran(peran: Peran) -> &'static [&'static str] {
         BiroKerjaSama => &["mitra"],
         WrAkademik => &["program", "gate", "laporan"],
         Rektor => &["gate", "laporan"],
-        Baa => &["berkas", "asesmen", "laporan"],
+        Baa => &["berkas", "asesmen", "keuangan", "laporan"],
         BiroKeuangan => &["keuangan", "laporan"],
         BiroKemahasiswaan => &["berkas", "monitoring"],
         Lpm => &["outcome", "laporan"],
