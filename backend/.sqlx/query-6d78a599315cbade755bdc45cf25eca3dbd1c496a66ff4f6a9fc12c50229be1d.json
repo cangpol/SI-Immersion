@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pl.id, pl.berkas_id, m.nim, m.nama AS mahasiswa, pl.semester, pl.status::text AS \"status!\",\n                  pl.nilai_semester::float8 AS \"nilai_semester?\", pl.nilai_huruf\n           FROM penilaian pl\n           JOIN berkas_immersion b ON b.id = pl.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE ($1::text IS NULL OR pl.status::text = $1)\n             AND ($2::bool OR m.prodi_id = ANY($3))\n           ORDER BY pl.status_sejak, m.nim, pl.semester\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "semester",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "nilai_semester?",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "nilai_huruf",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "6d78a599315cbade755bdc45cf25eca3dbd1c496a66ff4f6a9fc12c50229be1d"
+}

@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (n.penilaian_id, n.komponen) n.penilaian_id, n.komponen, n.skor::float8 AS \"skor!\",\n                  n.versi, n.catatan, p.nama AS diisi_oleh,\n                  to_char(n.diisi_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diisi_pada!\"\n           FROM nilai_komponen n\n           JOIN penilaian pl ON pl.id = n.penilaian_id\n           JOIN pengguna p ON p.id = n.penilai_id\n           WHERE pl.berkas_id = $1\n           ORDER BY n.penilaian_id, n.komponen, n.versi DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "penilaian_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "komponen",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "skor!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "catatan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "diisi_oleh",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "diisi_pada!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "68e6138ff7e1b42cd2bc146ed8a88f2d59357390bca4db3a78a1f54f6d1fbcbb"
+}

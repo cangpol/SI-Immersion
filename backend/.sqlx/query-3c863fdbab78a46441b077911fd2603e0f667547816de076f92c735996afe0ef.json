@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.rubrik AS \"rubrik?\" FROM berkas_immersion b\n           JOIN program p ON p.id = b.program_id\n           JOIN aturan_skema a ON a.id = p.aturan_skema_id\n           WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rubrik?",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3c863fdbab78a46441b077911fd2603e0f667547816de076f92c735996afe0ef"
+}

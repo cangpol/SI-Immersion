@@ -33,12 +33,26 @@ pub struct JenisLaporan {
     pub frekuensi: Frekuensi,
 }
 
+/// Siapa yang mengisi skor komponen rubrik (M8). Satu komponen, satu penilai.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PenilaiKomponen {
+    /// Dosen Pembimbing berkas (bawaan, supaya aturan lama tetap sah).
+    #[default]
+    Dosen,
+    /// Mentor Mitra pada penempatan aktif.
+    Mentor,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct KomponenRubrik {
     pub nama: String,
     /// Persen. Seluruh komponen harus berjumlah 100.
     pub bobot: f64,
+    /// Pengisi skor komponen ini; bawaan Dosen Pembimbing.
+    #[serde(default)]
+    pub penilai: PenilaiKomponen,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
@@ -129,6 +143,7 @@ impl IsiAturan {
 
         if !self.rubrik.is_empty() {
             let mut jumlah = 0.0;
+            let mut nama_ada: Vec<String> = Vec::new();
             for k in &self.rubrik {
                 if !nama_sah(&k.nama) {
                     masalah.push("nama komponen rubrik wajib diisi (maksimal 100 karakter)".into());
@@ -139,6 +154,14 @@ impl IsiAturan {
                         k.nama
                     ));
                 }
+                let kunci = k.nama.trim().to_lowercase();
+                if nama_ada.contains(&kunci) {
+                    masalah.push(format!(
+                        "komponen rubrik \"{}\" muncul lebih dari sekali",
+                        k.nama
+                    ));
+                }
+                nama_ada.push(kunci);
                 jumlah += k.bobot;
             }
             if (jumlah - 100.0).abs() > 0.01 {
@@ -218,6 +241,7 @@ mod tes {
                 .map(|(n, b)| KomponenRubrik {
                     nama: (*n).into(),
                     bobot: *b,
+                    penilai: PenilaiKomponen::Dosen,
                 })
                 .collect(),
             ..Default::default()

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(MAX(versi), 0)::int + 1 AS \"v!\" FROM nilai_komponen WHERE penilaian_id = $1 AND komponen = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "v!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6950467a281e3f1aec7707843b071f0ca6e11c73901f0cdf3d62c80303c014b3"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE penilaian SET status = 'komponen_terisi', status_sejak = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77f540e1d498a3741156cc19f06bbdf6c54a03828a7555f1d20106055132c3ed"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT huruf AS \"huruf!\" FROM skala_nilai WHERE batas_min <= $1::float8::numeric ORDER BY batas_min DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "huruf!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0183cbd7ddcdab1c2bf1639381c036d343549c95798d61d4f511fb150369c19d"
+}

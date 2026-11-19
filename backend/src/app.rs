@@ -30,6 +30,7 @@ use crate::{
         dengan_pembatas, header_keamanan, konteks_permintaan, normalisasi_galat, X_REQUEST_ID,
     },
     modules::{
+        asesmen::{self, penilaian as pnl},
         berkas::{self, BodyAksi, RingkasanBerkas},
         gate::{
             self, keputusan as kep, konfigurasi as konf, paket as pak, sk as sk_gate, JenisGate,
@@ -204,6 +205,10 @@ impl Status {
         kjg::calon_petugas,
         prg::isi,
         prg::daftar,
+        pnl::lihat,
+        pnl::isi_nilai,
+        pnl::daftar,
+        pnl::aksi,
         kmp::tambah,
         kmp::daftar,
         tgh::terbitkan,
@@ -367,6 +372,13 @@ impl Status {
         prg::ProgressReportDto,
         prg::DaftarProgressReport,
         prg::BodyProgressReport,
+        pnl::AksiPenilaian,
+        pnl::KomponenNilai,
+        pnl::SemesterPenilaian,
+        pnl::DetailPenilaian,
+        pnl::BodyNilai,
+        pnl::BodyAksiPenilaian,
+        pnl::RingkasanPenilaian,
         kmp::KomponenBiayaDto,
         kmp::BodyKomponen,
         tgh::TagihanDto,
@@ -417,6 +429,7 @@ impl Status {
         aturan_skema::SyaratEligibilitas,
         aturan_skema::JenisLaporan,
         aturan_skema::KomponenRubrik,
+        aturan_skema::PenilaiKomponen,
         aturan_skema::Frekuensi,
         AksiTersedia,
         StatusBerkas,
@@ -454,6 +467,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(presensi::rute())
         .merge(monitoring::rute())
         .merge(keuangan::rute())
+        .merge(asesmen::rute())
         .merge(program::rute())
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))

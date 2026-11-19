@@ -1,3 +1,4 @@
+pub mod asesmen;
 pub mod berkas;
 pub mod gate;
 pub mod inbox;

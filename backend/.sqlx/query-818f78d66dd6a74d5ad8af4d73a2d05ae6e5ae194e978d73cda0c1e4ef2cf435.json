@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (komponen) komponen, skor::float8 AS \"skor!\" FROM nilai_komponen\n           WHERE penilaian_id = $1 ORDER BY komponen, versi DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "komponen",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "skor!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "818f78d66dd6a74d5ad8af4d73a2d05ae6e5ae194e978d73cda0c1e4ef2cf435"
+}

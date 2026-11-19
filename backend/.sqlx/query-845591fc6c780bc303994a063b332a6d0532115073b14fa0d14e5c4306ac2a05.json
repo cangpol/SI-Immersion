@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE penilaian SET status = 'ditetapkan', nilai_semester = $2::float8::numeric, nilai_huruf = $3,\n                ditetapkan_oleh = $4, ditetapkan_pada = now(), status_sejak = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "845591fc6c780bc303994a063b332a6d0532115073b14fa0d14e5c4306ac2a05"
+}
