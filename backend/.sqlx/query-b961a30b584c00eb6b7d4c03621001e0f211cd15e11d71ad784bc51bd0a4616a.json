@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, (status_sejak AT TIME ZONE 'Asia/Jakarta')::date AS \"sejak!\",\n                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS \"hari_ini!\"\n           FROM kasus WHERE status IN ('dibuka', 'ditriase') AND tingkat = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "sejak!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "hari_ini!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "b961a30b584c00eb6b7d4c03621001e0f211cd15e11d71ad784bc51bd0a4616a"
+}

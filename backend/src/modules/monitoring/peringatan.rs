@@ -264,6 +264,25 @@ pub enum JenisPeringatan {
     KehadiranRendah,
 }
 
+impl JenisPeringatan {
+    /// Nama yang sama dengan nilai JSON dan kolom `peringatan_tercatat.jenis`.
+    pub fn sebagai_str(self) -> &'static str {
+        match self {
+            Self::LogbookTelat => "logbook_telat",
+            Self::NilaiFormatifRendah => "nilai_formatif_rendah",
+            Self::KehadiranRendah => "kehadiran_rendah",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::LogbookTelat => "logbook telat",
+            Self::NilaiFormatifRendah => "nilai formatif rendah",
+            Self::KehadiranRendah => "kehadiran rendah",
+        }
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct PeringatanDto {
     pub berkas_id: Uuid,
@@ -384,6 +403,29 @@ pub async fn peringatan(
             _ => None,
         })
         .collect();
+    Ok(Json(
+        hitung(
+            &status.db,
+            q.berkas_id,
+            semua,
+            pengguna.id,
+            &prodi_kaprodi,
+            1000,
+        )
+        .await?,
+    ))
+}
+
+/// Menghitung peringatan yang berlaku sekarang. Dipakai endpoint (disaring menurut peran) dan pembangkit (semua berkas).
+/// `semua` = tanpa penyaringan peran; selain itu hanya berkas bimbingan `pengguna_id` atau prodi dalam `prodi`.
+pub(crate) async fn hitung(
+    db: &sqlx::PgPool,
+    berkas_id: Option<Uuid>,
+    semua: bool,
+    pengguna_id: Uuid,
+    prodi: &[Uuid],
+    batas: i64,
+) -> Result<Vec<PeringatanDto>, sqlx::Error> {
     let kandidat = sqlx::query_as!(
         Kandidat,
         r#"SELECT b.id AS berkas_id, m.nama AS mahasiswa, m.nim, pr.nama AS prodi,
@@ -420,15 +462,16 @@ pub async fn peringatan(
              AND ($1::uuid IS NULL OR b.id = $1)
              AND ($2::bool OR d.pengguna_id = $3 OR m.prodi_id = ANY($4))
            ORDER BY m.nama, b.id
-           LIMIT 1000"#,
-        q.berkas_id,
+           LIMIT $5"#,
+        berkas_id,
         semua,
-        pengguna.id,
-        &prodi_kaprodi
+        pengguna_id,
+        prodi,
+        batas
     )
-    .fetch_all(&status.db)
+    .fetch_all(db)
     .await?;
-    Ok(Json(kandidat.iter().flat_map(periksa).collect()))
+    Ok(kandidat.iter().flat_map(periksa).collect())
 }
 
 #[cfg(test)]

@@ -363,13 +363,13 @@ fn boleh_lihat(pengguna: &Pengguna, k: &BarisKasus, objek: &ObjekBerkas) -> bool
         || objek.dosen_pembimbing_pengguna_id == Some(pengguna.id)
 }
 
-pub(super) fn kunci_unik(e: &sqlx::Error) -> bool {
+pub(crate) fn kunci_unik(e: &sqlx::Error) -> bool {
     e.as_database_error()
         .is_some_and(|d| d.is_unique_violation())
 }
 
 /// Satu baris `riwayat_status` untuk entitas modul ini (kasus, kunjungan).
-pub(super) struct CatatRiwayat<'a> {
+pub(crate) struct CatatRiwayat<'a> {
     pub entitas: &'a str,
     pub id: Uuid,
     pub dari: Option<&'a str>,
@@ -380,7 +380,7 @@ pub(super) struct CatatRiwayat<'a> {
     pub alasan: Option<&'a str>,
 }
 
-pub(super) async fn catat_riwayat(
+pub(crate) async fn catat_riwayat(
     tx: &mut PgConnection,
     r: CatatRiwayat<'_>,
 ) -> Result<(), sqlx::Error> {
@@ -428,7 +428,7 @@ async fn riwayat(
     .await
 }
 
-pub(super) async fn notifikasi_peran(
+pub(crate) async fn notifikasi_peran(
     tx: &mut PgConnection,
     berkas_id: impl Into<Option<Uuid>>,
     jenis: &str,
@@ -448,7 +448,7 @@ pub(super) async fn notifikasi_peran(
     Ok(())
 }
 
-pub(super) async fn notifikasi_orang(
+pub(crate) async fn notifikasi_orang(
     tx: &mut PgConnection,
     berkas_id: impl Into<Option<Uuid>>,
     jenis: &str,
@@ -468,7 +468,7 @@ pub(super) async fn notifikasi_orang(
     Ok(())
 }
 
-pub(super) fn teks_wajib(nilai: &str, nama: &str, maks: usize) -> Result<String, GalatApi> {
+pub(crate) fn teks_wajib(nilai: &str, nama: &str, maks: usize) -> Result<String, GalatApi> {
     let t = nilai.trim();
     if t.is_empty() || t.chars().count() > maks {
         return Err(GalatApi::DataTidakValid(format!(

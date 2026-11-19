@@ -2,6 +2,7 @@
 //! (baris dikunci `FOR UPDATE SKIP LOCKED`); pelakunya "sistem" (pelaku_id kosong) di riwayat dan audit.
 
 pub mod notifikasi;
+pub mod pengingat;
 pub mod presensi;
 pub mod siakad;
 

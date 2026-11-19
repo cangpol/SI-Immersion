@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.jenis AS \"jenis!\", t.id AS \"id!\", t.berkas_id AS \"berkas_id!\", t.giliran_mentor AS \"giliran_mentor!\",\n                  t.judul AS \"judul!\", m.nama AS mahasiswa,\n                  FLOOR(EXTRACT(EPOCH FROM (now() - t.status_sejak)) / 86400)::int AS \"umur_hari!\",\n                  EXTRACT(EPOCH FROM t.status_sejak)::bigint AS \"epoch!\"\n           FROM (\n               SELECT 'logbook'::text AS jenis, l.id, l.berkas_id, (l.status = 'diajukan') AS giliran_mentor,\n                      ('Logbook minggu ' || to_char(l.minggu_mulai, 'YYYY-MM-DD'))::text AS judul, l.status_sejak\n               FROM logbook l WHERE l.status IN ('diajukan', 'dikonfirmasi_mentor')\n               UNION ALL\n               SELECT 'laporan'::text, r.id, r.berkas_id, (r.status = 'diunggah'),\n                      ('Laporan ' || r.jenis || ' ' || r.nomor::text)::text, r.status_sejak\n               FROM laporan r WHERE r.status IN ('diunggah', 'diperiksa_mentor')\n           ) t\n           JOIN berkas_immersion b ON b.id = t.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE b.status IN ('berjalan', 'intervensi') AND t.status_sejak <= now() - make_interval(days => $1)\n           ORDER BY t.status_sejak",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "berkas_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "giliran_mentor!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "judul!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "umur_hari!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "epoch!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "461dd36b31a222168d891941fb416e7cf6cdd15fca74fe746bc9d2b3723fb1a4"
+}

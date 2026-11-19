@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.berkas_id, t.jenis, t.dieskalasi_pada IS NOT NULL AS \"sudah_eskalasi!\",\n                  (t.sejak AT TIME ZONE 'Asia/Jakarta')::date AS \"sejak_wib!\",\n                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS \"hari_ini!\",\n                  m.nama AS mahasiswa, m.nim\n           FROM peringatan_tercatat t\n           JOIN berkas_immersion b ON b.id = t.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE t.selesai_pada IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "jenis",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "sudah_eskalasi!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "sejak_wib!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 5,
+        "name": "hari_ini!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 6,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "nim",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "a8b36af8ce1e14371899bbf3dae60056c3c5051a7ba540e0d55c07f24d11e7e1"
+}

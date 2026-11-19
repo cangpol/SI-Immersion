@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE peringatan_tercatat SET selesai_pada = now() WHERE id = $1 AND selesai_pada IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "adffe9c27cf2351cd547d0ce751e504467102c557193bc8ea5ddbc19a627f0da"
+}

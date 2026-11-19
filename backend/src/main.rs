@@ -73,6 +73,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         std::time::Duration::from_secs(30),
     );
+    // Pembangkit pengingat dan eskalasi (logbook Senin 12.00 WIB, tenggat pemeriksa, peringatan dini, kasus tanpa
+    // respons), tiap 5 menit. Idempoten: kunci dedup mencegah pesan atau kasus ganda walau banyak instance.
+    immersion_backend::jobs::pengingat::jalankan_berkala(
+        status.db.clone(),
+        std::time::Duration::from_secs(300),
+    );
     let router = bangun_router(status);
     let listener = TcpListener::bind(konfig.alamat_bind).await?;
     tracing::info!(alamat = %konfig.alamat_bind, "server berjalan");

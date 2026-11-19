@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE peringatan_tercatat SET dieskalasi_pada = now()\n                 WHERE id = $1 AND dieskalasi_pada IS NULL AND selesai_pada IS NULL RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c78ba3c92622973ef8dab2418125127bea0dab185f02010306f794bd671791d7"
+}

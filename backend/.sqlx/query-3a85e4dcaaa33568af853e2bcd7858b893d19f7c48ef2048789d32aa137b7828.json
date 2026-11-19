@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, kunci_dedup)\n                     VALUES ('peringatan_dini_eskalasi', $1, 'kepala_biro_immersion', $2, $3)\n                     ON CONFLICT (kunci_dedup) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3a85e4dcaaa33568af853e2bcd7858b893d19f7c48ef2048789d32aa137b7828"
+}

@@ -231,7 +231,7 @@ fn tidak_ada() -> GalatApi {
     GalatApi::TidakDitemukan("Kunjungan tidak ditemukan. Muat ulang daftar kunjungan.".into())
 }
 
-fn tanggal_indonesia(t: NaiveDate) -> String {
+pub fn tanggal_indonesia(t: NaiveDate) -> String {
     const BULAN: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
     ];

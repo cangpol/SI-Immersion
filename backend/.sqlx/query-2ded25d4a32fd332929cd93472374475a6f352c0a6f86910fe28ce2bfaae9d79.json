@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id AS berkas_id, m.nama AS mahasiswa, m.nim, pr.nama AS prodi,\n                  pe.tanggal_mulai AS mulai,\n                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS \"hari_ini!\",\n                  la.jadwal_kerja AS \"jadwal?: serde_json::Value\",\n                  (SELECT count(*) FROM generate_series(\n                        date_trunc('week', pe.tanggal_mulai::timestamp)::date,\n                        LEAST(date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta')::date,\n                              COALESCE(pe.tanggal_selesai, 'infinity'::date)),\n                        interval '7 days') AS w(senin)\n                    WHERE ((w.senin::date + 8)::timestamp AT TIME ZONE 'Asia/Jakarta' - interval '1 second') < now()\n                      AND NOT EXISTS (SELECT 1 FROM logbook l\n                                       WHERE l.penempatan_id = pe.id AND l.minggu_mulai = w.senin::date\n                                         AND l.status <> 'draf')) AS \"logbook_belum!\",\n                  (SELECT r.nilai_formatif FROM progress_report r WHERE r.penempatan_id = pe.id\n                    ORDER BY r.bulan DESC, r.versi DESC LIMIT 1) AS \"nilai_formatif?\",\n                  COALESCE((SELECT array_agg(DISTINCT p.tanggal) FROM presensi p\n                             WHERE p.penempatan_id = pe.id AND p.jenis = 'masuk'\n                               AND p.konfirmasi IN ('tidak_perlu', 'dikonfirmasi')), '{}') AS \"hadir!: Vec<NaiveDate>\",\n                  COALESCE((SELECT array_agg(DISTINCT i.tanggal) FROM izin_presensi i\n                             WHERE i.penempatan_id = pe.id AND i.jenis IN ('sakit', 'izin')\n                               AND i.status = 'disetujui'), '{}') AS \"dikecualikan!: Vec<NaiveDate>\",\n                  a.logbook_telat_maks AS \"ambang_logbook?\", a.nilai_formatif_min AS \"ambang_nilai?\",\n                  a.kehadiran_min_persen AS \"ambang_kehadiran?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN learning_agreement la ON la.penempatan_id = pe.id AND la.status = 'berlaku'\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           LEFT JOIN ambang_peringatan a ON a.periode_id = b.periode_id\n           WHERE b.status IN ('berjalan', 'intervensi')\n             AND ($1::uuid IS NULL OR b.id = $1)\n             AND ($2::bool OR d.pengguna_id = $3 OR m.prodi_id = ANY($4))\n           ORDER BY m.nama, b.id\n           LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "prodi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "mulai",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 5,
+        "name": "hari_ini!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 6,
+        "name": "jadwal?: serde_json::Value",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "logbook_belum!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "nilai_formatif?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 9,
+        "name": "hadir!: Vec<NaiveDate>",
+        "type_info": "DateArray"
+      },
+      {
+        "ordinal": 10,
+        "name": "dikecualikan!: Vec<NaiveDate>",
+        "type_info": "DateArray"
+      },
+      {
+        "ordinal": 11,
+        "name": "ambang_logbook?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "ambang_nilai?",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "ambang_kehadiran?",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Uuid",
+        "UuidArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2ded25d4a32fd332929cd93472374475a6f352c0a6f86910fe28ce2bfaae9d79"
+}
