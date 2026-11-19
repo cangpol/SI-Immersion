@@ -36,6 +36,7 @@ use crate::{
         },
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
+        keuangan::{self, komponen as kmp, tagihan as tgh},
         matching::{
             self, kandidat as kan, la as lear, penempatan as pen, preferensi as pref,
             rekomendasi as rek,
@@ -203,6 +204,12 @@ impl Status {
         kjg::calon_petugas,
         prg::isi,
         prg::daftar,
+        kmp::tambah,
+        kmp::daftar,
+        tgh::terbitkan,
+        tgh::daftar,
+        tgh::aksi,
+        tgh::per_berkas,
         prn::ambang,
         prn::atur_ambang,
         prn::peringatan,
@@ -360,6 +367,14 @@ impl Status {
         prg::ProgressReportDto,
         prg::DaftarProgressReport,
         prg::BodyProgressReport,
+        kmp::KomponenBiayaDto,
+        kmp::BodyKomponen,
+        tgh::TagihanDto,
+        tgh::AksiTagihan,
+        tgh::StatusKeuangan,
+        tgh::KeuanganBerkas,
+        tgh::HasilTerbit,
+        tgh::BodyAksiTagihan,
         prn::AmbangDto,
         prn::BodyAmbang,
         prn::JenisPeringatan,
@@ -438,6 +453,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(pelaksanaan::rute())
         .merge(presensi::rute())
         .merge(monitoring::rute())
+        .merge(keuangan::rute())
         .merge(program::rute())
         .merge(mitra::rute())
         .route("/api/docs/openapi.json", get(openapi))

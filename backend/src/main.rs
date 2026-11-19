@@ -50,6 +50,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
+    // Impor status pembayaran dari sistem keuangan harian, hanya bila folder CSV dikonfigurasi. Memakai role aplikasi:
+    // yang ditulis hanyalah pelunasan tagihan, lewat fungsi yang sama dengan konfirmasi Biro Keuangan.
+    if let Some(folder) = konfig.keuangan_csv_dir.clone() {
+        immersion_backend::jobs::keuangan::jalankan_berkala(
+            db.clone(),
+            immersion_backend::jobs::keuangan::SumberCsv { folder },
+            std::time::Duration::from_secs(24 * 3600),
+        );
+    }
+
     let status = Status::baru(db, konfig.clone());
     // Penghapusan foto presensi dan bukti izin yang melewati masa simpan: sekali saat mulai, lalu tiap 6 jam.
     immersion_backend::jobs::presensi::jalankan_berkala(

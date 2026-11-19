@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE tagihan SET status = 'lunas', dilunasi_pada = now(), dilunasi_oleh = $2, sumber_lunas = $3\n         WHERE id = $1 AND status = 'belum_lunas'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6452cb1fad9c575a93cd4e34903b1f27c9377ad3620f83984ad4cc76cd06692b"
+}

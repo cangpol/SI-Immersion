@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.berkas_id, m.nim, m.nama AS mahasiswa, k.nama AS komponen,\n                  t.jumlah::bigint AS \"jumlah!\", t.status::text AS \"status!\",\n                  to_char(t.diterbitkan_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diterbitkan_pada!\",\n                  to_char(t.dilunasi_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"dilunasi_pada?\",\n                  t.sumber_lunas\n           FROM tagihan t\n           JOIN komponen_biaya k ON k.id = t.komponen_id\n           JOIN berkas_immersion b ON b.id = t.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE ($1::uuid IS NULL OR k.program_id = $1)\n             AND ($2::text IS NULL OR t.status::text = $2)\n           ORDER BY t.status DESC, t.diterbitkan_pada, m.nim\n           LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "komponen",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "jumlah!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "diterbitkan_pada!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "dilunasi_pada?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "sumber_lunas",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "2f6e4b4dcd1394e2d3a127e22975f2ddecf55f51c661e43337e23cabb74b6f45"
+}

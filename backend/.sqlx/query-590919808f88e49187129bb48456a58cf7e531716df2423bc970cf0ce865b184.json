@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.berkas_id, m.nim, m.nama AS mahasiswa, k.nama AS komponen,\n                  t.jumlah::bigint AS \"jumlah!\", t.status::text AS \"status!\",\n                  to_char(t.diterbitkan_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diterbitkan_pada!\",\n                  to_char(t.dilunasi_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"dilunasi_pada?\",\n                  t.sumber_lunas\n           FROM tagihan t\n           JOIN komponen_biaya k ON k.id = t.komponen_id\n           JOIN berkas_immersion b ON b.id = t.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE t.berkas_id = $1 ORDER BY k.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "komponen",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "jumlah!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "diterbitkan_pada!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "dilunasi_pada?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "sumber_lunas",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "590919808f88e49187129bb48456a58cf7e531716df2423bc970cf0ce865b184"
+}

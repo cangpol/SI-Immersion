@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tagihan (berkas_id, komponen_id, jumlah, diterbitkan_oleh)\n         SELECT b.id, k.id, k.jumlah, $2\n         FROM berkas_immersion b JOIN komponen_biaya k ON k.program_id = b.program_id\n         WHERE b.program_id = $1 AND b.status::text = ANY($3)\n         ON CONFLICT (berkas_id, komponen_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8afd22e0cf948a35c35e168f26775f6d064db2692135284a1274ab2863e32aef"
+}

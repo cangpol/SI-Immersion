@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n             (SELECT count(*) FROM komponen_biaya k\n               WHERE k.program_id = b.program_id\n                 AND NOT EXISTS (SELECT 1 FROM tagihan t WHERE t.berkas_id = b.id AND t.komponen_id = k.id)) AS \"belum_terbit!\",\n             (SELECT count(*) FROM tagihan t WHERE t.berkas_id = b.id AND t.status = 'belum_lunas') AS \"belum_lunas!\"\n           FROM berkas_immersion b WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "belum_terbit!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "belum_lunas!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "43ca2d26739f6bf84f005ada6b14cec4a51715c2edb7171f2da74731e94c494a"
+}
