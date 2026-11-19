@@ -1,26 +1,36 @@
 import { CircleCheck, Hourglass, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAntrean, type TugasPemeriksa } from "../../api/pelaksanaan";
-import { kelasButton } from "../../components/ui/Button";
+import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardBody } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Lencana } from "../../components/ui/Lencana";
 import { formatTanggal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
+import { DialogBukaKasus } from "../monitoring/DialogBukaKasus";
 import { LencanaTerlambat } from "./lencana";
 
 const TAHAP_PRESENSI = { label: "Lewat tenggat 3 hari kerja", nada: "peringatan" } as const;
 
-const TAHAP: Record<string, { label: string; nada: "peringatan" | "bahaya" } | undefined> = {
-  normal: undefined,
-  lewat_tenggat: { label: "Lewat tenggat 7 hari", nada: "peringatan" },
-  eskalasi_pic: { label: "Eskalasi ke PIC Mitra", nada: "bahaya" },
-  kasus_biro: { label: "Kasus ke Staf Biro", nada: "bahaya" },
-};
+/** Eskalasi hari ke-10 ke PIC Mitra bila giliran Mentor, ke Kaprodi bila giliran Dosen; hari ke-14 membuka kasus otomatis. */
+function tahapTugas(t: TugasPemeriksa): { label: string; nada: "peringatan" | "bahaya" } | undefined {
+  switch (t.tahap) {
+    case "lewat_tenggat":
+      return { label: "Lewat tenggat 7 hari", nada: "peringatan" };
+    case "eskalasi_pic":
+      return { label: t.sebagai === "mentor_mitra" ? "Eskalasi ke PIC Mitra" : "Eskalasi ke Kaprodi", nada: "bahaya" };
+    case "kasus_biro":
+      return { label: "Kasus otomatis untuk Staf Biro", nada: "bahaya" };
+    default:
+      return undefined;
+  }
+}
 
 const kehadiran = (t: TugasPemeriksa) => t.jenis === "presensi" || t.jenis === "izin";
 
 function alamatTinjau(t: TugasPemeriksa): string {
+  if (t.jenis === "progress_report") return `/modul/monitoring/progress-report/${t.berkas_id}`;
   if (kehadiran(t)) return `/modul/pelaksanaan/kehadiran/${t.berkas_id}?bulan=${t.periode_mulai.slice(0, 7)}`;
   return t.jenis === "laporan"
     ? `/modul/pelaksanaan/tinjau/laporan/${t.berkas_id}/${t.id}`
@@ -28,13 +38,15 @@ function alamatTinjau(t: TugasPemeriksa): string {
 }
 
 function periode(t: TugasPemeriksa): string {
+  if (t.jenis === "progress_report") return `bulan ${t.periode_mulai.slice(0, 7)}`;
   if (kehadiran(t)) return formatTanggal(t.periode_mulai);
   return t.periode_selesai ? `${formatTanggal(t.periode_mulai)} sampai ${formatTanggal(t.periode_selesai)}` : `mulai ${formatTanggal(t.periode_mulai)}`;
 }
 
 function KartuTugas({ t }: { t: TugasPemeriksa }) {
-  const tahap = kehadiran(t) ? (t.tahap === "normal" ? undefined : TAHAP_PRESENSI) : TAHAP[t.tahap];
-  const judul = t.jenis === "laporan" ? `${t.judul} #${t.nomor ?? 1}` : kehadiran(t) ? t.judul : "Logbook";
+  const tahap = kehadiran(t) ? (t.tahap === "normal" ? undefined : TAHAP_PRESENSI) : tahapTugas(t);
+  const [kasus, setKasus] = useState(false);
+  const judul = t.jenis === "laporan" ? `${t.judul} #${t.nomor ?? 1}` : kehadiran(t) || t.jenis === "progress_report" ? t.judul : "Logbook";
   return (
     <li>
       <Card className="flex flex-col gap-3 p-4">
@@ -60,9 +72,15 @@ function KartuTugas({ t }: { t: TugasPemeriksa }) {
           </div>
         </div>
         <p className="text-sm text-text-muted">{t.umur_hari === 0 ? "Masuk hari ini" : `Menunggu ${t.umur_hari} hari`}</p>
-        <Link to={alamatTinjau(t)} aria-label={`Tinjau ${judul} ${t.mahasiswa}`} className={kelasButton("primary", "w-full sm:w-auto sm:self-start")}>
-          Tinjau
-        </Link>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Link to={alamatTinjau(t)} aria-label={`${t.jenis === "progress_report" ? "Isi" : "Tinjau"} ${judul} ${t.mahasiswa}`} className={kelasButton("primary", "w-full sm:w-auto")}>
+            {t.jenis === "progress_report" ? "Isi progress report" : "Tinjau"}
+          </Link>
+          <Button varian="outline" className="w-full sm:w-auto" aria-label={`Laporkan masalah ${t.mahasiswa}`} onClick={() => setKasus(true)}>
+            Laporkan masalah
+          </Button>
+        </div>
+        {kasus && <DialogBukaKasus berkasId={t.berkas_id} mahasiswa={t.mahasiswa} onTutup={() => setKasus(false)} />}
       </Card>
     </li>
   );

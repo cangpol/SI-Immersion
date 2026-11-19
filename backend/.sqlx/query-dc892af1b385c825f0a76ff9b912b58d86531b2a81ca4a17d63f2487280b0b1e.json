@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)\n                 SELECT 'peringatan_dini', b.id, d.pengguna_id, $2, '/modul/monitoring/peringatan', $3\n                 FROM berkas_immersion b JOIN dosen d ON d.id = b.dosen_pembimbing_id\n                 WHERE b.id = $1 AND d.pengguna_id IS NOT NULL ON CONFLICT (kunci_dedup) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc892af1b385c825f0a76ff9b912b58d86531b2a81ca4a17d63f2487280b0b1e"
+}

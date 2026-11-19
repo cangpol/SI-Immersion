@@ -1,9 +1,10 @@
 //! Antrean pemeriksa logbook, laporan, absen di luar titik, dan izin presensi: SATU antrean untuk Mentor dan Dosen
 //! (absen dan izin hanya untuk Mentor, dengan tenggat 3 hari kerja). DITURUNKAN saat dibaca dari status,
 //! penempatan aktif (Mentor), dan dosen berkas, bukan disalin ke tabel antrean: bila PIC mengganti Mentor di modul
-//! Mitra, antreannya ikut pindah tanpa kode tambahan, dan begitu status berpindah tugasnya hilang sendiri. Eskalasi hari
-//! ke-10 dan ke-14 hanya ditampilkan di sini; pekerja yang bertindak (PIC Mitra dan kasus otomatis ke Staf Biro)
-//! dikerjakan di Prompt 13.
+//! Mitra, antreannya ikut pindah tanpa kode tambahan, dan begitu status berpindah tugasnya hilang sendiri. Tahap
+//! eskalasi hari ke-10 dan ke-14 hanya ditampilkan di sini; yang bertindak adalah pembangkit di `jobs/pengingat.rs`
+//! (pemberitahuan ke PIC Mitra atau Kaprodi, lalu kasus otomatis). Tugas `progress_report` (bulan yang sudah lewat tanpa
+//! laporan) ikut diturunkan di sini.
 
 use axum::{extract::State, Json};
 use serde::Serialize;
@@ -30,9 +31,11 @@ pub enum TahapTenggat {
     Normal,
     /// Lewat 7 hari.
     LewatTenggat,
-    /// Hari ke-10 atau lebih: PIC Mitra akan diberi tahu (pekerjanya menyusul).
+    /// Hari ke-10 atau lebih: pemberitahuan eskalasi dikirim pembangkit (PIC Mitra bila giliran Mentor, Kaprodi bila
+    /// giliran Dosen Pembimbing).
     EskalasiPic,
-    /// Hari ke-14 atau lebih: kasus otomatis ke Staf Biro (pekerjanya menyusul).
+    /// Hari ke-14 atau lebih: kasus otomatis dibuka untuk Staf Biro (jenis `mitra` untuk giliran Mentor, `akademik` untuk
+    /// giliran Dosen).
     KasusBiro,
 }
 

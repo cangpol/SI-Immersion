@@ -1530,6 +1530,7 @@ async fn hanya_mentor_penempatan_mengisi_progress_report_dan_koreksi_menjadi_ver
     assert_eq!(laporan.len(), 1);
     assert_eq!(laporan[0]["nilai_formatif"], 65);
     assert_eq!(laporan[0]["versi"], 2);
+    assert_eq!(r.json()["bulan_berjalan"], ini);
     assert_eq!(r.json()["boleh_mengisi"], true);
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM progress_report")
         .fetch_one(&d.pool)
@@ -2286,4 +2287,134 @@ async fn hanya_berkas_berjalan_atau_intervensi_dinilai(pool: PgPool) {
         peringatan(&d, &d.staf).await.is_empty(),
         "berkas yang sudah selesai tidak dinilai lagi"
     );
+}
+
+// ===============================================================================================================
+// Irisan F: calon petugas, tautan dalam pada notifikasi, dan menu mahasiswa
+
+#[sqlx::test(migrations = "./migrations")]
+async fn calon_petugas_hanya_staf_dan_dosen_berkas_dan_hanya_untuk_staf(pool: PgPool) {
+    let d = dunia(pool).await;
+    let tanpa_berkas = panggil(
+        &d.pool,
+        "GET",
+        "/api/monitoring/kunjungan/calon-petugas",
+        &d.staf,
+        None,
+    )
+    .await;
+    assert_eq!(tanpa_berkas.status, 200, "{:?}", tanpa_berkas.json());
+    let peran: Vec<String> = tanpa_berkas
+        .json()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["peran"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(peran, ["staf_biro_immersion"]);
+
+    let url = format!(
+        "/api/monitoring/kunjungan/calon-petugas?berkas_id={}",
+        d.berkas
+    );
+    let r = panggil(&d.pool, "GET", &url, &d.staf, None).await;
+    let calon = r.json().as_array().unwrap().clone();
+    assert_eq!(calon.len(), 2);
+    assert!(calon
+        .iter()
+        .any(|c| c["peran"] == "dosen_pembimbing" && c["nama"] == "dosen@uji.test"));
+    // Setiap calon lolos validasi penjadwalan (daftar tidak memuat orang yang akan ditolak).
+    for c in &calon {
+        let r = jadwalkan(
+            &d,
+            &d.staf,
+            json!({ "berkas_id": d.berkas, "tanggal": hari(&d, 2).await, "petugas_id": c["id"], "tujuan": "Uji" }),
+        )
+        .await;
+        assert_eq!(r.status, 201, "{:?}", r.json());
+    }
+    for sesi in [&d.kepala, &d.dosen, &d.kaprodi, &d.mhs, &d.mentor, &d.pic] {
+        assert_eq!(panggil(&d.pool, "GET", &url, sesi, None).await.status, 403);
+    }
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!(
+            "/api/monitoring/kunjungan/calon-petugas?berkas_id={}",
+            Uuid::new_v4()
+        ),
+        &d.staf,
+        None,
+    )
+    .await;
+    assert_eq!(r.status, 404);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn notifikasi_kasus_dan_kunjungan_membawa_tautan_ke_halamannya(pool: PgPool) {
+    let d = dunia(pool).await;
+    let kasus = kasus_dibuka(&d, "akademik").await;
+    assert_eq!(
+        aksi(&d, &d.staf, &kasus, triase(d.kaprodi_id)).await.status,
+        200
+    );
+    assert_eq!(
+        aksi(
+            &d,
+            &d.staf,
+            &kasus,
+            json!({ "aksi": "eskalasi", "alasan": "Perlu perhatian." })
+        )
+        .await
+        .status,
+        200
+    );
+    let kunjungan = kunjungan_berkas(&d, 2).await;
+    assert_eq!(
+        aksi_kunjungan(
+            &d,
+            &d.staf,
+            &kunjungan,
+            json!({ "aksi": "batalkan", "alasan": "Mitra audit." })
+        )
+        .await
+        .status,
+        200
+    );
+    let tautan: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT jenis, tautan FROM antrean_notifikasi WHERE jenis LIKE 'kasus_%' OR jenis LIKE 'kunjungan_%' ORDER BY id",
+    )
+    .fetch_all(&d.pool)
+    .await
+    .unwrap();
+    assert!(tautan.len() >= 5, "{tautan:?}");
+    for (jenis, t) in tautan {
+        let t = t.unwrap_or_else(|| panic!("{jenis} tanpa tautan"));
+        let sasaran = if jenis.starts_with("kasus_") {
+            format!("/modul/monitoring/kasus/{kasus}")
+        } else {
+            format!("/modul/monitoring/kunjungan/{kunjungan}")
+        };
+        assert_eq!(t, sasaran, "{jenis}");
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn menu_mahasiswa_memuat_monitoring_agar_dapat_melaporkan_masalah(pool: PgPool) {
+    let d = dunia(pool).await;
+    let r = panggil(&d.pool, "GET", "/api/saya", &d.mhs, None).await;
+    let menu: Vec<String> = r.json()["menu"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m.as_str().unwrap().to_string())
+        .collect();
+    assert!(menu.contains(&"monitoring".to_string()), "{menu:?}");
+    // PIC Mitra tetap tanpa menu monitoring.
+    let r = panggil(&d.pool, "GET", "/api/saya", &d.pic, None).await;
+    assert!(!r.json()["menu"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|m| m == "monitoring"));
 }

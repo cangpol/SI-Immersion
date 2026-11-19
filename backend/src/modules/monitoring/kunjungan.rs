@@ -53,6 +53,10 @@ pub fn rute_unggah(percaya_proxy: bool) -> Router<Status> {
 pub fn rute() -> Router<Status> {
     Router::new()
         .route("/api/monitoring/kunjungan", post(jadwalkan).get(daftar))
+        .route(
+            "/api/monitoring/kunjungan/calon-petugas",
+            get(calon_petugas),
+        )
         .route("/api/monitoring/kunjungan/{id}", get(detail))
         .route("/api/monitoring/kunjungan/{id}/aksi", post(aksi))
         .route(
@@ -418,6 +422,7 @@ pub async fn jadwalkan(
                 "Kunjungan dijadwalkan pada {}: {tujuan}",
                 tanggal_indonesia(tanggal)
             ),
+            &format!("/modul/monitoring/kunjungan/{id}"),
         )
         .await?;
     }
@@ -599,6 +604,7 @@ pub async fn aksi(
                     tanggal_indonesia(k.tanggal),
                     k.tujuan
                 ),
+                &format!("/modul/monitoring/kunjungan/{id}"),
             )
             .await?;
             ("selesai", "selesaikan", None)
@@ -626,6 +632,7 @@ pub async fn aksi(
                         "Kunjungan {} dibatalkan: {alasan}",
                         tanggal_indonesia(k.tanggal)
                     ),
+                    &format!("/modul/monitoring/kunjungan/{id}"),
                 )
                 .await?;
             }
@@ -872,4 +879,70 @@ pub async fn unduh_lampiran(
         berlaku_detik: DETIK_TAUTAN,
         nama,
     }))
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ParameterCalonPetugas {
+    /// Kunjungan berkas: menambahkan Dosen Pembimbing berkas itu sebagai calon. Kosong = hanya Staf Biro.
+    pub berkas_id: Option<Uuid>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CalonPetugas {
+    pub id: Uuid,
+    pub nama: String,
+    /// `staf_biro_immersion` atau `dosen_pembimbing`.
+    pub peran: String,
+}
+
+/// Calon petugas untuk menjadwalkan kunjungan: semua Staf Biro aktif, dan Dosen Pembimbing berkas bila `berkas_id`
+/// diberikan. Aturan sama dengan validasi saat menjadwalkan, jadi daftar ini tidak pernah memuat orang yang akan ditolak.
+#[utoipa::path(get, path = "/api/monitoring/kunjungan/calon-petugas", operation_id = "monitoring_calon_petugas",
+    params(ParameterCalonPetugas), responses(
+    (status = 200, body = Vec<CalonPetugas>),
+    (status = 403, body = BodyGalat, description = "Hanya Staf Biro Immersion"),
+    (status = 404, body = BodyGalat, description = "Berkas tidak ada"),
+))]
+pub async fn calon_petugas(
+    State(status): State<Status>,
+    pengguna: Pengguna,
+    Query(q): Query<ParameterCalonPetugas>,
+) -> Result<Json<Vec<CalonPetugas>>, GalatApi> {
+    wajib_peran(&pengguna, &[Peran::StafBiroImmersion])?;
+    let mut calon: Vec<CalonPetugas> = sqlx::query!(
+        r#"SELECT DISTINCT u.id, u.nama
+           FROM peran_pengguna pp JOIN pengguna u ON u.id = pp.pengguna_id
+           WHERE pp.peran = 'staf_biro_immersion' AND u.aktif
+             AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())
+           ORDER BY u.nama"#
+    )
+    .fetch_all(&status.db)
+    .await?
+    .into_iter()
+    .map(|r| CalonPetugas {
+        id: r.id,
+        nama: r.nama,
+        peran: "staf_biro_immersion".into(),
+    })
+    .collect();
+    if let Some(berkas_id) = q.berkas_id {
+        let objek = muat_objek_berkas(&status.db, berkas_id).await?;
+        if let Some(dosen) = objek.dosen_pembimbing_pengguna_id {
+            let nama =
+                sqlx::query_scalar!("SELECT nama FROM pengguna WHERE id = $1 AND aktif", dosen)
+                    .fetch_optional(&status.db)
+                    .await?;
+            if let Some(nama) = nama {
+                if !calon.iter().any(|c| c.id == dosen) {
+                    calon.push(CalonPetugas {
+                        id: dosen,
+                        nama,
+                        peran: "dosen_pembimbing".into(),
+                    });
+                }
+            }
+        }
+    }
+    Ok(Json(calon))
 }

@@ -115,8 +115,8 @@ async fn pengingat_logbook(db: &PgPool, sekarang: DateTime<Utc>) -> Result<u64, 
         tanggal_indonesia(senin)
     );
     let r = sqlx::query!(
-        "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, kunci_dedup)
-         SELECT 'pengingat_logbook', b.id, m.pengguna_id, $2,
+        "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)
+         SELECT 'pengingat_logbook', b.id, m.pengguna_id, $2, '/modul/pelaksanaan',
                 'pengingat_logbook:' || b.id::text || ':' || $1::date::text
          FROM berkas_immersion b
          JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
@@ -181,8 +181,8 @@ async fn eskalasi_tugas(db: &PgPool) -> Result<(u64, u64, u64), sqlx::Error> {
             "kaprodi"
         };
         let r = sqlx::query!(
-            "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, kunci_dedup)
-             VALUES ('eskalasi_tenggat', $1, $2::text::peran, $3, $4) ON CONFLICT (kunci_dedup) DO NOTHING",
+            "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, tautan, kunci_dedup)
+             VALUES ('eskalasi_tenggat', $1, $2::text::peran, $3, '/modul/pelaksanaan', $4) ON CONFLICT (kunci_dedup) DO NOTHING",
             t.berkas_id,
             peran,
             pesan,
@@ -258,10 +258,11 @@ async fn eskalasi_tugas(db: &PgPool) -> Result<(u64, u64, u64), sqlx::Error> {
                 )
                 .await?;
                 sqlx::query!(
-                    "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, kunci_dedup)
-                     VALUES ('kasus_dibuka', $1, 'staf_biro_immersion', $2, $3) ON CONFLICT (kunci_dedup) DO NOTHING",
+                    "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, tautan, kunci_dedup)
+                     VALUES ('kasus_dibuka', $1, 'staf_biro_immersion', $2, $3, $4) ON CONFLICT (kunci_dedup) DO NOTHING",
                     t.berkas_id,
                     format!("Kasus otomatis menunggu triase: {judul}. Tetapkan jenis dan penanggung jawabnya dalam 2 hari kerja."),
+                    format!("/modul/monitoring/kasus/{id}"),
                     format!("kasus_dibuka:{id}")
                 )
                 .execute(&mut *tx)
@@ -317,8 +318,8 @@ async fn peringatan_dini(db: &PgPool) -> Result<(u64, u64, u64), sqlx::Error> {
                 p.mahasiswa, p.nim, p.keterangan
             );
             sqlx::query!(
-                "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, kunci_dedup)
-                 VALUES ('peringatan_dini', $1, 'staf_biro_immersion', $2, $3) ON CONFLICT (kunci_dedup) DO NOTHING",
+                "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, tautan, kunci_dedup)
+                 VALUES ('peringatan_dini', $1, 'staf_biro_immersion', $2, '/modul/monitoring/peringatan', $3) ON CONFLICT (kunci_dedup) DO NOTHING",
                 p.berkas_id,
                 pesan,
                 format!("peringatan_dini:{id}:staf")
@@ -327,8 +328,8 @@ async fn peringatan_dini(db: &PgPool) -> Result<(u64, u64, u64), sqlx::Error> {
             .await?;
             // Dosen Pembimbing berkas (bila sudah ditunjuk) diberi tahu sebagai orang, bukan sebagai peran.
             sqlx::query!(
-                "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, kunci_dedup)
-                 SELECT 'peringatan_dini', b.id, d.pengguna_id, $2, $3
+                "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)
+                 SELECT 'peringatan_dini', b.id, d.pengguna_id, $2, '/modul/monitoring/peringatan', $3
                  FROM berkas_immersion b JOIN dosen d ON d.id = b.dosen_pembimbing_id
                  WHERE b.id = $1 AND d.pengguna_id IS NOT NULL ON CONFLICT (kunci_dedup) DO NOTHING",
                 p.berkas_id,
@@ -379,8 +380,8 @@ async fn peringatan_dini(db: &PgPool) -> Result<(u64, u64, u64), sqlx::Error> {
                         .map_or(t.jenis.as_str(), |p| p.jenis.label())
                 );
                 sqlx::query!(
-                    "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, kunci_dedup)
-                     VALUES ('peringatan_dini_eskalasi', $1, 'kepala_biro_immersion', $2, $3)
+                    "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, tautan, kunci_dedup)
+                     VALUES ('peringatan_dini_eskalasi', $1, 'kepala_biro_immersion', $2, '/modul/monitoring/peringatan', $3)
                      ON CONFLICT (kunci_dedup) DO NOTHING",
                     t.berkas_id,
                     pesan,
@@ -460,10 +461,11 @@ async fn kasus_tanpa_respons(db: &PgPool) -> Result<u64, sqlx::Error> {
         )
         .await?;
         sqlx::query!(
-            "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, kunci_dedup)
-             VALUES ('kasus_eskalasi', $1, 'kepala_biro_immersion', $2, $3) ON CONFLICT (kunci_dedup) DO NOTHING",
+            "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, tautan, kunci_dedup)
+             VALUES ('kasus_eskalasi', $1, 'kepala_biro_immersion', $2, $3, $4) ON CONFLICT (kunci_dedup) DO NOTHING",
             c.berkas_id,
             format!("Kasus \"{}\" belum direspons dalam {TENGGAT_RESPONS_HARI_KERJA} hari kerja dan dinaikkan ke tingkat 2.", c.judul),
+            format!("/modul/monitoring/kasus/{}", k.id),
             format!("kasus_eskalasi:{}", k.id)
         )
         .execute(&mut *tx)

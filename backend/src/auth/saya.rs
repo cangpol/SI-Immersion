@@ -30,7 +30,7 @@ pub struct Saya {
 fn menu_peran(peran: Peran) -> &'static [&'static str] {
     use Peran::*;
     match peran {
-        Mahasiswa => &["berkas", "pelaksanaan", "presensi", "outcome"],
+        Mahasiswa => &["berkas", "pelaksanaan", "presensi", "monitoring", "outcome"],
         DosenPembimbing => &["berkas", "pelaksanaan", "monitoring", "asesmen"],
         Kaprodi => &[
             "berkas",

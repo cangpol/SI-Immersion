@@ -122,12 +122,13 @@ describe("Antrean pemeriksa", () => {
     const kartu = within(daftar).getAllByRole("listitem");
     expect(kartu).toHaveLength(4);
     expect(screen.getByText(/4 tugas menunggu Anda./)).toBeInTheDocument();
-    expect(within(kartu[0]!).getByText("Kasus ke Staf Biro")).toBeInTheDocument();
+    expect(within(kartu[0]!).getByText("Kasus otomatis untuk Staf Biro")).toBeInTheDocument();
     expect(within(kartu[0]!).getByText("Diajukan terlambat")).toBeInTheDocument();
     expect(within(kartu[0]!).getByText("Menunggu 15 hari")).toBeInTheDocument();
     expect(within(kartu[1]!).getByText("Lewat tenggat 7 hari")).toBeInTheDocument();
     expect(within(kartu[1]!).getByRole("link", { name: "Tinjau Laporan Progres #1 Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/tinjau/laporan/b1/r1");
-    expect(within(kartu[2]!).getByText("Eskalasi ke PIC Mitra")).toBeInTheDocument();
+    expect(within(kartu[2]!).getByText("Eskalasi ke Kaprodi")).toBeInTheDocument();
+    expect(within(kartu[2]!).queryByText("Eskalasi ke PIC Mitra")).not.toBeInTheDocument();
     expect(within(kartu[3]!).queryByText(/Lewat tenggat|Eskalasi|Kasus/)).not.toBeInTheDocument();
     expect(within(kartu[3]!).getByRole("link", { name: "Tinjau Logbook Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/tinjau/logbook/b1/2026-11-09");
     expect(within(kartu[3]!).getAllByRole("link")).toHaveLength(1);
@@ -153,6 +154,42 @@ describe("Antrean pemeriksa", () => {
     expect(within(kartu[0]!).getByRole("link", { name: "Tinjau Absen masuk di luar titik Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/kehadiran/b1?bulan=2026-11");
     expect(within(kartu[1]!).queryByText(/Lewat tenggat/)).not.toBeInTheDocument();
     expect(within(kartu[1]!).getByRole("link", { name: "Tinjau Izin sakit Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/pelaksanaan/kehadiran/b1?bulan=2026-11");
+  });
+
+
+  it("eskalasi hari ke-10 menyebut PIC Mitra untuk giliran Mentor dan Kaprodi untuk giliran Dosen", async () => {
+    pasang(MENTOR, {
+      "GET /api/pelaksanaan/antrean": () =>
+        Response.json(
+          antrean([
+            tugas({ id: "l1", umur_hari: 11, tahap: "eskalasi_pic", sebagai: "mentor_mitra" }),
+            tugas({ id: "l2", umur_hari: 11, tahap: "eskalasi_pic", sebagai: "dosen_pembimbing", status_label: "Menunggu Dosen" }),
+          ]),
+        ),
+    });
+    tampilRute(rute, "/modul/pelaksanaan");
+    const kartu = within(await screen.findByRole("list", { name: "Antrean pemeriksaan" })).getAllByRole("listitem");
+    expect(within(kartu[0]!).getByText("Eskalasi ke PIC Mitra")).toBeInTheDocument();
+    expect(within(kartu[1]!).getByText("Eskalasi ke Kaprodi")).toBeInTheDocument();
+  });
+
+  it("tugas progress report mengarah ke formulirnya dan setiap kartu punya tombol Laporkan masalah yang membuka dialog", async () => {
+    const pengguna = userEvent.setup();
+    pasang(MENTOR, {
+      "GET /api/pelaksanaan/antrean": () =>
+        Response.json(
+          antrean([
+            tugas({ jenis: "progress_report", id: "u1", judul: "Progress report 2026-10", periode_mulai: "2026-10-01", periode_selesai: "2026-10-31", umur_hari: 9, tahap: "lewat_tenggat", status_label: "Menunggu progress report dari Mentor" }),
+          ]),
+        ),
+    });
+    tampilRute(rute, "/modul/pelaksanaan");
+    const kartu = within(await screen.findByRole("list", { name: "Antrean pemeriksaan" })).getAllByRole("listitem");
+    expect(within(kartu[0]!).getByText("Menunggu progress report dari Mentor")).toBeInTheDocument();
+    expect(within(kartu[0]!).getByText("bulan 2026-10", { exact: false })).toBeInTheDocument();
+    expect(within(kartu[0]!).getByRole("link", { name: "Isi Progress report 2026-10 Mahasiswa Contoh 6" })).toHaveAttribute("href", "/modul/monitoring/progress-report/b1");
+    await pengguna.click(within(kartu[0]!).getByRole("button", { name: "Laporkan masalah Mahasiswa Contoh 6" }));
+    expect(await screen.findByRole("dialog", { name: "Laporkan masalah" })).toBeInTheDocument();
   });
 
   it("menampilkan empty state saat antrean kosong, juga untuk Dosen", async () => {

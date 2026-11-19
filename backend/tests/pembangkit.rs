@@ -597,6 +597,16 @@ async fn eskalasi_giliran_dosen_ke_kaprodi_dan_kasus_akademik_pada_hari_ke_empat
     assert_eq!((pelaku, aksi.as_str()), (None, "buka"));
     assert_eq!(jumlah(&d, "SELECT count(*) FROM jejak_audit WHERE aksi = 'buka_kasus_otomatis' AND pelaku_id IS NULL").await, 1);
     assert_eq!(notif(&d, "kasus_dibuka").await, 1);
+    let tautan: String =
+        sqlx::query_scalar("SELECT tautan FROM antrean_notifikasi WHERE jenis = 'kasus_dibuka'")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    let kasus_id: Uuid = sqlx::query_scalar("SELECT id FROM kasus")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(tautan, format!("/modul/monitoring/kasus/{kasus_id}"));
     // Diulang dan dijalankan serentak: tetap satu kasus.
     for _ in 0..2 {
         jalankan_semua(&d.pool, sekarang(&d).await).await.unwrap();

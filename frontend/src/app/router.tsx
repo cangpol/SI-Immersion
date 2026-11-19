@@ -18,6 +18,14 @@ import { HalamanLowongan } from "../features/mitra/HalamanLowongan";
 import { HalamanMitra } from "../features/mitra/HalamanMitra";
 import { HalamanAturan } from "../features/program/HalamanAturan";
 import { HalamanProgram } from "../features/program/HalamanProgram";
+import { HalamanAmbang } from "../features/monitoring/HalamanAmbang";
+import { HalamanDetailKasus } from "../features/monitoring/HalamanDetailKasus";
+import { HalamanDetailKunjungan } from "../features/monitoring/HalamanDetailKunjungan";
+import { HalamanKasus } from "../features/monitoring/HalamanKasus";
+import { HalamanKunjungan } from "../features/monitoring/HalamanKunjungan";
+import { HalamanPengaturan } from "../features/monitoring/HalamanPengaturan";
+import { HalamanPeringatan } from "../features/monitoring/HalamanPeringatan";
+import { HalamanProgressReport } from "../features/monitoring/HalamanProgressReport";
 import { Layout } from "./Layout";
 
 export const router = createBrowserRouter([
@@ -43,6 +51,14 @@ export const router = createBrowserRouter([
       { path: "/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu", element: <TinjauLogbook /> },
       { path: "/modul/pelaksanaan/tinjau/laporan/:berkasId/:laporanId", element: <TinjauLaporan /> },
       { path: "/modul/pelaksanaan/kehadiran/:berkasId", element: <HalamanKehadiran /> },
+      { path: "/modul/monitoring", element: <HalamanKasus /> },
+      { path: "/modul/monitoring/kasus/:id", element: <HalamanDetailKasus /> },
+      { path: "/modul/monitoring/kunjungan", element: <HalamanKunjungan /> },
+      { path: "/modul/monitoring/kunjungan/:id", element: <HalamanDetailKunjungan /> },
+      { path: "/modul/monitoring/peringatan", element: <HalamanPeringatan /> },
+      { path: "/modul/monitoring/pengaturan", element: <HalamanAmbang /> },
+      { path: "/modul/monitoring/progress-report/:berkasId", element: <HalamanProgressReport /> },
+      { path: "/pengaturan", element: <HalamanPengaturan /> },
       { path: "/modul/:kode", element: <HalamanModul /> },
     ],
   },

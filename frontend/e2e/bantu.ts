@@ -19,6 +19,7 @@ export const AKUN = {
   mentor: "mentor@mitra-a.contoh.test",
   dosen: "dosen@contoh.upitra.test",
   pic: "pic@mitra-a.contoh.test",
+  kepala: "kepala.biro@contoh.upitra.test",
 } as const;
 
 export const NAMA = {

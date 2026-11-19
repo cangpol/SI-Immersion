@@ -800,6 +800,261 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/monitoring/berkas/{id}/kasus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Membuka kasus untuk sebuah berkas. Boleh Mahasiswa pemilik, Dosen Pembimbing, Mentor Mitra, Staf Biro, dan Kepala
+         *     Biro yang mencakup berkas itu. Satu berkas hanya punya satu kasus berjalan per jenis.
+         */
+        post: operations["monitoring_buka_kasus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/berkas/{id}/progress-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress report sebuah berkas: versi terbaru tiap bulan dan bulan yang belum diisi. Hanya Mentor berkas itu, Dosen
+         *     Pembimbing, Kaprodi prodi mahasiswa, Staf, dan Kepala Biro.
+         */
+        get: operations["monitoring_daftar_progress_report"];
+        put?: never;
+        /** Mentor mengisi progress report sebuah bulan. Mengisi bulan yang sudah ada membuat versi baru (koreksi). */
+        post: operations["monitoring_isi_progress_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kasus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kasus yang boleh Anda lihat: Staf dan Kepala Biro melihat semuanya; peran lain hanya kasus yang mereka buka, yang
+         *     mereka tanggung, atau menyangkut berkas mereka sendiri (mahasiswa pemilik, Dosen Pembimbing berkas).
+         */
+        get: operations["monitoring_daftar_kasus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kasus/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail satu kasus beserta riwayat dan aksi yang tersedia bagi Anda. */
+        get: operations["monitoring_detail_kasus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kasus/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menjalankan satu aksi pada kasus. Pemeriksaan: cakupan/kepemilikan (403), peran (403), urutan status (409), isian (422). */
+        post: operations["monitoring_aksi_kasus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kasus/{id}/calon-penanggung-jawab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calon penanggung jawab untuk triase: pemegang peran yang berwenang menurut RACI (Kaprodi prodi mahasiswa untuk
+         *     kasus akademik, Biro Kemahasiswaan untuk nonakademik, Biro Kerja Sama untuk kasus mitra). Hanya Staf Biro.
+         */
+        get: operations["monitoring_calon_penanggung_jawab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kunjungan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kunjungan yang boleh Anda lihat jadwalnya (isi berita acara hanya tampil bagi yang berwenang). */
+        get: operations["monitoring_daftar_kunjungan"];
+        put?: never;
+        /** Staf Biro menjadwalkan kunjungan ke satu berkas atau satu mitra dan menunjuk petugasnya. */
+        post: operations["monitoring_jadwalkan_kunjungan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kunjungan/calon-petugas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calon petugas untuk menjadwalkan kunjungan: semua Staf Biro aktif, dan Dosen Pembimbing berkas bila `berkas_id`
+         *     diberikan. Aturan sama dengan validasi saat menjadwalkan, jadi daftar ini tidak pernah memuat orang yang akan ditolak.
+         */
+        get: operations["monitoring_calon_petugas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kunjungan/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detail satu kunjungan. Berita acara hanya tampil bagi Staf dan Kepala Biro, petugas, Dosen Pembimbing berkas, dan
+         *     Kaprodi prodi mahasiswa.
+         */
+        get: operations["monitoring_detail_kunjungan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kunjungan/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menyelesaikan kunjungan dengan berita acara (hanya petugas, mulai hari kunjungan) atau membatalkannya (Staf Biro). */
+        post: operations["monitoring_aksi_kunjungan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/kunjungan/{id}/lampiran": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tautan unduh bertanda tangan (5 menit) untuk lampiran berita acara. Hanya yang berhak membaca berita acara;
+         *     pembukaan dicatat di audit.
+         */
+        get: operations["monitoring_unduh_lampiran_kunjungan"];
+        put?: never;
+        /**
+         * Petugas mengunggah (atau mengganti) lampiran berita acara sebagai isi mentah permintaan, selagi kunjungan masih
+         *     dijadwalkan. PDF, PNG, atau JPEG, maksimal 5 MB.
+         */
+        post: operations["monitoring_unggah_lampiran_kunjungan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/peringatan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Peringatan dini yang berlaku sekarang. Dosen Pembimbing melihat berkas bimbingannya, Kaprodi berkas prodinya, Staf
+         *     dan Kepala Biro semuanya. Mahasiswa, Mentor, dan PIC Mitra tidak melihatnya.
+         */
+        get: operations["monitoring_peringatan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/monitoring/periode/{id}/ambang": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ambang peringatan dini sebuah periode (nilai bawaan bila belum diatur). Staf, Kepala Biro, dan Kaprodi. */
+        get: operations["monitoring_ambang"];
+        /**
+         * Kepala Biro mengatur ambang untuk satu periode. Berlaku langsung pada peringatan yang dibaca sesudahnya; perubahan
+         *     tercatat di audit dengan nilai lama dan baru.
+         */
+        put: operations["monitoring_atur_ambang"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pelaksanaan/antrean": {
         parameters: {
             query?: never;
@@ -1345,6 +1600,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/saya/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status nomor WhatsApp milik Anda sendiri (disamarkan). */
+        get: operations["saya_whatsapp"];
+        /**
+         * Mengisi atau menghapus nomor WhatsApp milik Anda sendiri. Nomor hanya dipakai untuk pemberitahuan (tidak pernah untuk
+         *     tindakan) dan hanya bila Anda menyetujuinya. Tidak ada jalur untuk mengisi nomor orang lain.
+         */
+        put: operations["saya_atur_whatsapp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skema": {
         parameters: {
             query?: never;
@@ -1412,6 +1688,10 @@ export interface components {
         /** @enum {string} */
         AksiKandidat: "terima" | "tolak";
         /** @enum {string} */
+        AksiKasus: "triase" | "tangani" | "selesaikan" | "tutup" | "pindah_tempat" | "eskalasi";
+        /** @enum {string} */
+        AksiKunjungan: "selesaikan" | "batalkan";
+        /** @enum {string} */
         AksiLaporan: "periksa" | "terima" | "kembalikan";
         /** @enum {string} */
         AksiLogbook: "ajukan" | "konfirmasi" | "validasi" | "kembalikan";
@@ -1429,6 +1709,29 @@ export interface components {
             aksi: string;
             ke_status: components["schemas"]["StatusBerkas"];
             wajib_alasan: boolean;
+        };
+        AmbangDto: {
+            /** @description Belum diatur untuk periode ini: nilai bawaan yang berlaku. */
+            bawaan: boolean;
+            /** @description UTC, ISO 8601; kosong bila masih bawaan. */
+            diubah_pada?: string | null;
+            /**
+             * Format: int32
+             * @description Peringatan bila kehadiran tervalidasi di bawah angka ini (1 sampai 100).
+             */
+            kehadiran_min_persen: number;
+            /**
+             * Format: int32
+             * @description Peringatan bila jumlah logbook yang lewat tenggat dan belum diajukan mencapai angka ini.
+             */
+            logbook_telat_maks: number;
+            /**
+             * Format: int32
+             * @description Peringatan bila nilai formatif terbaru di bawah angka ini (1 sampai 100).
+             */
+            nilai_formatif_min: number;
+            /** Format: uuid */
+            periode_id: string;
         };
         AntreanPemeriksa: {
             /** Format: int32 */
@@ -1525,6 +1828,30 @@ export interface components {
             /** @description Wajib untuk `tolak`; opsional untuk `terima`. */
             alasan?: string | null;
         };
+        BodyAksiKasus: {
+            aksi: components["schemas"]["AksiKasus"];
+            /** @description `pindah_tempat` dan `eskalasi`: wajib. */
+            alasan?: string | null;
+            /** @description `triase`: pindahkan berkas ke Intervensi selama kasus ditangani (hanya dari status Berjalan). */
+            buka_intervensi?: boolean | null;
+            jenis?: null | components["schemas"]["JenisKasus"];
+            /**
+             * Format: uuid
+             * @description `triase`: wajib; harus pemegang peran penanggung jawab untuk jenis itu.
+             */
+            penanggung_jawab_id?: string | null;
+            /** @description `selesaikan`: wajib; tindakan yang sudah dilakukan. */
+            tindakan?: string | null;
+        };
+        BodyAksiKunjungan: {
+            aksi: components["schemas"]["AksiKunjungan"];
+            /** @description `batalkan`: wajib. */
+            alasan?: string | null;
+            /** @description `selesaikan`: wajib; hasil pengamatan kunjungan. */
+            ringkasan?: string | null;
+            /** @description `selesaikan`: temuan yang perlu ditindaklanjuti (opsional). */
+            temuan?: string | null;
+        };
         BodyAksiLaporan: {
             aksi: components["schemas"]["AksiLaporan"];
             alasan?: string | null;
@@ -1560,6 +1887,23 @@ export interface components {
             /** @description Alasan amandemen; wajib. */
             alasan: string;
         };
+        BodyAmbang: {
+            /**
+             * Format: int32
+             * @description 1 sampai 100.
+             */
+            kehadiran_min_persen: number;
+            /**
+             * Format: int32
+             * @description 1 sampai 10.
+             */
+            logbook_telat_maks: number;
+            /**
+             * Format: int32
+             * @description 1 sampai 100.
+             */
+            nilai_formatif_min: number;
+        };
         BodyBuatLowongan: {
             deskripsi?: string | null;
             /** @description Hari dan jam kerja WIB; kosongkan (null) bila belum ditetapkan. */
@@ -1571,6 +1915,12 @@ export interface components {
             lokasi?: string | null;
             /** Format: uuid */
             program_id: string;
+        };
+        BodyBukaKasus: {
+            /** @description Usulan jenis; Staf Biro dapat mengoreksinya saat triase. */
+            jenis: components["schemas"]["JenisKasus"];
+            judul: string;
+            uraian: string;
         };
         BodyCatatanCpl: {
             /** @description Wajib bila `sesuai` salah: jelaskan apa yang tidak sesuai. */
@@ -1623,6 +1973,23 @@ export interface components {
             radius_m?: number | null;
             /** @description Tanggal kerja di lokasi lain, `TTTT-BB-HH`; harus sesudah hari ini (diajukan sebelum hari itu). */
             tanggal: string;
+        };
+        BodyJadwalkan: {
+            /**
+             * Format: uuid
+             * @description Tepat satu dari `berkas_id` dan `mitra_id`.
+             */
+            berkas_id?: string | null;
+            /** Format: uuid */
+            mitra_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Staf Biro, atau Dosen Pembimbing berkas itu (kunjungan berkas).
+             */
+            petugas_id: string;
+            /** @description TTTT-BB-HH, hari ini atau sesudahnya (zona WIB menurut server). */
+            tanggal: string;
+            tujuan: string;
         };
         BodyKonfigurasiGate: {
             peran_penetap: components["schemas"]["PenetapGate"];
@@ -1693,6 +2060,17 @@ export interface components {
             /** Format: uuid */
             skema_id: string;
         };
+        BodyProgressReport: {
+            /** @description TTTT-BB: bulan dalam masa penempatan, sampai bulan berjalan. */
+            bulan: string;
+            catatan?: string | null;
+            /**
+             * Format: int32
+             * @description 0 sampai 100.
+             */
+            nilai_formatif: number;
+            ringkasan: string;
+        };
         BodyShortlist: {
             /** @description Lowongan tujuan shortlist. Minimal satu, tanpa pengulangan. */
             lowongan_ids: string[];
@@ -1740,6 +2118,12 @@ export interface components {
             pic_email: string;
             pic_nama: string;
         };
+        BodyWhatsapp: {
+            /** @description Nomor format internasional, mis. `+6281234567890`. Kosong (null) menghapus nomor dan persetujuannya. */
+            nomor?: string | null;
+            /** @description Wajib `true` bila nomor diisi: persetujuan menerima pesan WhatsApp dari portal. */
+            setuju?: boolean;
+        };
         BuktiLogbook: {
             /** Format: uuid */
             id: string;
@@ -1766,6 +2150,13 @@ export interface components {
             jenis: "mitra";
             /** Format: uuid */
             nilai: string;
+        };
+        CalonPetugas: {
+            /** Format: uuid */
+            id: string;
+            nama: string;
+            /** @description `staf_biro_immersion` atau `dosen_pembimbing`. */
+            peran: string;
         };
         CatatanCpl: {
             /** @description Kaprodi sudah mencatat kesesuaian CPL untuk kandidat yang diterima. */
@@ -1824,6 +2215,16 @@ export interface components {
             /** @description Titik absen yang sudah diverifikasi Staf Biro (kosong bila belum ada penempatan aktif). */
             titik: components["schemas"]["TitikPresensi"][];
         };
+        DaftarProgressReport: {
+            /** @description Anda Mentor penempatan ini dan berkasnya masih dalam pelaksanaan. */
+            boleh_mengisi: boolean;
+            /** @description Bulan penempatan yang sudah lewat dan belum ada laporannya (TTTT-BB). */
+            bulan_belum_diisi: string[];
+            /** @description Bulan berjalan menurut jam server (TTTT-BB); boleh dilaporkan lebih awal. Klien tidak menghitung waktunya sendiri. */
+            bulan_berjalan: string;
+            /** @description Versi terbaru tiap bulan, bulan terbaru lebih dulu. */
+            laporan: components["schemas"]["ProgressReportDto"][];
+        };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
             /** @description Waktu sinkron SIAKAD terakhir (WIB), `YYYY-MM-DDTHH:MM:SS`. */
@@ -1835,6 +2236,9 @@ export interface components {
             /** Format: int32 */
             sks_lulus: number;
             status_aktif: boolean;
+        };
+        DetailKasus: components["schemas"]["KasusDto"] & {
+            riwayat: components["schemas"]["RiwayatKasus"][];
         };
         DetailLa: {
             ada: boolean;
@@ -2091,6 +2495,12 @@ export interface components {
             /** @description `dikonfirmasi` atau `ditolak`. */
             konfirmasi: string;
         };
+        HasilLampiran: {
+            jenis_isi: string;
+            nama_asli: string;
+            /** Format: int32 */
+            ukuran_byte: number;
+        };
         HasilPenempatan: {
             /** Format: uuid */
             berkas_id: string;
@@ -2170,12 +2580,16 @@ export interface components {
         JenisGate: "eligibility" | "placement";
         /** @enum {string} */
         JenisIzinBukti: "sakit" | "izin";
+        /** @enum {string} */
+        JenisKasus: "akademik" | "nonakademik" | "mitra";
         JenisLaporan: {
             frekuensi: components["schemas"]["Frekuensi"];
             nama: string;
         };
         /** @enum {string} */
         JenisMitra: "industri" | "lembaga_riset" | "desa" | "inkubator";
+        /** @enum {string} */
+        JenisPeringatan: "logbook_telat" | "nilai_formatif_rendah" | "kehadiran_rendah";
         /** @enum {string} */
         JenisPresensi: "masuk" | "pulang";
         JumlahPerStatus: {
@@ -2214,6 +2628,36 @@ export interface components {
             prodi: string;
             status: string;
         };
+        KasusDto: {
+            /** @description Aksi yang boleh Anda lakukan sekarang. */
+            aksi_tersedia: components["schemas"]["AksiKasus"][];
+            /** Format: uuid */
+            berkas_id: string;
+            dibuka_oleh?: string | null;
+            /** @description UTC, ISO 8601. */
+            dibuka_pada: string;
+            /** Format: uuid */
+            id: string;
+            jenis: components["schemas"]["JenisKasus"];
+            judul: string;
+            mahasiswa: string;
+            /** @description Kasus ini yang memindahkan berkas ke Intervensi. */
+            membuka_intervensi: boolean;
+            nim: string;
+            penanggung_jawab?: null | components["schemas"]["Orang"];
+            /** @description `dibuka`, `ditriase`, `ditangani`, `selesai`, atau `ditutup`. */
+            status: string;
+            /** @description Status berkas saat ini (mis. `berjalan`, `intervensi`). */
+            status_berkas: string;
+            status_sejak: string;
+            tindakan?: string | null;
+            /**
+             * Format: int32
+             * @description 1 atau 2 (eskalasi).
+             */
+            tingkat: number;
+            uraian: string;
+        };
         KegiatanHarian: {
             /** @description Tanggal kegiatan, TTTT-BB-HH, di dalam minggu logbook. */
             tanggal: string;
@@ -2231,6 +2675,37 @@ export interface components {
             diubah_pada: string;
             jenis: components["schemas"]["JenisGate"];
             peran_penetap: string;
+        };
+        KunjunganDto: {
+            aksi_tersedia: components["schemas"]["AksiKunjungan"][];
+            alasan_batal?: string | null;
+            /**
+             * Format: uuid
+             * @description Tepat satu dari `berkas_id` dan `mitra_id` terisi.
+             */
+            berkas_id?: string | null;
+            /** @description Anda boleh membaca berita acara (ringkasan, temuan, lampiran). */
+            boleh_lihat_berita_acara: boolean;
+            /** @description Anda petugasnya dan kunjungan masih dijadwalkan: lampiran boleh diunggah atau diganti. */
+            boleh_unggah_lampiran: boolean;
+            /** Format: uuid */
+            id: string;
+            mahasiswa?: string | null;
+            /** @description Nama mitra yang dikunjungi (atau mitra tempat mahasiswa ditempatkan). */
+            mitra?: string | null;
+            /** Format: uuid */
+            mitra_id?: string | null;
+            nama_lampiran?: string | null;
+            nim?: string | null;
+            petugas: components["schemas"]["Orang"];
+            ringkasan?: string | null;
+            selesai_pada?: string | null;
+            /** @description `dijadwalkan`, `selesai`, atau `dibatalkan`. */
+            status: string;
+            /** @description TTTT-BB-HH. */
+            tanggal: string;
+            temuan?: string | null;
+            tujuan: string;
         };
         /** @description Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi. */
         LowonganDiterima: {
@@ -2309,6 +2784,11 @@ export interface components {
             /** @description Lewat tenggat. Hanya penanda: logbook terlambat tetap bisa diisi. */
             terlambat: boolean;
         };
+        Orang: {
+            /** Format: uuid */
+            id: string;
+            nama: string;
+        };
         PendaftaranSaya: {
             /**
              * Format: uuid
@@ -2330,6 +2810,26 @@ export interface components {
         PeranBerlaku: {
             cakupan: components["schemas"]["Cakupan"];
             peran: components["schemas"]["Peran"];
+        };
+        PeringatanDto: {
+            /**
+             * Format: int32
+             * @description Ambang periode yang dilampaui.
+             */
+            ambang: number;
+            /** Format: uuid */
+            berkas_id: string;
+            jenis: components["schemas"]["JenisPeringatan"];
+            /** @description Penjelasan dan langkah tindak lanjut. */
+            keterangan: string;
+            mahasiswa: string;
+            /**
+             * Format: double
+             * @description Angka terukur: jumlah logbook, nilai formatif, atau persen kehadiran (satu desimal).
+             */
+            nilai: number;
+            nim: string;
+            prodi: string;
         };
         PeriodeDto: {
             /** Format: uuid */
@@ -2466,6 +2966,24 @@ export interface components {
             periode: string;
             skema: string;
         };
+        ProgressReportDto: {
+            /** @description TTTT-BB. */
+            bulan: string;
+            catatan?: string | null;
+            diisi_oleh: string;
+            /** @description UTC, ISO 8601. */
+            diisi_pada: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            nilai_formatif: number;
+            ringkasan: string;
+            /**
+             * Format: int32
+             * @description Versi terbaru bulan ini; versi sebelumnya tetap tersimpan.
+             */
+            versi: number;
+        };
         RekomendasiBerkas: {
             /** Format: uuid */
             berkas_id: string;
@@ -2558,6 +3076,15 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        RiwayatKasus: {
+            aksi: string;
+            alasan?: string | null;
+            dari?: string | null;
+            ke: string;
+            pelaku?: string | null;
+            /** @description UTC, ISO 8601. */
+            waktu: string;
+        };
         Saya: {
             email: string;
             /** Format: uuid */
@@ -2628,6 +3155,10 @@ export interface components {
         };
         /** @enum {string} */
         StatusLogbook: "belum_diisi" | "draf" | "diajukan" | "dikonfirmasi_mentor" | "divalidasi_pembimbing";
+        StatusWhatsapp: {
+            /** @description Nomor yang tersimpan, disamarkan (mis. `+62*******7890`); kosong bila belum diisi. */
+            nomor_tersamar?: string | null;
+        };
         SyaratEligibilitas: {
             /**
              * Format: double
@@ -2719,9 +3250,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description `logbook`, `laporan`, `presensi`, atau `izin`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi`,
+             * @description `logbook`, `laporan`, `presensi`, `izin`, atau `progress_report`. Aksinya lewat `/api/pelaksanaan/logbook/{id}/aksi`,
              *     `/api/pelaksanaan/laporan/{id}/aksi`, `/api/presensi/{id}/aksi`, atau `/api/presensi/izin/{id}/aksi`
-             *     sesuai jenis ini.
+             *     sesuai jenis ini; `progress_report` diisi lewat `/api/monitoring/berkas/{berkas_id}/progress-report`.
              */
             jenis: string;
             /** @description "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik", atau jenis izin. */
@@ -5355,6 +5886,852 @@ export interface operations {
             };
         };
     };
+    monitoring_buka_kasus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyBukaKasus"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailKasus"];
+                };
+            };
+            /** @description Peran atau cakupan tidak sesuai */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum/sudah tidak dalam pelaksanaan, atau kasus sejenis masih berjalan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Judul atau uraian belum diisi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_daftar_progress_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaftarProgressReport"];
+                };
+            };
+            /** @description Peran atau cakupan tidak sesuai */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_isi_progress_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID berkas */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyProgressReport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressReportDto"];
+                };
+            };
+            /** @description Bukan Mentor penempatan aktif berkas ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak dalam pelaksanaan atau tidak ada penempatan aktif */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bulan atau isian tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_daftar_kasus: {
+        parameters: {
+            query?: {
+                /** @description `dibuka`, `ditriase`, `ditangani`, `selesai`, atau `ditutup`. Kosong = semua yang belum ditutup. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KasusDto"][];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Status tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_detail_kasus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID kasus */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailKasus"];
+                };
+            };
+            /** @description Kasus ini bukan untuk Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kasus tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_aksi_kasus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID kasus */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiKasus"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailKasus"];
+                };
+            };
+            /** @description Bukan penanggung jawab/Staf Biro, atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kasus tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sesuai status kasus atau berkas */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isian aksi belum lengkap */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_calon_penanggung_jawab: {
+        parameters: {
+            query?: {
+                /** @description Jenis yang menentukan peran penanggung jawab. Kosong = jenis kasus saat ini. */
+                jenis?: components["schemas"]["JenisKasus"];
+            };
+            header?: never;
+            path: {
+                /** @description ID kasus */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Orang"][];
+                };
+            };
+            /** @description Bukan Staf Biro Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kasus tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_daftar_kunjungan: {
+        parameters: {
+            query?: {
+                /** @description `dijadwalkan`, `selesai`, atau `dibatalkan`. Kosong = semua. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KunjunganDto"][];
+                };
+            };
+            /** @description Status tidak dikenal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_jadwalkan_kunjungan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyJadwalkan"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KunjunganDto"];
+                };
+            };
+            /** @description Bukan Staf Biro Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas atau mitra tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas belum dalam pelaksanaan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isian tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_calon_petugas: {
+        parameters: {
+            query?: {
+                /** @description Kunjungan berkas: menambahkan Dosen Pembimbing berkas itu sebagai calon. Kosong = hanya Staf Biro. */
+                berkas_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalonPetugas"][];
+                };
+            };
+            /** @description Hanya Staf Biro Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_detail_kunjungan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID kunjungan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KunjunganDto"];
+                };
+            };
+            /** @description Kunjungan ini bukan untuk Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kunjungan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_aksi_kunjungan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID kunjungan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiKunjungan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KunjunganDto"];
+                };
+            };
+            /** @description Bukan petugas/Staf Biro, atau di luar cakupan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kunjungan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kunjungan sudah selesai/dibatalkan, atau harinya belum tiba */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Ringkasan atau alasan belum diisi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_unduh_lampiran_kunjungan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID kunjungan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TautanUnduh"];
+                };
+            };
+            /** @description Tidak berhak membaca berita acara */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kunjungan atau lampiran tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_unggah_lampiran_kunjungan: {
+        parameters: {
+            query?: {
+                /** @description Nama berkas asli untuk ditampilkan (opsional). */
+                nama?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID kunjungan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilLampiran"];
+                };
+            };
+            /** @description Bukan petugas kunjungan ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kunjungan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kunjungan sudah selesai atau dibatalkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isi berkas tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penyimpanan berkas belum tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_peringatan: {
+        parameters: {
+            query?: {
+                /** @description Batasi pada satu berkas. */
+                berkas_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeringatanDto"][];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_ambang: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID periode */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbangDto"];
+                };
+            };
+            /** @description Peran tidak berwenang membaca */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    monitoring_atur_ambang: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID periode */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAmbang"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbangDto"];
+                };
+            };
+            /** @description Hanya Kepala Biro Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Angka di luar rentang */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     pelaksanaan_antrean: {
         parameters: {
             query?: never;
@@ -7291,6 +8668,75 @@ export interface operations {
             };
             /** @description Belum masuk */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    saya_whatsapp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusWhatsapp"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    saya_atur_whatsapp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyWhatsapp"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusWhatsapp"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Nomor tidak sah atau persetujuan belum diberikan */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

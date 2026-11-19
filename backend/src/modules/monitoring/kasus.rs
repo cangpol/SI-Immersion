@@ -434,14 +434,16 @@ pub(crate) async fn notifikasi_peran(
     jenis: &str,
     peran: Peran,
     pesan: &str,
+    tautan: &str,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan)
-         VALUES ($1, $2, $3::text::peran, $4)",
+        "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_peran, pesan, tautan)
+         VALUES ($1, $2, $3::text::peran, $4, $5)",
         jenis,
         berkas_id.into(),
         peran.sebagai_str(),
-        pesan
+        pesan,
+        tautan
     )
     .execute(tx)
     .await?;
@@ -454,14 +456,16 @@ pub(crate) async fn notifikasi_orang(
     jenis: &str,
     penerima: Uuid,
     pesan: &str,
+    tautan: &str,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan)
-         VALUES ($1, $2, $3, $4)",
+        "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan)
+         VALUES ($1, $2, $3, $4, $5)",
         jenis,
         berkas_id.into(),
         penerima,
-        pesan
+        pesan,
+        tautan
     )
     .execute(tx)
     .await?;
@@ -590,6 +594,7 @@ pub async fn buka(
         "kasus_dibuka",
         Peran::StafBiroImmersion,
         &format!("Kasus baru menunggu triase: {judul}. Tetapkan jenis dan penanggung jawabnya dalam 2 hari kerja."),
+        &format!("/modul/monitoring/kasus/{id}"),
     )
     .await?;
     let k = muat_kasus(&mut tx, id, false)
@@ -896,6 +901,7 @@ pub async fn aksi(
                     "Anda ditetapkan sebagai penanggung jawab kasus \"{}\". Beri respons awal dalam 2 hari kerja.",
                     k.judul
                 ),
+        &format!("/modul/monitoring/kasus/{id}"),
             )
             .await?;
             "ditriase"
@@ -932,6 +938,7 @@ pub async fn aksi(
                         "Kasus \"{}\" selesai ditangani dan menunggu penutupan oleh Anda.",
                         k.judul
                     ),
+                    &format!("/modul/monitoring/kasus/{id}"),
                 )
                 .await?;
             }
@@ -1002,6 +1009,7 @@ pub async fn aksi(
                 "kasus_eskalasi",
                 Peran::KepalaBiroImmersion,
                 &format!("Kasus \"{}\" dieskalasi ke tingkat 2: {alasan}", k.judul),
+                &format!("/modul/monitoring/kasus/{id}"),
             )
             .await?;
             // Eskalasi bukan perpindahan status: dicatat sebagai baris dengan status asal = tujuan.

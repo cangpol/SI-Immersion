@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)\n         SELECT 'pengingat_logbook', b.id, m.pengguna_id, $2, '/modul/pelaksanaan',\n                'pengingat_logbook:' || b.id::text || ':' || $1::date::text\n         FROM berkas_immersion b\n         JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n         JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n         WHERE b.status IN ('berjalan', 'intervensi') AND m.pengguna_id IS NOT NULL\n           AND pe.tanggal_mulai <= $1::date + 6\n           AND (pe.tanggal_selesai IS NULL OR pe.tanggal_selesai >= $1::date)\n           AND NOT EXISTS (SELECT 1 FROM logbook l\n                            WHERE l.penempatan_id = pe.id AND l.minggu_mulai = $1::date AND l.status <> 'draf')\n         ON CONFLICT (kunci_dedup) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77ce6e4cb5f6951158c194cabe96757028a959fc6147b1acca154e248a2c7522"
+}

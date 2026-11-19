@@ -57,6 +57,8 @@ pub struct DaftarProgressReport {
     pub laporan: Vec<ProgressReportDto>,
     /// Bulan penempatan yang sudah lewat dan belum ada laporannya (TTTT-BB).
     pub bulan_belum_diisi: Vec<String>,
+    /// Bulan berjalan menurut jam server (TTTT-BB); boleh dilaporkan lebih awal. Klien tidak menghitung waktunya sendiri.
+    pub bulan_berjalan: String,
     /// Anda Mentor penempatan ini dan berkasnya masih dalam pelaksanaan.
     pub boleh_mengisi: bool,
 }
@@ -294,11 +296,17 @@ pub async fn daftar(
     )
     .fetch_all(&mut *koneksi)
     .await?;
+    let bulan_berjalan = sqlx::query_scalar!(
+        r#"SELECT to_char(date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta'), 'YYYY-MM') AS "b!""#
+    )
+    .fetch_one(&mut *koneksi)
+    .await?;
     let boleh_mengisi = sebagai_mentor(&pengguna, &objek)
         && STATUS_BERKAS.contains(&status_berkas(&mut koneksi, berkas_id).await?.as_str());
     Ok(Json(DaftarProgressReport {
         laporan,
         bulan_belum_diisi: belum,
+        bulan_berjalan,
         boleh_mengisi,
     }))
 }

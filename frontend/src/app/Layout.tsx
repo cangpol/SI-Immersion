@@ -1,11 +1,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, LogOut, Menu, X } from "lucide-react";
+import { Loader2, LogOut, Menu, Settings, X } from "lucide-react";
 import { useState } from "react";
-import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { klien } from "../api/klien";
 import { useSaya } from "../api/kueri";
-import { Button } from "../components/ui/Button";
+import { Button, kelasButton } from "../components/ui/Button";
 import { cn } from "../lib/cn";
 import { LABEL_PERAN } from "../lib/peran";
 import { BERANDA, itemMenu, type ItemMenu } from "./menu";
@@ -121,12 +121,16 @@ export function Layout() {
           </Dialog.Root>
         )}
         <p className="font-judul text-base font-extrabold text-navy md:hidden">{hanyaMahasiswa ? "Portal Immersion" : ""}</p>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3">
           <div className="min-w-0 text-right">
             <p className="truncate text-sm font-bold text-text">{pengguna.nama}</p>
             <p className="truncate text-xs text-text-muted">{peran}</p>
           </div>
-          <Button varian="outline" onClick={() => keluar.mutate()} memproses={keluar.isPending} aria-label="Keluar">
+          <Link to="/pengaturan" aria-label="Pengaturan notifikasi" className={kelasButton("ghost", "shrink-0 px-2.5 sm:px-4")}>
+            <Settings className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Pengaturan</span>
+          </Link>
+          <Button varian="outline" onClick={() => keluar.mutate()} memproses={keluar.isPending} aria-label="Keluar" className="shrink-0 px-2.5 sm:px-4">
             <LogOut className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Keluar</span>
           </Button>

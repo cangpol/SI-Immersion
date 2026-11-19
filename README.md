@@ -214,13 +214,51 @@ Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_p
 - **PIC Mitra**: editor jadwal kerja di form lowongan (buat dan ubah). Form edit kini selalu mengirim `jadwal_kerja` karena `PUT` mengosongkannya bila tidak dikirim.
 - `GET /api/presensi/berkas/{id}` kini memuat `titik` (titik absen terverifikasi) untuk peta.
 - Kamera dan geolokasi hanya jalan di konteks aman (HTTPS atau `localhost`). Ubin peta dari tile.openstreetmap.org, jadi CSP produksi perlu mengizinkannya. Kontrol zoom peta dibesarkan ke 44 px; tautan atribusi Leaflet/OpenStreetMap tetap kecil (kewajiban atribusi).
-- Belum ada layar Biro dan Kaprodi untuk presensi (persentase kehadiran per program menunggu Prompt 13).
+- Belum ada layar Biro dan Kaprodi untuk persentase kehadiran per program (menunggu Gate Completion); peringatan kehadiran rendah ada di modul Monitoring.
 
 ### Irisan E: masa simpan, jam logbook, dan e2e
 
 - **Penghapusan otomatis** (`jobs/presensi.rs`): foto presensi dan bukti izin (data kesehatan) dihapus dari penyimpanan setelah `PRESENSI_MASA_SIMPAN_HARI` (bawaan 365, rentang 30 sampai 3650) sejak berkas masuk `direkognisi` atau `ditutup`. Berjalan sekali saat server mulai lalu tiap 6 jam, idempoten, `FOR UPDATE SKIP LOCKED`, pelaku sistem di audit. Baris presensi dan izin tetap; hanya penanda `foto_dihapus_pada` / `bukti_dihapus_pada` (sekali) yang diisi, dan foto atau bukti yang dihapus dijawab 410. Tahap rekognisi belum ada, jadi di produksi belum ada yang terhapus sampai berkas mencapai tahap itu.
 - **Jam logbook** (`jam`, `jam_tersedia`): jumlah selisih absen pulang dan masuk per hari dalam minggu itu, hanya dari presensi sesuai titik atau dikonfirmasi Mentor; hari yang hanya punya masuk atau pulang tidak dihitung, istirahat tidak dipotong. Dihitung saat dibaca (bukan disalin), jadi konfirmasi Mentor yang menyusul setelah logbook divalidasi ikut mengubah angkanya.
 - **e2e** `08-presensi-foto-berlokasi.spec.ts`: kamera dan lokasi palsu Playwright (argumen peluncur di `playwright.config.ts`, `masukDenganPerangkat` di `bantu.ts`); seed `e2e_m6.sql` memberi lowongan jadwal kerja sepanjang pekan dan satu titik absen terverifikasi. Bukan perangkat nyata.
+
+## Monitoring, kasus, dan notifikasi (M7, irisan A sampai F)
+
+Modul `modules/monitoring/` (kasus, kunjungan, progress report, peringatan dini), pekerja di `jobs/notifikasi.rs`, pembangkit di `jobs/pengingat.rs`, dan layar di `frontend/src/features/monitoring/`.
+
+### Irisan A: kasus
+
+- Tiket dengan satu penanggung jawab menurut RACI: akademik = Kaprodi prodi mahasiswa, nonakademik = Biro Kemahasiswaan, mitra = Biro Kerja Sama. Alur: Dibuka, Ditriase (Staf Biro menetapkan jenis dan penanggung jawab), Ditangani (penanggung jawab), Selesai (Staf Biro mencatat tindakan), Ditutup (penanggung jawab). Staf Biro berperan R dan penanggung jawab berperan A; spesifikasi menyebut Kepala Biro menutup kasus, tetapi RACI memberi A per jenis dan itu yang diikuti (sama dengan seed `transisi_berkas`).
+- Eskalasi hanya menaikkan `tingkat` ke 2: kasus tetap satu dan penanggung jawab tidak berpindah (dijaga trigger). Satu kasus berjalan per berkas per jenis.
+- Triase dapat memindahkan berkas ke Intervensi; menutup kasus mengembalikannya ke Berjalan. `pindah_tempat` hanya lewat penanggung jawab kasus, dari Intervensi, Ditempatkan, atau LA Lengkap, dan menutup kasus di transaksi yang sama (`pindah_tempat_dalam`).
+- Terlihat oleh Staf dan Kepala Biro, pembuka, penanggung jawab, mahasiswa pemilik berkas, dan Dosen Pembimbing berkas. Mentor hanya bila ia pembukanya; Kaprodi hanya bila penanggung jawab.
+
+### Irisan B: kunjungan, berita acara, dan progress report
+
+- Kunjungan ke satu berkas atau satu mitra, dijadwalkan Staf Biro dengan petugas Staf atau Dosen Pembimbing berkas. Hanya petugas yang menyelesaikan (mulai hari kunjungan) dengan berita acara; lampiran opsional (PDF, PNG, JPEG, maksimal 5 MB, nama acak, tautan 5 menit, unduhan tercatat). Ubah jadwal berarti batalkan lalu buat baru. Isi berita acara hanya untuk Staf, Kepala Biro, petugas, Dosen berkas, dan Kaprodi prodi; Mentor, PIC Mitra, dan mahasiswa hanya melihat jadwal.
+- Progress report bulanan Mentor (nilai formatif 0 sampai 100, ringkasan, catatan): koreksi menjadi versi baru, versi lama tidak berubah (trigger). Mahasiswa tidak melihat nilai formatif. Bulan yang sudah lewat tanpa laporan muncul sebagai tugas `progress_report` di antrean Mentor.
+
+### Irisan C: peringatan dini
+
+- Diturunkan saat dibaca dari logbook yang lewat tenggat dan belum diajukan, nilai formatif terbaru, dan kehadiran tervalidasi (hari wajib menurut jadwal LA sampai kemarin; izin sakit atau izin yang disetujui dikeluarkan; dinilai setelah 5 hari kerja). Ambang per periode (`ambang_peringatan`, bawaan 2, 60, 75) diatur Kepala Biro dan tercatat di audit.
+
+### Irisan D: pekerja notifikasi
+
+- `antrean_notifikasi` tetap satu-satunya tempat kejadian dicatat; `pengiriman_notifikasi` unik per (notifikasi, penerima, kanal). Pekerja dua tahap, keduanya `FOR UPDATE SKIP LOCKED`: memecah penerima beralamat peran menjadi orang dengan menyaring cakupan berkas, lalu mengirim satu baris per transaksi. Gagal dicoba lagi dengan jeda 2, 4, 8, 16 menit, lalu gagal permanen pada percobaan kelima. Dua pekerja serentak tidak pernah mengirim pesan yang sama dua kali; bila proses mati sesudah pesan keluar tetapi sebelum commit, pesan bisa terkirim ulang (tanpa kunci idempotensi di penyedia, celah ini tidak bisa ditutup).
+- Kanal menurut jenis (`kanal_untuk`): pengingat logbook lewat WhatsApp, kasus dan kunjungan lewat email, peringatan dini hanya di aplikasi. Setiap pesan memuat tautan ke aplikasi (`FRONTEND_ORIGIN` + `tautan`, jalur dalam aplikasi saja) dan tidak pernah memuat token atau aksi.
+- Email lewat `PengirimEmail` yang sama dengan OTP mitra; SMTP (`lettre`) aktif bila `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_DARI` terisi semua (`SMTP_PORT` bawaan 587; 465 = TLS langsung). WhatsApp lewat antarmuka `PengirimWhatsapp`; implementasi awal hanya mencatat nomor tersamar ke log. `PUT /api/saya/whatsapp` mengisi nomor milik sendiri dengan persetujuan (UU 27/2022). SMTP sungguhan belum diuji karena belum ada server SMTP.
+
+### Irisan E: pengingat dan eskalasi
+
+- `jobs/pengingat.rs`, tiap 5 menit, idempoten lewat `kunci_dedup` dan constraint unik: pengingat logbook Senin 12.00 sampai 23.59 WIB (tanpa mengejar hari lain); eskalasi tugas pemeriksa hari ke-10 (PIC Mitra untuk giliran Mentor, Kaprodi untuk giliran Dosen) dan hari ke-14 (kasus otomatis jenis `mitra` atau `akademik`, pelaku sistem); peringatan dini dicatat sejak pertama terdeteksi (`peringatan_tercatat`), diberitahukan sekali, ditutup saat membaik, dan dieskalasi sekali ke Kepala Biro setelah 2 hari kerja; kasus `dibuka` atau `ditriase` tanpa respons 2 hari kerja naik ke tingkat 2. Hari libur nasional tidak dikenali.
+
+### Irisan F: layar
+
+- Satu tab bar tautan di modul Monitoring: `/modul/monitoring` (kasus; mahasiswa melaporkan masalah dari sini), `/kasus/:id`, `/kunjungan`, `/kunjungan/:id`, `/peringatan`, `/pengaturan` (ambang), `/progress-report/:berkasId`; serta `/pengaturan` (nomor WhatsApp, tautan di header). Tombol hanya dari `aksi_tersedia` server dan frontend tidak pernah mengirim status. Kasus dibuka dari konteksnya (peringatan dini, kartu antrean pemeriksa) karena selalu menyangkut satu berkas; kunjungan ke berkas dijadwalkan dari peringatan atau detail kasus, ke mitra dari halaman Kunjungan.
+- Antrean Mentor dan Dosen: label eskalasi dibedakan per peran, tugas progress report mengarah ke formulirnya, dan setiap kartu punya "Laporkan masalah". Notifikasi kasus dan kunjungan membawa tautan ke halamannya.
+- Menu `monitoring` kini juga untuk Mahasiswa (melaporkan masalah). PIC Mitra belum punya layar jadwal kunjungan (server mengizinkannya).
+- e2e `09-monitoring-kasus-kunjungan-peringatan.spec.ts` (bergantung pada spek 04 sampai 08).
+- Belum ada: layar pemantauan pengiriman notifikasi yang gagal, dan layar Biro atau Kaprodi untuk persentase kehadiran per program (menunggu Gate Completion).
 
 ## Pemeriksaan sebelum komit
 
