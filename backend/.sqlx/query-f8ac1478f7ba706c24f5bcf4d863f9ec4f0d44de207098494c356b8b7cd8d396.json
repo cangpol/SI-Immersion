@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id FROM berkas_immersion b\n           WHERE (CASE WHEN $1 THEN b.status = 'dinilai' ELSE b.status IN ('direkognisi', 'ditutup') END)\n           ORDER BY b.status_sejak LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f8ac1478f7ba706c24f5bcf4d863f9ec4f0d44de207098494c356b8b7cd8d396"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT la.mata_kuliah FROM learning_agreement la\n           JOIN penempatan pe ON pe.id = la.penempatan_id\n           WHERE pe.berkas_id = $1 AND pe.status = 'aktif' AND la.status = 'berlaku' LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mata_kuliah",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a5e934bb340a267dac83de663ce4abdb37bf34378732102dee0eca94807bb678"
+}

@@ -121,6 +121,8 @@ pub struct Konfigurasi {
     pub siakad_csv_dir: Option<PathBuf>,
     /// Folder CSV status pembayaran dari sistem keuangan; kosong = impor tidak berjalan.
     pub keuangan_csv_dir: Option<PathBuf>,
+    /// Folder tujuan berkas rekognisi untuk BAA; kosong = posting dijawab 503.
+    pub siakad_ekspor_dir: Option<PathBuf>,
     /// Koneksi role `immersion_sinkron` (satu-satunya yang boleh menulis cermin SIAKAD). Wajib bila folder diisi.
     pub database_url_sinkron: Option<String>,
     /// Penyimpanan berkas. Wajib di production; di development boleh kosong (unggah dijawab 503).
@@ -203,6 +205,7 @@ impl Konfigurasi {
 
         let siakad_csv_dir = nilai("SIAKAD_CSV_DIR").map(PathBuf::from);
         let keuangan_csv_dir = nilai("KEUANGAN_CSV_DIR").map(PathBuf::from);
+        let siakad_ekspor_dir = nilai("SIAKAD_EKSPOR_DIR").map(PathBuf::from);
         let database_url_sinkron = nilai("DATABASE_URL_SINKRON");
         if siakad_csv_dir.is_some() && database_url_sinkron.is_none() {
             masalah.push(
@@ -406,6 +409,7 @@ impl Konfigurasi {
                 hsts_aktif,
                 siakad_csv_dir,
                 keuangan_csv_dir,
+                siakad_ekspor_dir,
                 database_url_sinkron,
                 s3,
                 smtp,

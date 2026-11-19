@@ -618,12 +618,7 @@ async fn di_luar_cakupan_ditolak_403(pool: PgPool) {
     tidak_berlaku.sort();
     assert_eq!(
         tidak_berlaku,
-        [
-            "baa",
-            "kepala_biro_immersion",
-            "rektor",
-            "staf_biro_immersion"
-        ],
+        ["kepala_biro_immersion", "rektor", "staf_biro_immersion"],
         "skenario cakupan tidak berlaku untuk peran tingkat universitas/biro"
     );
 }
@@ -1586,7 +1581,7 @@ async fn semua_baris_lewat_endpoint_sah_atau_ditolak_sesuai_kategori(pool: PgPoo
             dicadangkan += 1;
         }
     }
-    assert_eq!((sah, dicadangkan), (30, 22));
+    assert_eq!((sah, dicadangkan), (29, 23));
 }
 
 #[sqlx::test]

@@ -30,7 +30,7 @@ use crate::{
         dengan_pembatas, header_keamanan, konteks_permintaan, normalisasi_galat, X_REQUEST_ID,
     },
     modules::{
-        asesmen::{self, penilaian as pnl},
+        asesmen::{self, penilaian as pnl, rekognisi as rkg},
         berkas::{self, BodyAksi, RingkasanBerkas},
         gate::{
             self, keputusan as kep, konfigurasi as konf, paket as pak, sk as sk_gate, JenisGate,
@@ -69,6 +69,8 @@ pub struct Status {
     pub email: Arc<dyn PengirimEmail>,
     /// Pengirim WhatsApp; implementasi awal hanya mencatat ke log.
     pub whatsapp: Arc<dyn crate::integrations::whatsapp::PengirimWhatsapp>,
+    /// Tujuan posting rekognisi ke SIAKAD; ekspor berkas bila `SIAKAD_EKSPOR_DIR` terisi.
+    pub siakad_sink: Arc<dyn crate::integrations::siakad_sink::SiakadSink>,
     pub oidc: Arc<OidcCache>,
     /// Kosong bila S3 belum dikonfigurasi: unggah dan unduh dokumen dijawab 503.
     pub penyimpanan: Option<crate::integrations::penyimpanan::Penyimpanan>,
@@ -90,6 +92,7 @@ impl Status {
             (None, Lingkungan::Development) => Arc::new(EmailLog),
             (None, Lingkungan::Production) => Arc::new(EmailTidakDikonfigurasi),
         };
+        let konfig_ekspor = konfig.siakad_ekspor_dir.clone();
         let penyimpanan = konfig.s3.as_ref().map(|c| {
             crate::integrations::penyimpanan::Penyimpanan::dari_config(c)
                 .expect("konfigurasi S3 sudah divalidasi")
@@ -99,6 +102,12 @@ impl Status {
             konfig: Arc::new(konfig),
             email,
             whatsapp: Arc::new(crate::integrations::whatsapp::WhatsappLog),
+            siakad_sink: match &konfig_ekspor {
+                Some(folder) => Arc::new(crate::integrations::siakad_sink::EksporBerkas {
+                    folder: folder.clone(),
+                }),
+                None => Arc::new(crate::integrations::siakad_sink::SinkTidakDikonfigurasi),
+            },
             oidc: Arc::new(OidcCache::default()),
             penyimpanan,
         }
@@ -114,6 +123,14 @@ impl Status {
 
     pub fn dengan_email(mut self, email: Arc<dyn PengirimEmail>) -> Self {
         self.email = email;
+        self
+    }
+
+    pub fn dengan_siakad_sink(
+        mut self,
+        sink: Arc<dyn crate::integrations::siakad_sink::SiakadSink>,
+    ) -> Self {
+        self.siakad_sink = sink;
         self
     }
 
@@ -209,6 +226,9 @@ impl Status {
         pnl::isi_nilai,
         pnl::daftar,
         pnl::aksi,
+        rkg::lihat,
+        rkg::daftar,
+        rkg::posting,
         kmp::tambah,
         kmp::daftar,
         tgh::terbitkan,
@@ -379,6 +399,11 @@ impl Status {
         pnl::BodyNilai,
         pnl::BodyAksiPenilaian,
         pnl::RingkasanPenilaian,
+        rkg::Syarat,
+        rkg::MataKuliah,
+        rkg::BarisRekognisi,
+        rkg::DetailRekognisi,
+        rkg::RingkasanRekognisi,
         kmp::KomponenBiayaDto,
         kmp::BodyKomponen,
         tgh::TagihanDto,

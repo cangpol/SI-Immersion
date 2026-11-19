@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT huruf, bobot_mutu::float8 AS \"bobot!\" FROM skala_nilai\n           WHERE batas_min <= $1::float8::numeric ORDER BY batas_min DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "huruf",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "bobot!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "a8cf444b0a55488b568dac7cae39f8308cf9bceae6e5aed08050633f1dcb782d"
+}

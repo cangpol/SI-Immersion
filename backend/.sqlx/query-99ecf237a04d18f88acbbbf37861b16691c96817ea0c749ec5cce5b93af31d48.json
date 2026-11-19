@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (kode_mk) kode_mk, nama_mk, sks, nilai_huruf, nilai_angka::float8 AS \"nilai_angka!\",\n                  versi, to_char(diposting_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"diposting_pada!\",\n                  referensi_siakad\n           FROM rekognisi WHERE berkas_id = $1 ORDER BY kode_mk, versi DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kode_mk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama_mk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "sks",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "nilai_huruf",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "nilai_angka!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "versi",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "diposting_pada!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "referensi_siakad",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "99ecf237a04d18f88acbbbf37861b16691c96817ea0c749ec5cce5b93af31d48"
+}
