@@ -260,6 +260,39 @@ Modul `modules/monitoring/` (kasus, kunjungan, progress report, peringatan dini)
 - e2e `09-monitoring-kasus-kunjungan-peringatan.spec.ts` (bergantung pada spek 04 sampai 08).
 - Belum ada: layar pemantauan pengiriman notifikasi yang gagal, dan layar Biro atau Kaprodi untuk persentase kehadiran per program (menunggu Gate Completion).
 
+## Asesmen, rekognisi, dan keuangan (M8 dan M11, irisan A sampai E)
+
+Modul `modules/keuangan/` dan `modules/asesmen/` (penilaian, rekognisi, koreksi), ekspor SIAKAD di `integrations/siakad_sink.rs`, impor keuangan di `jobs/keuangan.rs`, dan layar di `frontend/src/features/asesmen/` dan `features/keuangan/`.
+
+### Irisan A: keuangan (M11)
+
+- Biro Keuangan menetapkan komponen biaya per program (rupiah penuh), menerbitkan tagihan untuk berkas yang sudah ditempatkan, dan mengonfirmasi lunas. Tagihan, jumlahnya, dan pelunasan tidak dapat dihapus atau dibalik (trigger).
+- **Satu pintu status lunas:** `tagihan::tandai_lunas` dipakai konfirmasi Biro Keuangan dan impor sistem keuangan (`SumberKeuangan`, sumber saat ini CSV `nim,komponen,status` di `KEUANGAN_CSV_DIR`, kosong = job tidak berjalan). Modul lain hanya membaca `status_keuangan`. Berkas lunas bila semua komponen biaya programnya sudah ditagihkan dan lunas; program tanpa komponen dianggap tanpa biaya, dan menerbitkan tagihan tidak dapat dilewati.
+
+### Irisan B: penilaian per semester (M8)
+
+- Rubrik dan bobot dibaca dari Aturan Skema program berkas (tidak ada percabangan per skema). Tiap komponen punya `penilai`: `dosen` (bawaan) atau `mentor`; nama komponen unik. Skala huruf ada di tabel `skala_nilai` (A mulai 85, A- 80, B+ 75, B 70, B- 65, C+ 60, C 55, D 40) dan hanya berubah lewat migrasi.
+- Penilaian dibuat otomatis pada skor pertama: Dibuka, Komponen Terisi (otomatis saat semua komponen punya skor), Ditetapkan (Kaprodi prodi mahasiswa; nilai berbobot dihitung server), Terposting. Skor append-only: koreksi sebelum ditetapkan menjadi versi baru. Mahasiswa tidak melihat rincian skor; Mentor hanya komponennya.
+
+### Irisan C: rekognisi 40 SKS
+
+- Mata kuliah konversi dibaca dari Learning Agreement yang berlaku (hasil `pemetaan_sks` yang disahkan). Kesiapan, ditulis satu kali di `rekognisi::kesiapan`: kedua semester ditetapkan, status lunas, dan total tepat 40 SKS. Nilai akhir adalah rata-rata dua nilai semester; setiap mata kuliah menerima nilai akhir yang sama.
+- BAA memposting dalam satu transaksi: aksi workflow `rekognisi` (hanya lewat modul, tidak lewat endpoint aksi umum), baris `rekognisi` (append-only), pengiriman lewat trait `SiakadSink`, dan penguncian kedua penilaian. Implementasi awal `EksporBerkas` menulis `rekognisi-<periode>-<nim>.csv` ke `SIAKAD_EKSPOR_DIR` (kosong = posting dijawab 503 dengan petunjuk). Bila pengiriman gagal, tidak ada yang berubah.
+- Celah yang tidak dapat ditutup: bila proses mati sesudah berkas tertulis tetapi sebelum commit, berkas ekspor ada tanpa status terposting; nama berkas deterministik, jadi posting ulang menimpanya. Sel CSV yang diawali `=`, `+`, `-`, atau `@` dinetralkan.
+
+### Irisan D: Koreksi Nilai
+
+- Satu-satunya jalan mengubah nilai yang sudah terposting. Kaprodi mengajukan perubahan skor beserta alasan; BAA memutus, dan orangnya tidak boleh sama dengan pengaju. Satu koreksi terbuka per berkas.
+- Bila disetujui: skor menjadi versi baru, nilai semester dan nilai akhir dihitung ulang, rekognisi versi berikutnya dibuat untuk seluruh mata kuliah (mengikuti rekognisi yang sudah terposting, bukan LA sekarang) dan dikirim ulang; berkas ekspor koreksi bernama `...-koreksi2.csv` agar berkas lama tidak tertimpa. Pagar basis data hanya terbuka untuk penulisan yang menunjuk koreksi berstatus disetujui untuk berkas yang sama.
+- Keterbatasan: nilai yang sudah ditetapkan tetapi belum diposting tidak dapat dikoreksi lewat aplikasi (spesifikasi hanya mengatur Koreksi Nilai setelah posting).
+
+### Irisan E: layar
+
+- Modul Asesmen (`/modul/asesmen`): beranda berkas per peran (Dosen, Mentor, Kaprodi, mahasiswa, pengelola), halaman berkas (`/berkas/:id`) dengan penilaian dua semester, rekognisi, tagihan, dan pengajuan koreksi, daftar rekognisi (`/rekognisi`), serta daftar dan detail koreksi (`/koreksi`). Modul Keuangan (`/modul/keuangan`): komponen biaya, terbitkan tagihan, dan konfirmasi lunas; Staf, Kepala Biro, dan BAA hanya membaca. Editor Aturan Skema memilih penilai per komponen rubrik.
+- Tombol hanya dari `aksi_tersedia` atau `boleh_*` server; frontend hanya mengirim aksi dan skor, tidak pernah status atau nilai berbobot. `GET /api/asesmen/berkas` dan `GET /api/keuangan/program` adalah jalur baca ringkas agar peran tanpa akses ke Aturan Skema tetap dapat menemukan datanya.
+- e2e `10-asesmen-rekognisi-keuangan.spec.ts` (bergantung pada spek 04 sampai 09; `SIAKAD_EKSPOR_DIR` diarahkan ke folder sementara). Gate Completion belum punya antarmuka, sehingga spek menaikkan berkas ke Dinilai lewat SQL (helper `sql` di `e2e/bantu.ts`); semua yang diuji tetap lewat antarmuka.
+- Belum ada: Gate Completion dan aksi `tutup`, tugas penilaian di antrean Dosen dan Mentor dengan tenggat 10 hari kerja (belum ada pemicu waktunya), dan layar pemantauan kegagalan ekspor SIAKAD.
+
 ## Pemeriksaan sebelum komit
 
 ```bash

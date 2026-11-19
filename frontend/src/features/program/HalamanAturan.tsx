@@ -31,7 +31,7 @@ type Isian = {
   dokumen: string;
   templat: string;
   laporan: Array<{ nama: string; frekuensi: Frekuensi }>;
-  rubrik: Array<{ nama: string; bobot: string }>;
+  rubrik: Array<{ nama: string; bobot: string; penilai: "dosen" | "mentor" }>;
 };
 
 /** Angka dengan koma atau titik desimal; kosong berarti tidak diisi. */
@@ -49,7 +49,7 @@ function dariIsi(i: Isi): Isian {
     dokumen: (i.dokumen_wajib ?? []).join(", "),
     templat: i.templat_la ?? "",
     laporan: (i.jenis_laporan ?? []).map((l) => ({ nama: l.nama, frekuensi: l.frekuensi })),
-    rubrik: (i.rubrik ?? []).map((r) => ({ nama: r.nama, bobot: String(r.bobot).replace(".", ",") })),
+    rubrik: (i.rubrik ?? []).map((r) => ({ nama: r.nama, bobot: String(r.bobot).replace(".", ","), penilai: r.penilai ?? "dosen" })),
   };
 }
 
@@ -63,7 +63,7 @@ function keIsi(f: Isian): Isi {
     dokumen_wajib: f.dokumen.split(/[,\n]/).map((d) => d.trim()).filter(Boolean),
     templat_la: f.templat.trim() || null,
     jenis_laporan: f.laporan.map((l) => ({ nama: l.nama.trim(), frekuensi: l.frekuensi })),
-    rubrik: f.rubrik.map((r) => ({ nama: r.nama.trim(), bobot: angka(r.bobot) ?? 0 })),
+    rubrik: f.rubrik.map((r) => ({ nama: r.nama.trim(), bobot: angka(r.bobot) ?? 0, penilai: r.penilai })),
   };
 }
 
@@ -209,12 +209,20 @@ function FormAturan({ id, data }: { id: string; data: components["schemas"]["Atu
             <CardBody className="flex flex-col gap-3">
               {f.rubrik.length === 0 && <p className="text-sm text-text-muted">Belum ada komponen rubrik.</p>}
               {f.rubrik.map((r, i) => (
-                <div key={i} className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end">
+                <div key={i} className="grid gap-3 sm:grid-cols-[1fr_8rem_11rem_auto] sm:items-end">
                   <FormField label={`Komponen ${i + 1}`}>
                     {(p) => <Input {...p} value={r.nama} onChange={(e) => ubah({ rubrik: f.rubrik.map((x, j) => (j === i ? { ...x, nama: e.target.value } : x)) })} />}
                   </FormField>
                   <FormField label="Bobot (%)">
                     {(p) => <Input {...p} inputMode="decimal" value={r.bobot} onChange={(e) => ubah({ rubrik: f.rubrik.map((x, j) => (j === i ? { ...x, bobot: e.target.value } : x)) })} />}
+                  </FormField>
+                  <FormField label="Diisi oleh">
+                    {(p) => (
+                      <Select {...p} value={r.penilai} onChange={(e) => ubah({ rubrik: f.rubrik.map((x, j) => (j === i ? { ...x, penilai: e.target.value as "dosen" | "mentor" } : x)) })}>
+                        <option value="dosen">Dosen Pembimbing</option>
+                        <option value="mentor">Mentor Mitra</option>
+                      </Select>
+                    )}
                   </FormField>
                   <Button varian="ghost" aria-label={`Hapus komponen ${i + 1}`} onClick={() => ubah({ rubrik: f.rubrik.filter((_, j) => j !== i) })}>
                     <Trash2 className="size-4" aria-hidden="true" />
@@ -222,7 +230,7 @@ function FormAturan({ id, data }: { id: string; data: components["schemas"]["Atu
                 </div>
               ))}
               <div className="flex flex-wrap items-center gap-3">
-                <Button varian="outline" onClick={() => ubah({ rubrik: [...f.rubrik, { nama: "", bobot: "" }] })}>
+                <Button varian="outline" onClick={() => ubah({ rubrik: [...f.rubrik, { nama: "", bobot: "", penilai: "dosen" as const }] })}>
                   <Plus className="size-4" aria-hidden="true" />
                   Tambah komponen
                 </Button>

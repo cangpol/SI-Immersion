@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
+import { EKSPOR_DIR } from "./e2e/konstanta";
 
 // Tes ujung ke ujung memakai backend dan frontend KHUSUS di port berbeda dari pengembangan (8081 dan 5174) dengan
 // database `immersion_e2e` yang disiapkan `npm run e2e:siapkan`. Sesi pengembangan Anda tidak terganggu.
@@ -71,6 +72,7 @@ export default defineConfig({
         S3_SECRET_KEY: env.S3_SECRET_KEY ?? "",
         S3_BUCKET: BUCKET,
         SIAKAD_CSV_DIR: "",
+        SIAKAD_EKSPOR_DIR: EKSPOR_DIR,
       },
     },
     {

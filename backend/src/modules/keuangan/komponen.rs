@@ -164,3 +164,54 @@ pub async fn daftar(
             .collect(),
     ))
 }
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProgramKeuangan {
+    pub id: Uuid,
+    pub periode: String,
+    pub skema: String,
+    pub status: String,
+    pub komponen: i64,
+    pub tagihan_belum_lunas: i64,
+    pub tagihan_lunas: i64,
+}
+
+/// Program beserta ringkasan biaya dan tagihannya. Jalur baca khusus keuangan, supaya Biro Keuangan dan BAA tidak perlu
+/// akses ke Aturan Skema hanya untuk memilih program.
+#[utoipa::path(get, path = "/api/keuangan/program", operation_id = "keuangan_daftar_program",
+    responses(
+    (status = 200, body = Vec<ProgramKeuangan>),
+    (status = 403, body = BodyGalat, description = "Peran tidak berwenang"),
+))]
+pub async fn daftar_program(
+    State(status): State<Status>,
+    pengguna: Pengguna,
+) -> Result<Json<Vec<ProgramKeuangan>>, GalatApi> {
+    wajib_peran(&pengguna, PERAN_BACA)?;
+    let baris = sqlx::query!(
+        r#"SELECT p.id, pe.nama AS periode, s.nama AS skema, p.status::text AS "status!",
+                  (SELECT count(*) FROM komponen_biaya k WHERE k.program_id = p.id) AS "komponen!",
+                  (SELECT count(*) FROM tagihan t JOIN komponen_biaya k ON k.id = t.komponen_id
+                    WHERE k.program_id = p.id AND t.status = 'belum_lunas') AS "belum!",
+                  (SELECT count(*) FROM tagihan t JOIN komponen_biaya k ON k.id = t.komponen_id
+                    WHERE k.program_id = p.id AND t.status = 'lunas') AS "lunas!"
+           FROM program p JOIN periode pe ON pe.id = p.periode_id JOIN skema s ON s.id = p.skema_id
+           ORDER BY pe.tanggal_buka DESC, s.nama"#
+    )
+    .fetch_all(&status.db)
+    .await?;
+    Ok(Json(
+        baris
+            .into_iter()
+            .map(|r| ProgramKeuangan {
+                id: r.id,
+                periode: r.periode,
+                skema: r.skema,
+                status: r.status,
+                komponen: r.komponen,
+                tagihan_belum_lunas: r.belum,
+                tagihan_lunas: r.lunas,
+            })
+            .collect(),
+    ))
+}

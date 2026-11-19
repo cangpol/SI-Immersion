@@ -147,6 +147,27 @@ describe("Halaman Aturan Skema", () => {
     expect(body.rubrik.map((r) => r.bobot)).toEqual([60, 40]);
   });
 
+  it("memilih siapa yang mengisi tiap komponen rubrik; aturan lama tanpa penilai dianggap Dosen Pembimbing", async () => {
+    const panggilan = pasangServer(
+      dasar(SAYA_STAF, {
+        "GET /api/aturan-skema/a1": () => Response.json(ATURAN),
+        "PUT /api/aturan-skema/a1": () => Response.json(ATURAN),
+      }),
+    );
+    tampilRute(RUTE, "/modul/program/aturan/a1");
+    const pilih = await screen.findAllByLabelText("Diisi oleh");
+    await waitFor(() => expect(pilih[0]).toBeEnabled());
+    expect(pilih.map((p) => (p as HTMLSelectElement).value)).toEqual(["dosen", "dosen"]);
+    await userEvent.selectOptions(pilih[0]!, "mentor");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan Aturan Skema" }));
+    await waitFor(() => expect(panggilan.some((p) => p.metode === "PUT")).toBe(true));
+    const body = panggilan.find((p) => p.metode === "PUT")?.body as { rubrik: { nama: string; penilai: string }[] };
+    expect(body.rubrik.map((r) => [r.nama, r.penilai])).toEqual([
+      ["Nilai mitra", "mentor"],
+      ["Nilai dosen", "dosen"],
+    ]);
+  });
+
   it("jumlah bobot yang salah ditandai dan galat server ditampilkan apa adanya", async () => {
     pasangServer(
       dasar(SAYA_STAF, {

@@ -511,3 +511,37 @@ async fn impor_melunasi_lewat_jalur_yang_sama_dan_idempoten(pool: PgPool) {
         true
     );
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn daftar_program_keuangan_meringkas_komponen_dan_tagihan(pool: PgPool) {
+    let d = dunia(pool).await;
+    komponen(&d, "Asuransi", 500_000).await;
+    terbitkan(&d).await;
+    let ambil = |sesi: &Sesi| {
+        let pool = d.pool.clone();
+        let req = common::http::minta("GET", "/api/keuangan/program", Some(sesi), None);
+        async move {
+            common::kirim(
+                &immersion_backend::app::bangun_router(common::status(&pool, &[])),
+                req,
+            )
+            .await
+        }
+    };
+    for sesi in [&d.keuangan, &d.staf, &d.baa] {
+        let r = ambil(sesi).await;
+        assert_eq!(r.status, 200);
+        let p = &r.json()[0];
+        assert_eq!(
+            (
+                p["komponen"].as_i64(),
+                p["tagihan_belum_lunas"].as_i64(),
+                p["tagihan_lunas"].as_i64()
+            ),
+            (Some(1), Some(1), Some(0))
+        );
+    }
+    for sesi in [&d.kaprodi, &d.mhs, &d.dosen] {
+        assert_eq!(ambil(sesi).await.status, 403);
+    }
+}

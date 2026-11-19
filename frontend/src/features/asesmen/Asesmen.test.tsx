@@ -177,6 +177,7 @@ describe("Halaman berkas: penilaian", () => {
     pasang(saya, {
       "GET /api/asesmen/berkas/b1/penilaian": () => Response.json(penilaian),
       "GET /api/asesmen/berkas/b1/rekognisi": () => Response.json(rekognisi),
+      "GET /api/keuangan/berkas/b1": () => Response.json({ status: { lunas: true, belum_lunas: 0, belum_terbit: 0 }, tagihan: [] }),
       ...tambahan,
     });
 
@@ -257,6 +258,25 @@ describe("Halaman berkas: penilaian", () => {
     expect((await screen.findAllByText(/Rubrik penilaian program ini belum disusun/)).length).toBe(2);
   });
 
+  it("mahasiswa melihat tagihannya; Dosen tidak memuat data keuangan sama sekali", async () => {
+    const tagihan = {
+      status: { lunas: false, belum_lunas: 1, belum_terbit: 0 },
+      tagihan: [{ id: "t1", berkas_id: "b1", nim: "MHS-1", mahasiswa: "Ani Lestari", komponen: "Asuransi", jumlah: 500000, status: "belum_lunas", diterbitkan_pada: "2026-11-18T03:00:00Z", dilunasi_pada: null, sumber_lunas: null, aksi_tersedia: [] }],
+    };
+    dasar(MAHASISWA, detailPenilaian({ komponen: [] }, { komponen: [] }), detailRekognisi(), { "GET /api/keuangan/berkas/b1": () => Response.json(tagihan) });
+    tampilRute(rute, "/modul/asesmen/berkas/b1");
+    const daftar = await screen.findByRole("list", { name: "Tagihan berkas" });
+    expect(within(daftar).getByText(/Asuransi · Rp 500\.000/)).toBeInTheDocument();
+    expect(within(daftar).getByText("Belum lunas")).toBeInTheDocument();
+  });
+
+  it("Dosen tidak meminta data keuangan", async () => {
+    const panggilan = dasar(DOSEN, detailPenilaian());
+    tampilRute(rute, "/modul/asesmen/berkas/b1");
+    await screen.findByText("Semester 1");
+    expect(panggilan.some((p) => p.path.startsWith("/api/keuangan"))).toBe(false);
+  });
+
   it("tidak melanggar aksesibilitas", async () => {
     dasar(DOSEN, detailPenilaian({ komponen: [komponen({ boleh_diisi: true })] }));
     const { container } = tampilRute(rute, "/modul/asesmen/berkas/b1");
@@ -270,6 +290,7 @@ describe("Halaman berkas: rekognisi dan koreksi", () => {
     pasang(saya, {
       "GET /api/asesmen/berkas/b1/penilaian": () => Response.json(detailPenilaian({ status: "terposting", nilai_semester: 84, nilai_huruf: "A-" }, { status: "terposting", nilai_semester: 76 })),
       "GET /api/asesmen/berkas/b1/rekognisi": () => Response.json(rekognisi),
+      "GET /api/keuangan/berkas/b1": () => Response.json({ status: { lunas: true, belum_lunas: 0, belum_terbit: 0 }, tagihan: [] }),
       ...tambahan,
     });
 

@@ -22,6 +22,7 @@ pub fn rute() -> Router<Status> {
             "/api/keuangan/program/{id}/tagihan",
             post(tagihan::terbitkan),
         )
+        .route("/api/keuangan/program", get(komponen::daftar_program))
         .route("/api/keuangan/tagihan", get(tagihan::daftar))
         .route("/api/keuangan/tagihan/{id}/aksi", post(tagihan::aksi))
         .route("/api/keuangan/berkas/{id}", get(tagihan::per_berkas))

@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, pe.nama AS periode, s.nama AS skema, p.status::text AS \"status!\",\n                  (SELECT count(*) FROM komponen_biaya k WHERE k.program_id = p.id) AS \"komponen!\",\n                  (SELECT count(*) FROM tagihan t JOIN komponen_biaya k ON k.id = t.komponen_id\n                    WHERE k.program_id = p.id AND t.status = 'belum_lunas') AS \"belum!\",\n                  (SELECT count(*) FROM tagihan t JOIN komponen_biaya k ON k.id = t.komponen_id\n                    WHERE k.program_id = p.id AND t.status = 'lunas') AS \"lunas!\"\n           FROM program p JOIN periode pe ON pe.id = p.periode_id JOIN skema s ON s.id = p.skema_id\n           ORDER BY pe.tanggal_buka DESC, s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "komponen!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "belum!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "lunas!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "979c0cb6b57a1fcba050c96347d273a50c1d63b93317361b6522feaa9b625826"
+}

@@ -11,6 +11,7 @@ import {
   type KomponenNilai,
   type SemesterPenilaian,
 } from "../../api/asesmen";
+import { useKeuanganBerkas } from "../../api/keuangan";
 import { useSaya } from "../../api/kueri";
 import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
@@ -20,6 +21,7 @@ import { Input } from "../../components/ui/Input";
 import { useToast } from "../../components/ui/Toast";
 import { pesanGalat } from "../../lib/galat";
 import { punyaPeran } from "../monitoring/peran";
+import { LencanaTagihan, rupiah } from "../keuangan/HalamanKeuangan";
 import { DialogAjukanKoreksi } from "./DialogAjukanKoreksi";
 import { angka, LABEL_STATUS_BERKAS, LencanaPenilaian } from "./lencana";
 import { NavAsesmen } from "./NavAsesmen";
@@ -209,6 +211,40 @@ function KartuRekognisi({ berkasId, r }: { berkasId: string; r: DetailRekognisi 
   );
 }
 
+/** Tagihan dan status lunas berkas ini (hanya dibaca dari modul Keuangan). */
+function KartuKeuangan({ berkasId }: { berkasId: string }) {
+  const keu = useKeuanganBerkas(berkasId);
+  return (
+    <Card aria-labelledby="judul-keuangan">
+      <CardHeader id="judul-keuangan" judul="Administrasi keuangan" deskripsi="Syarat rekognisi: semua tagihan program sudah lunas." />
+      <CardBody className="flex flex-col gap-3">
+        {keu.isPending ? (
+          <p className="text-sm text-text-muted">Memuat tagihan…</p>
+        ) : keu.isError ? (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
+            {pesanGalat(keu.error)}
+          </p>
+        ) : keu.data.tagihan.length === 0 ? (
+          <p className="text-sm text-text-muted">
+            {keu.data.status.lunas ? "Program ini tidak memiliki biaya yang harus dibayar." : "Tagihan belum diterbitkan. Biro Keuangan menerbitkannya setelah penempatan ditetapkan."}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2" aria-label="Tagihan berkas">
+            {keu.data.tagihan.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 text-[15px] text-text">
+                <span>
+                  {t.komponen} · {rupiah(t.jumlah)}
+                </span>
+                <LencanaTagihan status={t.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
 /** Penilaian dua semester, rekognisi, dan pintu ke Koreksi Nilai untuk satu berkas. */
 export function HalamanNilaiBerkas() {
   const { id = "" } = useParams();
@@ -219,6 +255,7 @@ export function HalamanNilaiBerkas() {
   const mahasiswa = punyaPeran(saya.data, "mahasiswa") && !punyaPeran(saya.data, "kaprodi", "dosen_pembimbing", "mentor_mitra", "baa", "staf_biro_immersion", "kepala_biro_immersion");
   const kaprodi = punyaPeran(saya.data, "kaprodi");
   const pengelola = punyaPeran(saya.data, "kaprodi", "baa", "staf_biro_immersion", "kepala_biro_immersion");
+  const lihatKeuangan = punyaPeran(saya.data, "mahasiswa", "kaprodi", "baa", "staf_biro_immersion", "kepala_biro_immersion");
 
   return (
     <div>
@@ -253,6 +290,7 @@ export function HalamanNilaiBerkas() {
             ) : (
               rekognisi.data && <KartuRekognisi berkasId={id} r={rekognisi.data} />
             )}
+            {lihatKeuangan && <KartuKeuangan berkasId={id} />}
             {pengelola && rekognisi.data && (
               <Card aria-labelledby="judul-koreksi">
                 <CardHeader

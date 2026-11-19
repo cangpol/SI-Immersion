@@ -46,7 +46,7 @@ SELECT id, 'CPL-1', 'Mampu menerapkan analisis data dan pemrograman pada masalah
 INSERT INTO pemetaan_sks (prodi_id, skema_id, kode_mk, nama_mk, sks, versi, disahkan_pada)
 SELECT p.id, s.id, v.kode, v.nama, v.sks, 1, now()
 FROM prodi p, skema s,
-     (VALUES ('TI-401', 'Praktik Industri', 12), ('TI-402', 'Proyek Kolaboratif', 8)) AS v(kode, nama, sks)
+     (VALUES ('TI-401', 'Praktik Industri', 24), ('TI-402', 'Proyek Kolaboratif', 16)) AS v(kode, nama, sks)
 WHERE p.kode = 'TI' AND s.jenis = 'internship_coop';
 INSERT INTO pemetaan_sks_cpl (pemetaan_sks_id, cpl_id)
 SELECT ps.id, c.id FROM pemetaan_sks ps JOIN cpl c ON c.prodi_id = ps.prodi_id;

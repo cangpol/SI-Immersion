@@ -695,6 +695,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/keuangan/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Program beserta ringkasan biaya dan tagihannya. Jalur baca khusus keuangan, supaya Biro Keuangan dan BAA tidak perlu
+         *     akses ke Aturan Skema hanya untuk memilih program.
+         */
+        get: operations["keuangan_daftar_program"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keuangan/program/{id}/komponen": {
         parameters: {
             query?: never;
@@ -3451,6 +3471,19 @@ export interface components {
             skema_jenis: string;
             status: string;
         };
+        ProgramKeuangan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            komponen: number;
+            periode: string;
+            skema: string;
+            status: string;
+            /** Format: int64 */
+            tagihan_belum_lunas: number;
+            /** Format: int64 */
+            tagihan_lunas: number;
+        };
         ProgramPendaftaran: {
             dokumen_wajib: string[];
             /** Format: uuid */
@@ -5993,6 +6026,34 @@ export interface operations {
             };
             /** @description Berkas tidak ada */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    keuangan_daftar_program: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramKeuangan"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

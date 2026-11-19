@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /** Alamat frontend e2e (lihat playwright.config.ts). Semua permintaan API lewat proxy Vite, seperti pengguna sungguhan. */
@@ -20,6 +23,8 @@ export const AKUN = {
   dosen: "dosen@contoh.upitra.test",
   pic: "pic@mitra-a.contoh.test",
   kepala: "kepala.biro@contoh.upitra.test",
+  baa: "baa@contoh.upitra.test",
+  keuangan: "keuangan@contoh.upitra.test",
 } as const;
 
 export const NAMA = {
@@ -132,4 +137,25 @@ export async function daftarSampaiEligible(browser: Browser, email: string, nama
   expect(detail.status).toBe("eligible");
   for (const s of [mhs, staf, kaprodi]) await s.konteks.close();
   return id;
+}
+
+/**
+ * Menjalankan SQL pada database e2e sebagai pemilik skema, lewat kontainer PostgreSQL (seperti siapkan.mjs). HANYA untuk
+ * menyiapkan keadaan yang belum punya antarmuka (mis. berkas `dinilai`, karena Gate Completion belum ada); perilaku yang
+ * diuji tetap lewat antarmuka.
+ */
+export function sql(perintah: string): string {
+  const env: Record<string, string> = {};
+  for (const baris of readFileSync(fileURLToPath(new URL("../../backend/.env", import.meta.url)), "utf8").split(/\r?\n/)) {
+    const m = baris.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m?.[1] && m[2] !== undefined) env[m[1]] = m[2].trim();
+  }
+  const url = new URL(process.env.MIGRATOR_DATABASE_URL ?? env.MIGRATOR_DATABASE_URL ?? "");
+  const wadah = process.env.E2E_POSTGRES_CONTAINER ?? "immersion-dev-postgres-1";
+  const db = process.env.E2E_DB ?? "immersion_e2e";
+  return execFileSync(
+    "docker",
+    ["exec", "-i", "-e", `PGPASSWORD=${decodeURIComponent(url.password)}`, wadah, "psql", "-h", "127.0.0.1", "-U", decodeURIComponent(url.username), "-d", db, "-v", "ON_ERROR_STOP=1", "-At"],
+    { input: perintah, encoding: "utf8" },
+  );
 }
