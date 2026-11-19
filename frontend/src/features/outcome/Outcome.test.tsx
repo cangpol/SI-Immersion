@@ -10,8 +10,18 @@ const orang = (nama: string, p: string) => ({ ...SAYA_STAF, nama, menu: ["outcom
 const STAF = orang("Staf Biro", "staf_biro_immersion");
 const LPM = orang("LPM", "lpm");
 const MHS = orang("Ani", "mahasiswa");
+const KAPRODI = orang("Kaprodi TI", "kaprodi");
 
-const PERIODE = [{ id: "pr1", nama: "Angkatan 2026" }];
+const PERIODE = [{ id: "pr1", nama: "Angkatan 2026", tanggal_buka: "2026-01-01", tanggal_tutup: "2026-12-31", status: "berjalan", ambang_cpl: 55 }];
+const CPL = {
+  periode_id: "pr1",
+  periode: "Angkatan 2026",
+  ambang: 55,
+  baris: [
+    { cpl_id: "c1", kode: "CPL1", deskripsi: "Analisis", prodi_id: "p1", prodi: "Teknik Informatika", peserta: 4, tercapai: 3, persen: 75, rata_nilai: 71.5 },
+    { cpl_id: "c2", kode: "CPL2", deskripsi: "Kerja sama", prodi_id: "p1", prodi: "Teknik Informatika", peserta: 0, tercapai: 0, persen: null, rata_nilai: null },
+  ],
+};
 const pertanyaan = { id: "q1", urutan: 1, teks: "Seberapa puas Anda?", tipe: "skala", wajib: true, opsi: [], opsi_positif: [] };
 const instrumen = (ubah: Record<string, unknown> = {}) => ({
   id: "i1",
@@ -47,6 +57,7 @@ function pasang(saya: object, peta: PetaServer = {}) {
     "GET /api/periode": () => Response.json(PERIODE),
     "GET /api/outcome/survei/instrumen": () => Response.json([instrumen()]),
     "GET /api/outcome/survei/tugas": () => Response.json([tugas()]),
+    "GET /api/outcome/cpl": () => Response.json(CPL),
     ...peta,
   });
 }
@@ -184,5 +195,110 @@ describe("Outcome: responden", () => {
     await user.click(await screen.findByRole("button", { name: /Isi survei/ }));
     const dialog = await screen.findByRole("dialog");
     expect((await axe(dialog, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
+});
+
+describe("Outcome: ketercapaian CPL", () => {
+  it("menampilkan tabel data di samping batang, CPL tanpa data berupa teks dan bukan 0%", async () => {
+    pasang(STAF);
+    tampilRute(rute, "/modul/outcome");
+    const tabel = await screen.findByRole("table", { name: "Ketercapaian CPL Teknik Informatika" });
+    expect(within(tabel).getByText(/75% \(3 dari 4\), rata-rata 71,5/)).toBeInTheDocument();
+    expect(within(tabel).getByText("Belum ada data")).toBeInTheDocument();
+    expect(within(tabel).queryByText(/^0%/)).not.toBeInTheDocument();
+  });
+
+  it("Biro menyimpan ambang lewat endpoint periode dengan nama dan tanggal yang sama", async () => {
+    const panggilan = pasang(STAF, { "PUT /api/periode/pr1": () => Response.json({ ...PERIODE[0], ambang_cpl: 70 }) });
+    const user = userEvent.setup();
+    tampilRute(rute, "/modul/outcome");
+    const isian = await screen.findByLabelText("Ambang ketercapaian (nilai akhir)");
+    await user.clear(isian);
+    await user.type(isian, "70");
+    await user.click(screen.getByRole("button", { name: "Simpan ambang" }));
+    await waitFor(() => expect(panggilan.some((p) => p.metode === "PUT")).toBe(true));
+    expect(panggilan.find((p) => p.metode === "PUT")!.body).toEqual({ nama: "Angkatan 2026", tanggal_buka: "2026-01-01", tanggal_tutup: "2026-12-31", ambang_cpl: 70 });
+  });
+
+  it("menolak ambang di luar 1 sampai 100 tanpa memanggil server", async () => {
+    const panggilan = pasang(STAF);
+    const user = userEvent.setup();
+    tampilRute(rute, "/modul/outcome");
+    const isian = await screen.findByLabelText("Ambang ketercapaian (nilai akhir)");
+    await user.clear(isian);
+    await user.type(isian, "150");
+    await user.click(screen.getByRole("button", { name: "Simpan ambang" }));
+    expect(await screen.findByText(/angka 1 sampai 100/)).toBeInTheDocument();
+    expect(panggilan.some((p) => p.metode === "PUT")).toBe(false);
+  });
+
+  it("Kaprodi hanya membaca CPL: tanpa form ambang, tanpa panel instrumen", async () => {
+    pasang(KAPRODI);
+    tampilRute(rute, "/modul/outcome");
+    expect(await screen.findByRole("table", { name: /Ketercapaian CPL/ })).toBeInTheDocument();
+    expect(screen.getByText(/Ambang ketercapaian: nilai akhir minimal 55/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Ambang ketercapaian (nilai akhir)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Instrumen survei")).not.toBeInTheDocument();
+  });
+
+  it("menampilkan empty state saat prodi belum punya CPL", async () => {
+    pasang(KAPRODI, { "GET /api/outcome/cpl": () => Response.json({ ...CPL, baris: [] }) });
+    tampilRute(rute, "/modul/outcome");
+    expect(await screen.findByText("Belum ada CPL")).toBeInTheDocument();
+  });
+});
+
+describe("Outcome: hasil survei", () => {
+  const terbuka = () => Response.json([instrumen({ dibuka_pada: "2026-11-20T03:00:00Z", jumlah_jawaban: 3, aksi_tersedia: [], boleh_ubah: false })]);
+  const rekap = (isi: Record<string, unknown>) => () => Response.json({ instrumen_id: "i1", jenis: "mahasiswa", judul: "Survei", responden: 6, minimal: 5, cukup: true, pertanyaan: [], ...isi });
+  const q = (ubah: Record<string, unknown>) => ({ id: "q1", urutan: 1, teks: "Puas?", tipe: "skala", jumlah: 6, cukup: true, rata: 4.5, sebaran: [], persen_positif: null, ...ubah });
+  const skala = [1, 2, 3, 4, 5].map((n) => ({ label: String(n), jumlah: n === 5 ? 3 : 1 }));
+
+  it("menjelaskan bahwa hasil disembunyikan bila responden kurang dari minimal", async () => {
+    pasang(LPM, { "GET /api/outcome/survei/instrumen": terbuka, "GET /api/outcome/survei/rekap": rekap({ responden: 3, cukup: false }) });
+    const user = userEvent.setup();
+    tampilRute(rute, "/modul/outcome");
+    await user.click(await screen.findByRole("button", { name: "Lihat hasil" }));
+    expect(await screen.findByText(/Belum cukup responden: 3 dari minimal 5/)).toBeInTheDocument();
+  });
+
+  it("menampilkan rata-rata dengan tabel sebaran dan tidak menampilkan isi teks bebas", async () => {
+    pasang(LPM, {
+      "GET /api/outcome/survei/instrumen": terbuka,
+      "GET /api/outcome/survei/rekap": rekap({
+        pertanyaan: [q({ sebaran: skala }), q({ id: "q2", urutan: 2, teks: "Saran", tipe: "teks", rata: null }), q({ id: "q3", urutan: 3, teks: "Mentor?", jumlah: 2, cukup: false, rata: null })],
+      }),
+    });
+    const user = userEvent.setup();
+    tampilRute(rute, "/modul/outcome");
+    await user.click(await screen.findByRole("button", { name: "Lihat hasil" }));
+    expect(await screen.findByText(/Rata-rata 4,5 dari 5/)).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Sebaran jawaban pertanyaan 1" })).toBeInTheDocument();
+    expect(screen.getByText(/Isinya tidak ditampilkan/)).toBeInTheDocument();
+    expect(screen.getByText(/disembunyikan karena kurang dari 5/)).toBeInTheDocument();
+  });
+
+  it("tracer menampilkan persen bekerja atau lanjut studi", async () => {
+    pasang(LPM, {
+      "GET /api/outcome/survei/instrumen": terbuka,
+      "GET /api/outcome/survei/rekap": rekap({
+        jenis: "tracer",
+        responden: 5,
+        pertanyaan: [q({ teks: "Status?", tipe: "pilihan", jumlah: 5, rata: null, persen_positif: 80, sebaran: [{ label: "Bekerja", jumlah: 4 }, { label: "Mencari", jumlah: 1 }] })],
+      }),
+    });
+    const user = userEvent.setup();
+    tampilRute(rute, "/modul/outcome");
+    await user.click(await screen.findByRole("button", { name: "Lihat hasil" }));
+    expect(await screen.findByText("80% bekerja atau melanjutkan studi.")).toBeInTheDocument();
+  });
+
+  it("halaman dengan CPL dan hasil survei tidak melanggar aksesibilitas", async () => {
+    pasang(LPM, { "GET /api/outcome/survei/instrumen": terbuka, "GET /api/outcome/survei/rekap": rekap({ pertanyaan: [q({ jumlah: 5, rata: 3, sebaran: skala })] }) });
+    const user = userEvent.setup();
+    const { container } = tampilRute(rute, "/modul/outcome");
+    await user.click(await screen.findByRole("button", { name: "Lihat hasil" }));
+    await screen.findByRole("table", { name: "Sebaran jawaban pertanyaan 1" });
+    expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   });
 });

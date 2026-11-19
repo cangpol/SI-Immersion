@@ -2,6 +2,8 @@
 //! menyusun dan membuka instrumen per periode; responden hanya menjawab untuk berkasnya sendiri (mahasiswa) atau
 //! berkas peserta di mitranya (PIC Mitra).
 
+pub mod cpl;
+pub mod rekap;
 pub mod survei;
 
 use axum::{
@@ -30,6 +32,8 @@ pub fn rute() -> Router<Status> {
             post(survei::aksi_instrumen),
         )
         .route("/api/outcome/survei/tugas", get(survei::tugas))
+        .route("/api/outcome/survei/rekap", get(rekap::rekap))
+        .route("/api/outcome/cpl", get(cpl::ketercapaian))
         .route(
             "/api/outcome/survei/instrumen/{id}/berkas/{berkas_id}/jawaban",
             post(survei::kirim_jawaban),

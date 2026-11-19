@@ -91,3 +91,42 @@ export function useKirimJawaban(instrumenId: string, berkasId: string) {
     onSuccess: segarkan,
   });
 }
+
+export type KetercapaianCpl = components["schemas"]["KetercapaianCpl"];
+export type RekapSurvei = components["schemas"]["RekapSurvei"];
+export type PeriodeDto = components["schemas"]["PeriodeDto"];
+
+export function useKetercapaianCpl(periodeId: string | undefined, prodiId: string | undefined) {
+  return useQuery({
+    queryKey: ["outcome", "cpl", periodeId, prodiId ?? "semua"],
+    enabled: !!periodeId,
+    queryFn: async () =>
+      pastikan(await klien.GET("/api/outcome/cpl", { params: { query: { periode_id: periodeId ?? "", prodi_id: prodiId || undefined } } })),
+  });
+}
+
+export function useRekapSurvei(instrumenId: string, aktif: boolean) {
+  return useQuery({
+    queryKey: ["outcome", "rekap", instrumenId],
+    enabled: aktif,
+    queryFn: async () => pastikan(await klien.GET("/api/outcome/survei/rekap", { params: { query: { instrumen_id: instrumenId } } })),
+  });
+}
+
+/** Mengubah ambang CPL periode lewat endpoint periode yang sudah ada (nama dan tanggal dikirim ulang apa adanya). */
+export function useUbahAmbangCpl(periode: PeriodeDto) {
+  const k = useQueryClient();
+  return useMutation({
+    mutationFn: async (ambang: number) =>
+      pastikan(
+        await klien.PUT("/api/periode/{id}", {
+          params: { path: { id: periode.id } },
+          body: { nama: periode.nama, tanggal_buka: periode.tanggal_buka, tanggal_tutup: periode.tanggal_tutup, ambang_cpl: ambang },
+        }),
+      ),
+    onSuccess: async () => {
+      await k.invalidateQueries({ queryKey: ["periode"] });
+      await k.invalidateQueries({ queryKey: ["outcome"] });
+    },
+  });
+}

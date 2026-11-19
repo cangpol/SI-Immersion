@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT nama, ambang_cpl::float8 AS \"ambang!\" FROM periode WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "ambang!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "aa0ff1a2b24290944e848a53d6b1cb1f821e38f5a403c24f87fbad16d89e3556"
+}

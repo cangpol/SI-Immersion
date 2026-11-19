@@ -20,6 +20,7 @@ import { Select } from "../../components/ui/Select";
 import { useToast } from "../../components/ui/Toast";
 import { formatTanggal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
+import { HasilSurvei } from "./HasilSurvei";
 
 const JENIS = ["mahasiswa", "mitra", "tracer"] as const;
 const LABEL_TIPE: Record<string, string> = { skala: "Skala 1 sampai 5", pilihan: "Pilihan", teks: "Teks bebas" };
@@ -206,6 +207,7 @@ function KartuInstrumen({ i }: { i: InstrumenDto }) {
           Pertanyaan terkunci agar semua jawaban memakai pertanyaan yang sama.
         </p>
       )}
+      {!draf && <HasilSurvei instrumen={i} />}
       {i.boleh_ubah && <FormPertanyaan instrumen={i} />}
       {i.aksi_tersedia.includes("buka") && (
         <div>

@@ -1378,6 +1378,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/outcome/cpl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ketercapaian CPL per prodi untuk satu periode, dari nilai yang sudah diposting ke SIAKAD. */
+        get: operations["outcome_ketercapaian_cpl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/outcome/survei/instrumen": {
         parameters: {
             query?: never;
@@ -1462,6 +1479,23 @@ export interface paths {
         post?: never;
         /** Menghapus pertanyaan dari instrumen yang masih draf. */
         delete: operations["survei_hapus_pertanyaan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/survei/rekap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rekap satu instrumen. Bila respondennya kurang dari minimal, hanya jumlahnya yang dikembalikan. */
+        get: operations["survei_rekap"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2199,6 +2233,29 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        BarisCpl: {
+            /** Format: uuid */
+            cpl_id: string;
+            deskripsi: string;
+            kode: string;
+            /**
+             * Format: double
+             * @description Kosong bila belum ada peserta (bukan 0%).
+             */
+            persen?: number | null;
+            /**
+             * Format: int64
+             * @description Mahasiswa direkognisi yang mata kuliahnya memetakan CPL ini.
+             */
+            peserta: number;
+            prodi: string;
+            /** Format: uuid */
+            prodi_id: string;
+            /** Format: double */
+            rata_nilai?: number | null;
+            /** Format: int64 */
+            tercapai: number;
+        };
         BarisRekognisi: {
             diposting_pada: string;
             kode_mk: string;
@@ -2531,6 +2588,11 @@ export interface components {
             susulan?: boolean;
         };
         BodyPeriode: {
+            /**
+             * Format: double
+             * @description Opsional (1 sampai 100). Kosong = tidak berubah (periode baru memakai 55).
+             */
+            ambang_cpl?: number | null;
             nama: string;
             /** @description YYYY-MM-DD */
             tanggal_buka: string;
@@ -3178,6 +3240,11 @@ export interface components {
             /** @description Alasan dan tujuan mengikuti Immersion. */
             motivasi?: string | null;
         };
+        ItemJumlah: {
+            /** Format: int64 */
+            jumlah: number;
+            label: string;
+        };
         IzinDto: {
             /**
              * @description Ada bukti yang masih tersimpan (sakit atau izin); false bila tidak ada atau sudah dihapus setelah masa simpan.
@@ -3281,6 +3348,17 @@ export interface components {
             /** @description Tanggal kegiatan, TTTT-BB-HH, di dalam minggu logbook. */
             tanggal: string;
             uraian: string;
+        };
+        KetercapaianCpl: {
+            /**
+             * Format: double
+             * @description Nilai akhir minimal agar CPL tercapai; diatur per periode.
+             */
+            ambang: number;
+            baris: components["schemas"]["BarisCpl"][];
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
         };
         KeuanganBerkas: {
             status: components["schemas"]["StatusKeuangan"];
@@ -3516,6 +3594,11 @@ export interface components {
             prodi: string;
         };
         PeriodeDto: {
+            /**
+             * Format: double
+             * @description Nilai akhir minimal agar CPL dianggap tercapai (1 sampai 100); dipakai laporan ketercapaian CPL.
+             */
+            ambang_cpl: number;
             /** Format: uuid */
             id: string;
             nama: string;
@@ -3712,6 +3795,45 @@ export interface components {
              * @description Versi terbaru bulan ini; versi sebelumnya tetap tersimpan.
              */
             versi: number;
+        };
+        RekapPertanyaan: {
+            /** @description Salah bila `jumlah` kurang dari minimal responden; angka di bawahnya disembunyikan. */
+            cukup: boolean;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Jumlah yang menjawab pertanyaan ini.
+             */
+            jumlah: number;
+            /**
+             * Format: double
+             * @description Persen yang memilih opsi bertanda "bekerja atau lanjut studi" (tracer).
+             */
+            persen_positif?: number | null;
+            /**
+             * Format: double
+             * @description Rata-rata skala 1 sampai 5.
+             */
+            rata?: number | null;
+            /** @description Sebaran skala atau pilihan. */
+            sebaran: components["schemas"]["ItemJumlah"][];
+            teks: string;
+            tipe: string;
+            /** Format: int32 */
+            urutan: number;
+        };
+        RekapSurvei: {
+            cukup: boolean;
+            /** Format: uuid */
+            instrumen_id: string;
+            jenis: string;
+            judul: string;
+            /** Format: int64 */
+            minimal: number;
+            pertanyaan: components["schemas"]["RekapPertanyaan"][];
+            /** Format: int64 */
+            responden: number;
         };
         RekomendasiBerkas: {
             /** Format: uuid */
@@ -8488,6 +8610,48 @@ export interface operations {
             };
         };
     };
+    outcome_ketercapaian_cpl: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+                /** @description Saring satu prodi (opsional). */
+                prodi_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KetercapaianCpl"];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     survei_daftar_instrumen: {
         parameters: {
             query?: {
@@ -8805,6 +8969,45 @@ export interface operations {
             };
             /** @description Instrumen sudah dibuka */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_rekap: {
+        parameters: {
+            query: {
+                instrumen_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RekapSurvei"];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen tidak ada */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

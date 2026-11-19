@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH nilai AS (\n             SELECT DISTINCT ON (r.berkas_id, r.kode_mk)\n                    r.berkas_id, r.kode_mk, r.nilai_angka, ms.prodi_id, b.program_id\n             FROM rekognisi r\n             JOIN berkas_immersion b ON b.id = r.berkas_id\n             JOIN mahasiswa_siakad ms ON ms.id = b.mahasiswa_id\n             WHERE b.periode_id = $1\n             ORDER BY r.berkas_id, r.kode_mk, r.versi DESC\n           ), peta AS (\n             SELECT DISTINCT ON (prodi_id, skema_id, kode_mk) id, prodi_id, skema_id, kode_mk\n             FROM pemetaan_sks WHERE disahkan_pada IS NOT NULL\n             ORDER BY prodi_id, skema_id, kode_mk, versi DESC\n           ), per_berkas AS (\n             SELECT n.berkas_id, pc.cpl_id, avg(n.nilai_angka) AS rata\n             FROM nilai n\n             JOIN program pr ON pr.id = n.program_id\n             JOIN peta ON peta.prodi_id = n.prodi_id AND peta.skema_id = pr.skema_id AND peta.kode_mk = n.kode_mk\n             JOIN pemetaan_sks_cpl pc ON pc.pemetaan_sks_id = peta.id\n             GROUP BY n.berkas_id, pc.cpl_id\n           )\n           SELECT c.id AS cpl_id, c.kode, c.deskripsi, pd.id AS prodi_id, pd.nama AS prodi,\n                  count(pb.berkas_id) AS \"peserta!\",\n                  count(*) FILTER (WHERE pb.rata >= $2::float8::numeric) AS \"tercapai!\",\n                  avg(pb.rata)::float8 AS rata_nilai\n           FROM cpl c\n           JOIN prodi pd ON pd.id = c.prodi_id\n           LEFT JOIN per_berkas pb ON pb.cpl_id = c.id\n           WHERE ($3::uuid IS NULL OR pd.id = $3)\n             AND ($4 OR pd.id = ANY($5) OR pd.fakultas = ANY($6))\n           GROUP BY c.id, c.kode, c.deskripsi, pd.id, pd.nama\n           ORDER BY pd.nama, c.kode",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cpl_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "deskripsi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "prodi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "peserta!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "tercapai!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "rata_nilai",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Uuid",
+        "Bool",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "02cb485361bb7dd48d605478288ea9789ccdca5a295b3d6cc5bf97ec1fe825f1"
+}

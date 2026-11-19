@@ -41,6 +41,18 @@ const PERAN_LIHAT: [Peran; 4] = [
     Peran::WrAkademik,
 ];
 
+/// Daftar periode hanya berisi nama, tanggal, dan ambang CPL; pemilih periode di laporan Outcome memerlukannya, jadi
+/// peran pembaca laporan ikut boleh membacanya (tanpa akses ke Program atau Aturan Skema).
+const PERAN_LIHAT_PERIODE: [Peran; 7] = [
+    Peran::StafBiroImmersion,
+    Peran::KepalaBiroImmersion,
+    Peran::Kaprodi,
+    Peran::WrAkademik,
+    Peran::Lpm,
+    Peran::Dekan,
+    Peran::Rektor,
+];
+
 pub fn rute() -> Router<Status> {
     Router::new()
         .route("/api/skema", get(daftar_skema))
@@ -96,6 +108,8 @@ pub struct PeriodeDto {
     pub tanggal_buka: String,
     pub tanggal_tutup: String,
     pub status: String,
+    /// Nilai akhir minimal agar CPL dianggap tercapai (1 sampai 100); dipakai laporan ketercapaian CPL.
+    pub ambang_cpl: f64,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -105,6 +119,9 @@ pub struct BodyPeriode {
     /// YYYY-MM-DD
     pub tanggal_buka: String,
     pub tanggal_tutup: String,
+    /// Opsional (1 sampai 100). Kosong = tidak berubah (periode baru memakai 55).
+    #[serde(default)]
+    pub ambang_cpl: Option<f64>,
 }
 
 fn tanggal(teks: &str, nama: &str) -> Result<NaiveDate, GalatApi> {
@@ -129,13 +146,21 @@ fn periksa_periode(b: &BodyPeriode) -> Result<(NaiveDate, NaiveDate), GalatApi> 
             "Tanggal tutup harus setelah tanggal buka. Periksa kedua tanggalnya.".into(),
         ));
     }
+    if let Some(a) = b.ambang_cpl {
+        if !(1.0..=100.0).contains(&a) {
+            return Err(GalatApi::DataTidakValid(
+                "Ambang CPL harus antara 1 dan 100. Contoh: 55 untuk nilai huruf C.".into(),
+            ));
+        }
+    }
     Ok((buka, tutup))
 }
 
 async fn muat_periode(db: &PgPool, id: Uuid) -> Result<PeriodeDto, GalatApi> {
     let r = sqlx::query!(
         r#"SELECT id, nama, to_char(tanggal_buka, 'YYYY-MM-DD') AS "buka!",
-                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS "tutup!", status::text AS "status!"
+                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS "tutup!", status::text AS "status!",
+                  ambang_cpl::float8 AS "ambang!"
            FROM periode WHERE id = $1"#,
         id
     )
@@ -148,6 +173,7 @@ async fn muat_periode(db: &PgPool, id: Uuid) -> Result<PeriodeDto, GalatApi> {
         tanggal_buka: r.buka,
         tanggal_tutup: r.tutup,
         status: r.status,
+        ambang_cpl: r.ambang,
     })
 }
 
@@ -160,10 +186,11 @@ pub async fn daftar_periode(
     State(status): State<Status>,
     pengguna: Pengguna,
 ) -> Result<Json<Vec<PeriodeDto>>, GalatApi> {
-    wajib_peran(&pengguna, &PERAN_LIHAT)?;
+    wajib_peran(&pengguna, &PERAN_LIHAT_PERIODE)?;
     let baris = sqlx::query!(
         r#"SELECT id, nama, to_char(tanggal_buka, 'YYYY-MM-DD') AS "buka!",
-                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS "tutup!", status::text AS "status!"
+                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS "tutup!", status::text AS "status!",
+                  ambang_cpl::float8 AS "ambang!"
            FROM periode ORDER BY tanggal_buka DESC, nama"#
     )
     .fetch_all(&status.db)
@@ -177,6 +204,7 @@ pub async fn daftar_periode(
                 tanggal_buka: r.buka,
                 tanggal_tutup: r.tutup,
                 status: r.status,
+                ambang_cpl: r.ambang,
             })
             .collect(),
     ))
@@ -206,6 +234,15 @@ pub async fn buat_periode(
     )
     .fetch_one(&mut *tx)
     .await?;
+    if let Some(a) = b.ambang_cpl {
+        sqlx::query!(
+            "UPDATE periode SET ambang_cpl = $2::float8::numeric WHERE id = $1",
+            id,
+            a
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
     audit::catat(
         &mut tx,
         &konteks,
@@ -246,11 +283,13 @@ pub async fn ubah_periode(
     let lama = muat_periode(&status.db, id).await?;
     let mut tx = status.db.begin().await?;
     sqlx::query!(
-        "UPDATE periode SET nama = $2, tanggal_buka = $3, tanggal_tutup = $4 WHERE id = $1",
+        "UPDATE periode SET nama = $2, tanggal_buka = $3, tanggal_tutup = $4,
+                ambang_cpl = COALESCE($5::float8::numeric, ambang_cpl) WHERE id = $1",
         id,
         b.nama.trim(),
         buka,
-        tutup
+        tutup,
+        b.ambang_cpl
     )
     .execute(&mut *tx)
     .await?;
@@ -262,8 +301,8 @@ pub async fn ubah_periode(
             entitas: "periode",
             entitas_id: Some(id),
             peran: peran_pemakai(&pengguna, &PERAN_KELOLA),
-            nilai_lama: Some(json!({ "nama": lama.nama, "tanggal_buka": lama.tanggal_buka, "tanggal_tutup": lama.tanggal_tutup })),
-            nilai_baru: Some(json!({ "nama": b.nama.trim(), "tanggal_buka": b.tanggal_buka, "tanggal_tutup": b.tanggal_tutup })),
+            nilai_lama: Some(json!({ "nama": lama.nama, "tanggal_buka": lama.tanggal_buka, "tanggal_tutup": lama.tanggal_tutup, "ambang_cpl": lama.ambang_cpl })),
+            nilai_baru: Some(json!({ "nama": b.nama.trim(), "tanggal_buka": b.tanggal_buka, "tanggal_tutup": b.tanggal_tutup, "ambang_cpl": b.ambang_cpl })),
             alasan: None,
         },
     )

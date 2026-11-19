@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE periode SET ambang_cpl = $2::float8::numeric WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "50b84ea9108d197374537f0e53659d5d64c154a3b98ac6bd921531c24f2d0a33"
+}

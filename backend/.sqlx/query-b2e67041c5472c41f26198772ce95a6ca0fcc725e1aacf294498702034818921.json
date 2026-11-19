@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.pertanyaan_id, b.skala, b.pilihan, count(*) AS \"n!\"\n           FROM jawaban_butir b JOIN jawaban_survei j ON j.id = b.jawaban_id\n           WHERE j.instrumen_id = $1 GROUP BY b.pertanyaan_id, b.skala, b.pilihan",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pertanyaan_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "skala",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "pilihan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "b2e67041c5472c41f26198772ce95a6ca0fcc725e1aacf294498702034818921"
+}

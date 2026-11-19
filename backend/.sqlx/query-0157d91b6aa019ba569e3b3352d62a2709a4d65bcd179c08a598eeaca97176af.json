@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE periode SET nama = $2, tanggal_buka = $3, tanggal_tutup = $4,\n                ambang_cpl = COALESCE($5::float8::numeric, ambang_cpl) WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Date",
+        "Date",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0157d91b6aa019ba569e3b3352d62a2709a4d65bcd179c08a598eeaca97176af"
+}

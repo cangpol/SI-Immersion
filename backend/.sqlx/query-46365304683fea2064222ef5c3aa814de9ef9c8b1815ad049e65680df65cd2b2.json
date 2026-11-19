@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, nama, to_char(tanggal_buka, 'YYYY-MM-DD') AS \"buka!\",\n                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS \"tutup!\", status::text AS \"status!\"\n           FROM periode ORDER BY tanggal_buka DESC, nama",
+  "query": "SELECT id, nama, to_char(tanggal_buka, 'YYYY-MM-DD') AS \"buka!\",\n                  to_char(tanggal_tutup, 'YYYY-MM-DD') AS \"tutup!\", status::text AS \"status!\",\n                  ambang_cpl::float8 AS \"ambang!\"\n           FROM periode ORDER BY tanggal_buka DESC, nama",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,11 @@
         "ordinal": 4,
         "name": "status!",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "ambang!",
+        "type_info": "Float8"
       }
     ],
     "parameters": {
@@ -37,8 +42,9 @@
       false,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "4f6886e2774f2723874eb670fdeab277ad52dbd1e1b667832b5845cc85ab86b8"
+  "hash": "46365304683fea2064222ef5c3aa814de9ef9c8b1815ad049e65680df65cd2b2"
 }

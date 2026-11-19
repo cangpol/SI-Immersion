@@ -25,11 +25,13 @@ use crate::{
 
 /// Peran yang menyusun dan membuka instrumen (Biro Layanan Immersion memegang A pada survei dan tracer).
 pub const PERAN_KELOLA: &[Peran] = &[Peran::StafBiroImmersion, Peran::KepalaBiroImmersion];
-/// Peran yang boleh membaca instrumen dan rekap (LPM hanya membaca).
+/// Peran yang boleh membaca instrumen dan rekap (LPM dan pimpinan hanya membaca).
 pub const PERAN_BACA: &[Peran] = &[
     Peran::StafBiroImmersion,
     Peran::KepalaBiroImmersion,
     Peran::Lpm,
+    Peran::WrAkademik,
+    Peran::Rektor,
 ];
 
 /// Berkas yang sudah selesai dijalani: sejak itu survei kepuasan dibuka.
