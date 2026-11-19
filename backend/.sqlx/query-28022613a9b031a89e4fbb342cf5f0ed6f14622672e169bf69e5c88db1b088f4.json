@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT j.jenis::text AS \"jenis!\",\n                  (SELECT count(*) FROM berkas_immersion b\n                    WHERE b.periode_id = $1\n                      AND b.status::text = CASE j.jenis WHEN 'eligibility' THEN 'eligible' ELSE 'la_lengkap' END\n                      AND NOT EXISTS (SELECT 1 FROM paket_gate_berkas gb JOIN paket_gate g ON g.id = gb.paket_id\n                                       WHERE gb.berkas_id = b.id AND g.jenis = j.jenis AND g.status <> 'dikembalikan')) AS \"siap!\",\n                  (SELECT count(*) FROM paket_gate g WHERE g.periode_id = $1 AND g.jenis = j.jenis\n                      AND g.status IN ('disusun', 'diajukan', 'direkomendasikan')) AS \"berjalan!\",\n                  (SELECT count(*) FROM paket_gate g WHERE g.periode_id = $1 AND g.jenis = j.jenis\n                      AND g.status = 'ditetapkan') AS \"ditetapkan!\"\n           FROM unnest(ARRAY['eligibility', 'placement']::jenis_gate[]) AS j(jenis)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "siap!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "berjalan!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "ditetapkan!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "28022613a9b031a89e4fbb342cf5f0ed6f14622672e169bf69e5c88db1b088f4"
+}

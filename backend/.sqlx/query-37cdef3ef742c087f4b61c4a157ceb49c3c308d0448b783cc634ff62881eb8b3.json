@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.nama, count(*) AS \"jumlah!\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN program p ON p.id = b.program_id\n           JOIN skema s ON s.id = p.skema_id\n           WHERE b.periode_id = $1 AND m.prodi_id = ANY($2::uuid[]) AND b.status <> 'draf'\n           GROUP BY s.nama ORDER BY s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "jumlah!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "37cdef3ef742c087f4b61c4a157ceb49c3c308d0448b783cc634ff62881eb8b3"
+}

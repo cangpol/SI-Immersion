@@ -1,15 +1,10 @@
-import { ChartNoAxesColumn } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useIndikatorPeriode, type IndikatorPeriode, type Rasio } from "../../api/laporan";
-import { usePeriode } from "../../api/program";
-import { Card, CardBody, CardHeader } from "../../components/ui/Card";
-import { EmptyState } from "../../components/ui/EmptyState";
-import { FormField } from "../../components/ui/FormField";
-import { Select } from "../../components/ui/Select";
 import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
 import { TabelBatang } from "../outcome/TabelBatang";
+import { KartuDashboard } from "./KartuDashboard";
 
 export type VarianDashboard = "Pimpinan" | "Mutu";
 
@@ -128,49 +123,28 @@ function Indikator({ d, varian }: { d: IndikatorPeriode; varian: VarianDashboard
   );
 }
 
+function IsiIndikator({ periodeId, varian }: { periodeId: string; varian: VarianDashboard }) {
+  const indikator = useIndikatorPeriode(periodeId);
+  if (indikator.isPending)
+    return (
+      <p className="text-sm text-text-muted" role="status">
+        Memuat indikator…
+      </p>
+    );
+  if (indikator.isError)
+    return (
+      <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
+        {pesanGalat(indikator.error)}
+      </p>
+    );
+  return <Indikator d={indikator.data} varian={varian} />;
+}
+
 /** Dashboard Pimpinan dan Mutu: indikator utama satu periode. Angka dari server, disaring cakupan peran. */
 export function DashboardIndikator({ varian }: { varian: VarianDashboard }) {
-  const periode = usePeriode();
-  const [dipilih, setDipilih] = useState("");
-  const terpilih = periode.data?.find((p) => p.id === dipilih) ?? periode.data?.[0];
-  const indikator = useIndikatorPeriode(terpilih?.id);
   return (
-    <Card aria-labelledby="judul-dashboard" className="lg:col-span-2">
-      <CardHeader id="judul-dashboard" judul={`Dashboard ${varian}`} deskripsi="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%." />
-      <CardBody className="flex flex-col gap-4">
-        {periode.isPending ? (
-          <p className="text-sm text-text-muted">Memuat periode…</p>
-        ) : !terpilih ? (
-          <EmptyState ikon={ChartNoAxesColumn} judul="Belum ada periode" deskripsi="Indikator dihitung per periode. Periode dibuat Biro Immersion di modul Program." />
-        ) : (
-          <>
-            <div className="w-full sm:w-80">
-              <FormField label="Periode (dashboard)">
-                {(p) => (
-                  <Select {...p} value={terpilih.id} onChange={(e) => setDipilih(e.target.value)}>
-                    {periode.data?.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.nama}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </FormField>
-            </div>
-            {indikator.isPending ? (
-              <p className="text-sm text-text-muted" role="status">
-                Memuat indikator…
-              </p>
-            ) : indikator.isError ? (
-              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
-                {pesanGalat(indikator.error)}
-              </p>
-            ) : (
-              <Indikator d={indikator.data} varian={varian} />
-            )}
-          </>
-        )}
-      </CardBody>
-    </Card>
+    <KartuDashboard judul={`Dashboard ${varian}`} deskripsi="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%.">
+      {(periodeId) => <IsiIndikator periodeId={periodeId} varian={varian} />}
+    </KartuDashboard>
   );
 }

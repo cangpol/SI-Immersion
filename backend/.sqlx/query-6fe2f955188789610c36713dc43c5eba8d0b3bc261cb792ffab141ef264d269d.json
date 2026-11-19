@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.nama AS skema, p.kuota::bigint AS \"kuota!\",\n                  count(b.id) FILTER (WHERE b.status::text = ANY($2::text[])) AS \"terisi!\"\n           FROM program p\n           JOIN skema s ON s.id = p.skema_id\n           LEFT JOIN berkas_immersion b ON b.program_id = p.id\n           WHERE p.periode_id = $1\n           GROUP BY p.id, s.nama, p.kuota ORDER BY s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "kuota!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "terisi!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "6fe2f955188789610c36713dc43c5eba8d0b3bc261cb792ffab141ef264d269d"
+}

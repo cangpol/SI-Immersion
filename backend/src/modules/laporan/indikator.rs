@@ -28,7 +28,7 @@ const PERAN_SEMUA: &[Peran] = &[
 ];
 
 /// Berkas yang sudah atau sedang menjalani pelaksanaan.
-const STATUS_PESERTA: &[&str] = &[
+pub(crate) const STATUS_PESERTA: &[&str] = &[
     "berjalan",
     "intervensi",
     "selesai",
@@ -37,7 +37,7 @@ const STATUS_PESERTA: &[&str] = &[
     "ditutup",
 ];
 /// Berkas yang pelaksanaannya sudah selesai.
-const STATUS_SELESAI: &[&str] = &["selesai", "dinilai", "direkognisi", "ditutup"];
+pub(crate) const STATUS_SELESAI: &[&str] = &["selesai", "dinilai", "direkognisi", "ditutup"];
 
 fn teks(daftar: &[&str]) -> Vec<String> {
     daftar.iter().map(|s| s.to_string()).collect()

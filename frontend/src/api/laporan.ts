@@ -9,6 +9,24 @@ import type { components } from "./schema";
 
 export type IndikatorPeriode = components["schemas"]["IndikatorPeriode"];
 export type Rasio = components["schemas"]["Rasio"];
+export type DashboardOperasional = components["schemas"]["DashboardOperasional"];
+export type DashboardProdi = components["schemas"]["DashboardProdi"];
+
+export function useDashboardOperasional(periodeId: string | undefined) {
+  return useQuery({
+    queryKey: ["laporan", "operasional", periodeId],
+    enabled: !!periodeId,
+    queryFn: async () => pastikan(await klien.GET("/api/laporan/operasional", { params: { query: { periode_id: periodeId ?? "" } } })),
+  });
+}
+
+export function useDashboardProdi(periodeId: string | undefined) {
+  return useQuery({
+    queryKey: ["laporan", "prodi", periodeId],
+    enabled: !!periodeId,
+    queryFn: async () => pastikan(await klien.GET("/api/laporan/prodi", { params: { query: { periode_id: periodeId ?? "" } } })),
+  });
+}
 
 export function useIndikatorPeriode(periodeId: string | undefined) {
   return useQuery({

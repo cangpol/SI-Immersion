@@ -824,6 +824,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/laporan/operasional": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Operasional: corong periode, kasus terbuka, kuota dan keterisian program, serta kesiapan paket gate. */
+        get: operations["laporan_operasional"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/laporan/prodi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Prodi: corong per tahap, validasi yang menunggu, serta sebaran skema dan mitra, hanya untuk prodi Kaprodi. */
+        get: operations["laporan_prodi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lowongan": {
         parameters: {
             query?: never;
@@ -2993,6 +3027,30 @@ export interface components {
             /** Format: int32 */
             semester: number;
         };
+        DashboardOperasional: {
+            corong: components["schemas"]["TahapCorong"][];
+            gate: components["schemas"]["KesiapanGate"][];
+            kasus: components["schemas"]["KasusTerbuka"];
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            program: components["schemas"]["KuotaProgram"][];
+        };
+        DashboardProdi: {
+            corong: components["schemas"]["TahapCorong"][];
+            mitra: components["schemas"]["JumlahPerNama"][];
+            /** @description Berkas per tahap (3 sampai 8) di prodi Anda. */
+            per_tahap: components["schemas"]["TahapProdi"][];
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            skema: components["schemas"]["JumlahPerNama"][];
+            /**
+             * Format: int64
+             * @description Berkas berstatus terverifikasi: menunggu validasi akademik Kaprodi.
+             */
+            validasi_menunggu: number;
+        };
         /** @description Data akademik apa adanya dari cermin SIAKAD. Tidak pernah diisi atau diubah pengguna. */
         DataAkademik: {
             /** @description Waktu sinkron SIAKAD terakhir (WIB), `YYYY-MM-DDTHH:MM:SS`. */
@@ -3514,6 +3572,11 @@ export interface components {
         JenisPeringatan: "logbook_telat" | "nilai_formatif_rendah" | "kehadiran_rendah";
         /** @enum {string} */
         JenisPresensi: "masuk" | "pulang";
+        JumlahPerNama: {
+            /** Format: int64 */
+            jumlah: number;
+            nama: string;
+        };
         JumlahPerStatus: {
             /** Format: int64 */
             jumlah: number;
@@ -3580,6 +3643,20 @@ export interface components {
             tingkat: number;
             uraian: string;
         };
+        KasusTerbuka: {
+            /**
+             * Format: int64
+             * @description Belum ditriase (status dibuka).
+             */
+            belum_ditriase: number;
+            /**
+             * Format: int64
+             * @description Sudah dieskalasi ke tingkat 2.
+             */
+            eskalasi: number;
+            /** Format: int64 */
+            terbuka: number;
+        };
         KegiatanHarian: {
             /** @description Tanggal kegiatan, TTTT-BB-HH, di dalam minggu logbook. */
             tanggal: string;
@@ -3597,6 +3674,22 @@ export interface components {
             rata?: number | null;
             /** Format: int64 */
             responden: number;
+        };
+        KesiapanGate: {
+            /** @description `eligibility` atau `placement`. */
+            jenis: string;
+            /**
+             * Format: int64
+             * @description Paket berstatus disusun, diajukan, atau direkomendasikan.
+             */
+            paket_berjalan: number;
+            /** Format: int64 */
+            paket_ditetapkan: number;
+            /**
+             * Format: int64
+             * @description Berkas yang memenuhi status gate dan belum masuk paket yang masih berjalan.
+             */
+            siap_disusun: number;
         };
         KetercapaianCpl: {
             /**
@@ -3706,6 +3799,18 @@ export interface components {
             tanggal: string;
             temuan?: string | null;
             tujuan: string;
+        };
+        KuotaProgram: {
+            /** Format: int64 */
+            kuota: number;
+            /**
+             * Format: double
+             * @description Terisi dibanding kuota.
+             */
+            persen: number;
+            skema: string;
+            /** Format: int64 */
+            terisi: number;
         };
         /** @description Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi. */
         LowonganDiterima: {
@@ -4420,12 +4525,28 @@ export interface components {
             /** @description `konfirmasi` (Biro Keuangan) atau `impor` (sistem keuangan). */
             sumber_lunas?: string | null;
         };
+        TahapCorong: {
+            /** Format: int64 */
+            jumlah: number;
+            /** @description `daftar`, `eligible`, `ditempatkan`, `berjalan`, `selesai`, atau `direkognisi`. */
+            kunci: string;
+            label: string;
+        };
         /**
          * @description Tahap antrean Matching. Aksi M5 bersifat `hanya_modul` dan tidak muncul di Inbox, jadi tiap pihak menemukan
          *     pekerjaannya di sini, disaring cakupan: Kaprodi prodinya, PIC mitra tempat penempatannya.
          * @enum {string}
          */
         TahapMatching: "shortlist" | "penetapan" | "la";
+        TahapProdi: {
+            /** Format: int64 */
+            jumlah: number;
+            /**
+             * Format: int32
+             * @description Tahap 3 sampai 8.
+             */
+            tahap: number;
+        };
         /** @enum {string} */
         TahapTenggat: "normal" | "lewat_tenggat" | "eskalasi_pic" | "kasus_biro";
         TandaTanganLa: {
@@ -7055,6 +7176,86 @@ export interface operations {
                 };
             };
             /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_operasional: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOperasional"];
+                };
+            };
+            /** @description Hanya Biro Layanan Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_prodi: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardProdi"];
+                };
+            };
+            /** @description Hanya Kaprodi */
             403: {
                 headers: {
                     [name: string]: unknown;
