@@ -19,3 +19,7 @@ frontend/playwright-report/
 .DS_Store
 Thumbs.db
 *.log
+
+# Dump basis data (dapat berisi data pribadi mahasiswa): jangan pernah dikomit. Migrasi ada di backend/migrations/.
+/*.sql
+*.dump

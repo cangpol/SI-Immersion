@@ -49,3 +49,20 @@ export function hapusDraf(berkasId: string, minggu: string): void {
     /* abaikan */
   }
 }
+
+/**
+ * Menghapus semua draf logbook di perangkat ini. Dipanggil saat keluar: perangkat bisa dipakai bergantian, dan isi draf
+ * (kendala, refleksi, uraian kegiatan) tidak boleh tersisa untuk pengguna berikutnya. Hanya kunci milik modul ini yang dihapus.
+ */
+export function hapusSemuaDraf(): void {
+  try {
+    const kunciDraf: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith(awalan)) kunciDraf.push(k);
+    }
+    kunciDraf.forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    /* penyimpanan diblokir: tidak ada yang perlu dihapus */
+  }
+}

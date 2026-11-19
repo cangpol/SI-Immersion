@@ -207,3 +207,24 @@ describe("Beranda", () => {
     expect(hasil.violations).toEqual([]);
   });
 });
+
+describe("Keluar", () => {
+  it("menghapus draf logbook di perangkat dan kembali ke halaman masuk", async () => {
+    window.localStorage.setItem("pelaksanaan:draf:b1:2026-11-16", JSON.stringify({ versiDasar: null, kegiatan: {}, cplId: [], kendala: "Rahasia", refleksi: "" }));
+    let sudahKeluar = false;
+    const panggilan = pasangServer({
+      "GET /api/saya": () => (sudahKeluar ? Response.json({ kode: "belum_masuk", pesan: "Masuk dulu." }, { status: 401 }) : Response.json(MAHASISWA)),
+      "GET /api/inbox": () => Response.json(inbox([])),
+      "POST /api/auth/keluar": () => {
+        sudahKeluar = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    const user = userEvent.setup();
+    const { router } = tampil("/");
+    await user.click(await screen.findByRole("button", { name: "Keluar" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/masuk"));
+    expect(panggilan.some((p) => p.metode === "POST" && p.path === "/api/auth/keluar")).toBe(true);
+    expect(window.localStorage.getItem("pelaksanaan:draf:b1:2026-11-16")).toBeNull();
+  });
+});

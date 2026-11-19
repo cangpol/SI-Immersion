@@ -7,6 +7,7 @@ import { klien } from "../api/klien";
 import { useSaya } from "../api/kueri";
 import { Button, kelasButton } from "../components/ui/Button";
 import { cn } from "../lib/cn";
+import { hapusSemuaDraf } from "../features/pelaksanaan/drafLokal";
 import { LABEL_PERAN } from "../lib/peran";
 import { BERANDA, itemMenu, type ItemMenu } from "./menu";
 
@@ -48,6 +49,7 @@ export function Layout() {
       await klien.POST("/api/auth/keluar");
     },
     onSettled: () => {
+      hapusSemuaDraf();
       klienKueri.clear();
       navigasi("/masuk", { replace: true });
     },
