@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.nama AS skema,\n                  (SELECT count(*) FROM komponen_biaya k WHERE k.program_id = p.id) AS \"komponen!\",\n                  COALESCE(sum(t.jumlah), 0)::bigint AS \"ditagih!\",\n                  COALESCE(sum(t.jumlah) FILTER (WHERE t.status = 'lunas'), 0)::bigint AS \"lunas!\"\n           FROM program p\n           JOIN skema s ON s.id = p.skema_id\n           LEFT JOIN berkas_immersion b ON b.program_id = p.id\n           LEFT JOIN tagihan t ON t.berkas_id = b.id\n           WHERE p.periode_id = $1\n           GROUP BY p.id, s.nama ORDER BY s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "komponen!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "ditagih!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "lunas!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b12a47d6bf5c1c24770586acda8157914d739e085bb67cdbedc4b63c7dca8d07"
+}

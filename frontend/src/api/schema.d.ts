@@ -807,6 +807,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/laporan/berkas-saya": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Berkas Saya: berkas terbaru milik mahasiswa yang masuk, dengan logbook, nilai semester, SKS, dan administrasi. */
+        get: operations["laporan_berkas_saya"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/laporan/bimbingan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Bimbingan: mahasiswa bimbingan Anda (Dosen Pembimbing) atau yang Anda dampingi di mitra (Mentor Mitra). */
+        get: operations["laporan_bimbingan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/laporan/indikator": {
         parameters: {
             query?: never;
@@ -816,6 +850,40 @@ export interface paths {
         };
         /** Indikator utama satu periode, disaring cakupan Anda: kepuasan, tracer, rekognisi 40 SKS, logbook tepat waktu, kasus, gate, dan peserta per skema. */
         get: operations["laporan_indikator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/laporan/keuangan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Keuangan: tagihan dan pelunasan per program, serta berkas yang tertahan karena administrasi. */
+        get: operations["laporan_keuangan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/laporan/mitra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Mitra: kandidat, peserta, dan kapasitas periode berikutnya. PIC Mitra hanya melihat mitranya; Biro Kerja Sama semua mitra aktif. */
+        get: operations["laporan_mitra"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2400,6 +2468,25 @@ export interface components {
             /** Format: int64 */
             tercapai: number;
         };
+        BarisMitra: {
+            /** Format: int64 */
+            kandidat_diajukan: number;
+            /** Format: int64 */
+            kandidat_diterima: number;
+            /**
+             * Format: int64
+             * @description Kuota lowongan yang dipublikasikan untuk periode berikutnya.
+             */
+            kapasitas_berikutnya: number;
+            /** Format: uuid */
+            mitra_id: string;
+            nama: string;
+            /**
+             * Format: int64
+             * @description Mahasiswa yang sudah atau sedang menjalani pelaksanaan di mitra ini pada periode.
+             */
+            peserta: number;
+        };
         BarisRekognisi: {
             diposting_pada: string;
             kode_mk: string;
@@ -2466,6 +2553,16 @@ export interface components {
             status_kini: string;
             /** @description Status berkas saat paket disusun. */
             status_saat_disusun: string;
+        };
+        BerkasTertahan: {
+            /** Format: int64 */
+            belum_lunas: number;
+            /** Format: int64 */
+            belum_terbit: number;
+            /** Format: uuid */
+            berkas_id: string;
+            mahasiswa: string;
+            nim: string;
         };
         BerkasTidakLayak: {
             /** @description Semua alasan berkas ini belum dapat masuk paket. */
@@ -3026,6 +3123,32 @@ export interface components {
             lama: number;
             /** Format: int32 */
             semester: number;
+        };
+        DashboardBerkasSaya: {
+            berkas?: null | components["schemas"]["RingkasanBerkasSaya"];
+        };
+        DashboardBimbingan: {
+            /** Format: int64 */
+            dengan_peringatan: number;
+            /** Format: int64 */
+            logbook_menunggu: number;
+            mahasiswa: components["schemas"]["MahasiswaBimbingan"][];
+        };
+        DashboardKeuangan: {
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            program: components["schemas"]["KeuanganProgram"][];
+            /** @description Berkas sudah dinilai tetapi administrasinya belum lunas, jadi rekognisi belum bisa diposting. */
+            tertahan: components["schemas"]["BerkasTertahan"][];
+        };
+        DashboardMitra: {
+            mitra: components["schemas"]["BarisMitra"][];
+            periode: string;
+            /** @description Kosong bila periode berikutnya belum dijadwalkan. */
+            periode_berikutnya?: string | null;
+            /** Format: uuid */
+            periode_id: string;
         };
         DashboardOperasional: {
             corong: components["schemas"]["TahapCorong"][];
@@ -3706,6 +3829,25 @@ export interface components {
             status: components["schemas"]["StatusKeuangan"];
             tagihan: components["schemas"]["TagihanDto"][];
         };
+        KeuanganProgram: {
+            /** Format: int64 */
+            belum_lunas: number;
+            /**
+             * Format: int64
+             * @description Jumlah tagihan yang sudah terbit, dalam rupiah.
+             */
+            ditagih: number;
+            /** Format: int64 */
+            komponen: number;
+            /** Format: int64 */
+            lunas: number;
+            /**
+             * Format: double
+             * @description Lunas dibanding ditagih; kosong bila belum ada tagihan.
+             */
+            persen_lunas?: number | null;
+            skema: string;
+        };
         KomponenBiayaDto: {
             /** Format: uuid */
             id: string;
@@ -3812,6 +3954,16 @@ export interface components {
             /** Format: int64 */
             terisi: number;
         };
+        LogbookSaya: {
+            /** Format: int64 */
+            diajukan: number;
+            /** Format: int64 */
+            dikonfirmasi_mentor: number;
+            /** Format: int64 */
+            divalidasi_pembimbing: number;
+            /** Format: int64 */
+            draf: number;
+        };
         /** @description Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi. */
         LowonganDiterima: {
             deskripsi?: string | null;
@@ -3857,6 +4009,23 @@ export interface components {
              * @description Urutan preferensi bila mahasiswa memilih lowongan ini (1 sampai 3).
              */
             urutan_pilihan?: number | null;
+        };
+        MahasiswaBimbingan: {
+            /** Format: uuid */
+            berkas_id: string;
+            /**
+             * Format: int64
+             * @description Logbook yang menunggu giliran Anda: Mentor Mitra mengonfirmasi, Dosen Pembimbing memvalidasi.
+             */
+            logbook_menunggu: number;
+            mahasiswa: string;
+            nim: string;
+            /** @description Semester penilaian yang masih terbuka (belum ditetapkan Kaprodi). */
+            penilaian_terbuka: number[];
+            /** @description Peringatan dini yang masih terbuka: `logbook_telat`, `nilai_formatif_rendah`, `kehadiran_rendah`. */
+            peringatan: string[];
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
         };
         MasukDev: {
             /** @description Email akun contoh, mis. `kaprodi@contoh.upitra.test` (lihat backend/seeds/dev.sql) */
@@ -3906,6 +4075,18 @@ export interface components {
             tenggat: string;
             /** @description Lewat tenggat. Hanya penanda: logbook terlambat tetap bisa diisi. */
             terlambat: boolean;
+        };
+        NilaiSemesterSaya: {
+            huruf?: string | null;
+            /**
+             * Format: double
+             * @description Kosong sampai Kaprodi menetapkan nilai semester.
+             */
+            nilai?: number | null;
+            /** Format: int32 */
+            semester: number;
+            /** @description `dibuka`, `komponen_terisi`, `ditetapkan`, atau `terposting`. */
+            status: string;
         };
         Orang: {
             /** Format: uuid */
@@ -4266,6 +4447,28 @@ export interface components {
             tahap?: number | null;
             /** Format: int32 */
             versi: number;
+        };
+        RingkasanBerkasSaya: {
+            /** Format: uuid */
+            berkas_id: string;
+            keuangan: components["schemas"]["StatusKeuangan"];
+            logbook: components["schemas"]["LogbookSaya"];
+            nilai: components["schemas"]["NilaiSemesterSaya"][];
+            periode: string;
+            /**
+             * Format: int64
+             * @description SKS yang sudah direkognisi (versi terbaru tiap mata kuliah).
+             */
+            sks_direkognisi: number;
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
+            /**
+             * Format: int32
+             * @description Tahap 3 sampai 8; kosong pada status akhir.
+             */
+            tahap?: number | null;
+            /** Format: int64 */
+            total_sks: number;
         };
         RingkasanKoreksi: {
             alasan: string;
@@ -7155,6 +7358,62 @@ export interface operations {
             };
         };
     };
+    laporan_berkas_saya: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardBerkasSaya"];
+                };
+            };
+            /** @description Hanya mahasiswa */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_bimbingan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardBimbingan"];
+                };
+            };
+            /** @description Hanya Dosen Pembimbing dan Mentor Mitra */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     laporan_indikator: {
         parameters: {
             query: {
@@ -7176,6 +7435,86 @@ export interface operations {
                 };
             };
             /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_keuangan: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardKeuangan"];
+                };
+            };
+            /** @description Hanya Biro Keuangan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_mitra: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardMitra"];
+                };
+            };
+            /** @description Hanya PIC Mitra dan Biro Kerja Sama */
             403: {
                 headers: {
                     [name: string]: unknown;

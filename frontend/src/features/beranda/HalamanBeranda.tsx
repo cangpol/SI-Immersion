@@ -8,6 +8,10 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Stepper } from "../../components/ui/Stepper";
 import { DASHBOARD_PERAN } from "../../lib/peran";
 import { DashboardIndikator } from "../laporan/DashboardIndikator";
+import { DashboardBerkasSaya } from "../laporan/DashboardBerkasSaya";
+import { DashboardBimbingan } from "../laporan/DashboardBimbingan";
+import { DashboardKeuangan } from "../laporan/DashboardKeuangan";
+import { DashboardMitra } from "../laporan/DashboardMitra";
 import { DashboardOperasional } from "../laporan/DashboardOperasional";
 import { DashboardProdi } from "../laporan/DashboardProdi";
 import { InboxTugas } from "./InboxTugas";
@@ -62,6 +66,10 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
       {(dashboard === "Pimpinan" || dashboard === "Mutu") && <DashboardIndikator varian={dashboard} />}
       {dashboard === "Operasional" && <DashboardOperasional />}
       {dashboard === "Prodi" && <DashboardProdi />}
+      {dashboard === "Berkas Saya" && <DashboardBerkasSaya />}
+      {dashboard === "Bimbingan" && <DashboardBimbingan />}
+      {dashboard === "Mitra" && <DashboardMitra />}
+      {dashboard === "Keuangan" && <DashboardKeuangan />}
       {dashboard && !["Pimpinan", "Mutu", "Operasional", "Prodi"].includes(dashboard) && (
         <Card aria-labelledby="judul-dashboard">
           <CardHeader id="judul-dashboard" judul={`Dashboard ${dashboard}`} />

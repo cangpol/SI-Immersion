@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(x.sks), 0)::bigint AS \"sks!\" FROM (\n               SELECT DISTINCT ON (kode_mk) sks FROM rekognisi WHERE berkas_id = $1 ORDER BY kode_mk, versi DESC) x",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sks!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e708f6918fbbf2560de07fb0c6bd1594137f5577edc7109f4803a2cedeb2786e"
+}

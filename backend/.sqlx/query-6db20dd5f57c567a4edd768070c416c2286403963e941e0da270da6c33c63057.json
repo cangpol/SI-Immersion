@@ -1,0 +1,87 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, m.nim, m.nama, b.status AS \"status: StatusBerkas\",\n                  (SELECT count(*) FROM logbook l WHERE l.berkas_id = b.id\n                      AND (($3::boolean AND l.status = 'diajukan') OR ($2::boolean AND l.status = 'dikonfirmasi_mentor'))) AS \"menunggu!\",\n                  ARRAY(SELECT jenis FROM peringatan_tercatat p\n                         WHERE p.berkas_id = b.id AND p.selesai_pada IS NULL ORDER BY jenis) AS \"peringatan!\",\n                  ARRAY(SELECT semester::int FROM penilaian n\n                         WHERE n.berkas_id = b.id AND n.status IN ('dibuka', 'komponen_terisi') ORDER BY semester) AS \"penilaian!\"\n           FROM berkas_immersion b JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE b.status::text = ANY($4::text[])\n             AND (($2::boolean AND EXISTS (SELECT 1 FROM dosen d WHERE d.id = b.dosen_pembimbing_id AND d.pengguna_id = $1))\n               OR ($3::boolean AND EXISTS (SELECT 1 FROM penempatan pe\n                                            WHERE pe.berkas_id = b.id AND pe.status = 'aktif' AND pe.mentor_id = $1)))\n           ORDER BY m.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "menunggu!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "peringatan!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "penilaian!",
+        "type_info": "Int4Array"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6db20dd5f57c567a4edd768070c416c2286403963e941e0da270da6c33c63057"
+}

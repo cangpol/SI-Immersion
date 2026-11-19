@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, nama FROM periode\n         WHERE tanggal_buka > (SELECT tanggal_buka FROM periode WHERE id = $1)\n         ORDER BY tanggal_buka LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "095bcdd6cc1eeefefddc4ec3ebe17546c966a2379b9aebdd60b930a533329380"
+}

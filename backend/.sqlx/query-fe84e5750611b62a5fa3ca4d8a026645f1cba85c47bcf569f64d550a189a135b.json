@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT mt.id, mt.nama,\n                  (SELECT count(*) FROM kandidat k\n                     JOIN lowongan l ON l.id = k.lowongan_id\n                     JOIN berkas_immersion b ON b.id = k.berkas_id\n                    WHERE l.mitra_id = mt.id AND b.periode_id = $1 AND k.status = 'diajukan') AS \"diajukan!\",\n                  (SELECT count(*) FROM kandidat k\n                     JOIN lowongan l ON l.id = k.lowongan_id\n                     JOIN berkas_immersion b ON b.id = k.berkas_id\n                    WHERE l.mitra_id = mt.id AND b.periode_id = $1 AND k.status = 'diterima') AS \"diterima!\",\n                  (SELECT count(DISTINCT b.id) FROM penempatan pe\n                     JOIN lowongan l ON l.id = pe.lowongan_id\n                     JOIN berkas_immersion b ON b.id = pe.berkas_id\n                    WHERE l.mitra_id = mt.id AND b.periode_id = $1 AND b.status::text = ANY($2::text[])) AS \"peserta!\",\n                  (SELECT COALESCE(sum(l.kuota), 0) FROM lowongan l JOIN program p ON p.id = l.program_id\n                    WHERE l.mitra_id = mt.id AND l.status = 'dipublikasikan' AND p.periode_id = $3) AS \"kapasitas!\"\n           FROM mitra mt\n           WHERE mt.status = 'aktif' AND ($4::boolean OR mt.id = ANY($5::uuid[]))\n           ORDER BY mt.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "diajukan!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "diterima!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "peserta!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "kapasitas!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Uuid",
+        "Bool",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fe84e5750611b62a5fa3ca4d8a026645f1cba85c47bcf569f64d550a189a135b"
+}

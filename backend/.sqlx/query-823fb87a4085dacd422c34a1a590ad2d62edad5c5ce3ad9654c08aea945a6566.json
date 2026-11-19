@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT semester, status::text AS \"status!\", nilai_semester::float8 AS \"nilai?\", nilai_huruf\n           FROM penilaian WHERE berkas_id = $1 ORDER BY semester",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "semester",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nilai?",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "nilai_huruf",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "823fb87a4085dacd422c34a1a590ad2d62edad5c5ce3ad9654c08aea945a6566"
+}
