@@ -38,6 +38,7 @@ use crate::{
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
         kesehatan::{self, StatusLayanan},
         keuangan::{self, komponen as kmp, tagihan as tgh},
+        laporan::{self, indikator as ind},
         matching::{
             self, kandidat as kan, la as lear, penempatan as pen, preferensi as pref,
             rekomendasi as rek,
@@ -259,6 +260,7 @@ impl Status {
         tdk::daftar,
         tdk::buat,
         tdk::aksi,
+        ind::indikator,
         prn::ambang,
         prn::atur_ambang,
         prn::peringatan,
@@ -476,6 +478,15 @@ impl Status {
         tdk::BodyBuatTindakan,
         tdk::AksiTindakan,
         tdk::BodyAksiTindakan,
+        ind::IndikatorPeriode,
+        ind::Rasio,
+        ind::PesertaSkema,
+        ind::IndikatorGate,
+        ind::MedianHari,
+        ind::IndikatorKasus,
+        ind::Kepuasan,
+        ind::IndikatorTracer,
+        ind::RingkasTindakan,
         prn::AmbangDto,
         prn::BodyAmbang,
         prn::JenisPeringatan,
@@ -557,6 +568,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(monitoring::rute())
         .merge(keuangan::rute())
         .merge(outcome::rute())
+        .merge(laporan::rute())
         .merge(asesmen::rute())
         .merge(program::rute())
         .merge(mitra::rute())

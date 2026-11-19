@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(DISTINCT j.id) AS \"responden!\", count(*) AS \"n!\",\n                  count(*) FILTER (WHERE bt.pilihan = ANY(q.opsi_positif)) AS \"positif!\"\n           FROM instrumen_survei i\n           JOIN pertanyaan_survei q ON q.instrumen_id = i.id AND q.opsi_positif IS NOT NULL\n           JOIN jawaban_butir bt ON bt.pertanyaan_id = q.id\n           JOIN jawaban_survei j ON j.id = bt.jawaban_id\n           JOIN berkas_immersion b ON b.id = j.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE i.periode_id = $1 AND i.jenis = 'tracer'\n             AND ($2::boolean OR m.prodi_id = ANY($3::uuid[]) OR pr.fakultas = ANY($4::text[]))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "responden!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "n!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "positif!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c94ab395150d03965ee232c13731e492a161c44e06cb66c5925fe017e9808681"
+}

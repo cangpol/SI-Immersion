@@ -4,6 +4,7 @@ pub mod gate;
 pub mod inbox;
 pub mod kesehatan;
 pub mod keuangan;
+pub mod laporan;
 pub mod matching;
 pub mod mitra;
 pub mod monitoring;

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\",\n                  count(*) FILTER (WHERE l.pertama_diajukan_pada\n                      <= ((l.minggu_mulai + 8)::timestamp AT TIME ZONE 'Asia/Jakarta' - interval '1 second')) AS \"tepat!\"\n           FROM logbook l\n           JOIN berkas_immersion b ON b.id = l.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE b.periode_id = $1 AND l.pertama_diajukan_pada IS NOT NULL\n             AND ($2::boolean OR m.prodi_id = ANY($3::uuid[]) OR pr.fakultas = ANY($4::text[]))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "tepat!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "1190c7d03eaa058a15f1433892b3e6376a4242eb09e7f4dbd729ed2e153f00f1"
+}

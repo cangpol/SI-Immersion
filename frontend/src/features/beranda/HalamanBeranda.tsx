@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Stepper } from "../../components/ui/Stepper";
 import { DASHBOARD_PERAN } from "../../lib/peran";
+import { DashboardIndikator } from "../laporan/DashboardIndikator";
 import { InboxTugas } from "./InboxTugas";
 
 /** Ringkasan di bawah Inbox. Hanya angka yang sudah dihitung server dari data operasional (tidak ada angka karangan). */
@@ -56,7 +57,8 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
         </CardBody>
       </Card>
 
-      {dashboard && (
+      {(dashboard === "Pimpinan" || dashboard === "Mutu") && <DashboardIndikator varian={dashboard} />}
+      {dashboard && dashboard !== "Pimpinan" && dashboard !== "Mutu" && (
         <Card aria-labelledby="judul-dashboard">
           <CardHeader id="judul-dashboard" judul={`Dashboard ${dashboard}`} />
           <EmptyState

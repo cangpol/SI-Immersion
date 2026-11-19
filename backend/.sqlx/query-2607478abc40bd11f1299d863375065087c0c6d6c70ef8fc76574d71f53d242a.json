@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE status = 'terbuka') AS \"terbuka!\",\n                      count(*) FILTER (WHERE status = 'dikerjakan') AS \"dikerjakan!\",\n                      count(*) FILTER (WHERE status = 'selesai') AS \"selesai!\",\n                      count(*) FILTER (WHERE status = 'ditolak') AS \"ditolak!\",\n                      count(*) FILTER (WHERE tenggat < current_date AND status IN ('terbuka', 'dikerjakan')) AS \"lewat!\"\n               FROM tindakan_perbaikan WHERE periode_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "terbuka!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "dikerjakan!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "selesai!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "ditolak!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "lewat!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2607478abc40bd11f1299d863375065087c0c6d6c70ef8fc76574d71f53d242a"
+}

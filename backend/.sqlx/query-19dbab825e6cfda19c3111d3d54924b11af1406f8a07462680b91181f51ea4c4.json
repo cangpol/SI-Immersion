@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"dasar!\",\n                  count(*) FILTER (WHERE COALESCE((\n                      SELECT sum(x.sks) FROM (\n                          SELECT DISTINCT ON (r.kode_mk) r.sks FROM rekognisi r\n                          WHERE r.berkas_id = b.id ORDER BY r.kode_mk, r.versi DESC) x), 0) = $6) AS \"penuh!\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           WHERE b.periode_id = $1 AND b.status::text = ANY($2::text[])\n             AND ($3::boolean OR m.prodi_id = ANY($4::uuid[]) OR pr.fakultas = ANY($5::text[]))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "dasar!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "penuh!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Bool",
+        "UuidArray",
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "19dbab825e6cfda19c3111d3d54924b11af1406f8a07462680b91181f51ea4c4"
+}

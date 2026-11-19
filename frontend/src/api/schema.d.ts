@@ -807,6 +807,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/laporan/indikator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Indikator utama satu periode, disaring cakupan Anda: kepuasan, tracer, rekognisi 40 SKS, logbook tepat waktu, kasus, gate, dan peserta per skema. */
+        get: operations["laporan_indikator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lowongan": {
         parameters: {
             query?: never;
@@ -3359,6 +3376,62 @@ export interface components {
             kata_sandi_sementara: string;
             mitra: components["schemas"]["DetailMitra"];
         };
+        IndikatorGate: {
+            /** @description `eligibility` atau `placement`. */
+            jenis: string;
+            /** @description Berkas lolos = masuk paket yang ditetapkan dan tidak dicoret. */
+            lolos: components["schemas"]["Rasio"];
+            /**
+             * Format: int64
+             * @description Paket yang sudah ditetapkan pada periode ini.
+             */
+            paket: number;
+        };
+        IndikatorKasus: {
+            /** Format: int64 */
+            dibuka: number;
+            /**
+             * Format: double
+             * @description Rata-rata hari dari kasus dibuka sampai selesai; kosong bila belum ada yang selesai.
+             */
+            rata_hari_selesai?: number | null;
+            /** Format: int64 */
+            selesai: number;
+        };
+        IndikatorPeriode: {
+            /** @description `semua` atau `terbatas` (Kaprodi, Dekan): angka hanya untuk prodi atau fakultas Anda. */
+            cakupan: string;
+            gate: components["schemas"]["IndikatorGate"][];
+            kasus: components["schemas"]["IndikatorKasus"];
+            kepuasan_mahasiswa: components["schemas"]["Kepuasan"];
+            kepuasan_mitra: components["schemas"]["Kepuasan"];
+            logbook_tepat_waktu: components["schemas"]["Rasio"];
+            median_hari_ke_la: components["schemas"]["MedianHari"];
+            /** @description Pelaksanaan selesai dibanding peserta. */
+            penyelesaian: components["schemas"]["Rasio"];
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            peserta: components["schemas"]["PesertaSkema"][];
+            /** @description Peserta yang rekognisinya penuh {TOTAL_SKS} SKS dibanding peserta yang pelaksanaannya selesai. */
+            rekognisi_penuh: components["schemas"]["Rasio"];
+            tindakan?: null | components["schemas"]["RingkasTindakan"];
+            /** Format: int64 */
+            total_peserta: number;
+            tracer: components["schemas"]["IndikatorTracer"];
+        };
+        IndikatorTracer: {
+            cukup: boolean;
+            /** Format: int64 */
+            minimal: number;
+            /**
+             * Format: double
+             * @description Persen yang bekerja atau melanjutkan studi.
+             */
+            persen?: number | null;
+            /** Format: int64 */
+            responden: number;
+        };
         InstrumenDto: {
             /** @description Aksi yang boleh Anda lakukan sekarang (`buka`). */
             aksi_tersedia: string[];
@@ -3511,6 +3584,19 @@ export interface components {
             /** @description Tanggal kegiatan, TTTT-BB-HH, di dalam minggu logbook. */
             tanggal: string;
             uraian: string;
+        };
+        Kepuasan: {
+            /** @description Angka disembunyikan bila responden kurang dari minimal (pagar anonimitas). */
+            cukup: boolean;
+            /** Format: int64 */
+            minimal: number;
+            /**
+             * Format: double
+             * @description Rata-rata skala 1 sampai 5.
+             */
+            rata?: number | null;
+            /** Format: int64 */
+            responden: number;
         };
         KetercapaianCpl: {
             /**
@@ -3681,6 +3767,18 @@ export interface components {
             /** Format: int32 */
             sks: number;
         };
+        MedianHari: {
+            /**
+             * Format: int64
+             * @description Jumlah berkas yang menjadi dasar median.
+             */
+            berkas: number;
+            /**
+             * Format: double
+             * @description Median hari dari pengajuan berkas sampai LA ditandatangani; kosong bila belum ada berkas yang mencapainya.
+             */
+            hari?: number | null;
+        };
         MingguLogbook: {
             /** @description Minggu ini boleh diisi pemilik (belum diajukan dan dalam masa penempatan). */
             bisa_diisi: boolean;
@@ -3801,6 +3899,12 @@ export interface components {
             skor_baru: number;
             /** Format: double */
             skor_lama: number;
+        };
+        PesertaSkema: {
+            fakultas: string;
+            /** Format: int64 */
+            jumlah: number;
+            skema: string;
         };
         PilihanCpl: {
             deskripsi: string;
@@ -3959,6 +4063,17 @@ export interface components {
              */
             versi: number;
         };
+        Rasio: {
+            /** Format: int64 */
+            pembilang: number;
+            /** Format: int64 */
+            penyebut: number;
+            /**
+             * Format: double
+             * @description Kosong bila penyebut 0 (belum ada data), bukan 0%.
+             */
+            persen?: number | null;
+        };
         RekapPertanyaan: {
             /** @description Salah bila `jumlah` kurang dari minimal responden; angka di bawahnya disembunyikan. */
             cukup: boolean;
@@ -4008,6 +4123,18 @@ export interface components {
             mahasiswa: string;
             nim: string;
             prodi: string;
+        };
+        RingkasTindakan: {
+            /** Format: int64 */
+            dikerjakan: number;
+            /** Format: int64 */
+            ditolak: number;
+            /** Format: int64 */
+            lewat_tenggat: number;
+            /** Format: int64 */
+            selesai: number;
+            /** Format: int64 */
+            terbuka: number;
         };
         RingkasanBerkas: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang saat aksi dikirim. */
@@ -6898,6 +7025,46 @@ export interface operations {
             };
             /** @description Persetujuan data pribadi belum diberikan */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    laporan_indikator: {
+        parameters: {
+            query: {
+                /** @description Periode yang dilaporkan. */
+                periode_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndikatorPeriode"];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
