@@ -1,7 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { GraduationCap } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
@@ -95,11 +94,20 @@ function FormMitra() {
   );
 }
 
+/** Akun contoh dari backend/seeds (dev.sql, dev_dummy*.sql). Hanya dipakai di mode pengembangan. */
+const AKUN_DEMO = [
+  { peran: "Mahasiswa", nama: "Mahasiswa Contoh 1", email: "mhs1@contoh.upitra.test" },
+  { peran: "Mentor Mitra", nama: "Mentor Mitra Contoh", email: "mentor@mitra-a.contoh.test" },
+  { peran: "Dosen Pembimbing", nama: "Dosen Pembimbing Contoh", email: "dosen@contoh.upitra.test" },
+  { peran: "Staf Biro Immersion", nama: "Staf Biro Immersion Contoh", email: "staf.biro@contoh.upitra.test" },
+  { peran: "Admin (Biro IT)", nama: "Biro IT Contoh", email: "it@contoh.upitra.test" },
+] as const;
+
 /** Hanya dibuat saat pengembangan (`npm run dev`); tidak ikut ke build produksi. Server juga menolak di production. */
 function MasukPengembangan() {
   const klienKueri = useQueryClient();
   const navigasi = useNavigate();
-  const { register, handleSubmit } = useForm<{ email: string }>({ defaultValues: { email: "staf.biro@contoh.upitra.test" } });
+  const { register, handleSubmit, setValue } = useForm<{ email: string }>({ defaultValues: { email: "staf.biro@contoh.upitra.test" } });
   const masuk = useMutation({
     mutationFn: async (v: { email: string }) => {
       const { error, response } = await klien.POST("/api/auth/dev/masuk", { body: v });
@@ -113,6 +121,23 @@ function MasukPengembangan() {
   return (
     <form onSubmit={handleSubmit((v) => masuk.mutate(v))} className="mt-6 flex flex-col gap-3 rounded-lg border border-dashed border-border p-4">
       <p className="text-sm font-semibold text-text">Mode pengembangan</p>
+      <div role="group" aria-label="Akun demo" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {AKUN_DEMO.map((a) => (
+          <button
+            key={a.email}
+            type="button"
+            disabled={masuk.isPending}
+            onClick={() => {
+              setValue("email", a.email);
+              masuk.mutate({ email: a.email });
+            }}
+            className="flex min-h-11 flex-col items-start justify-center rounded-lg border border-border bg-card px-3 py-2 text-left transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"
+          >
+            <span className="text-sm font-semibold text-navy">{a.peran}</span>
+            <span className="text-xs text-text-muted">{a.nama}</span>
+          </button>
+        ))}
+      </div>
       <FormField label="Masuk sebagai (email akun contoh)">{(p) => <Input {...p} {...register("email")} />}</FormField>
       {masuk.isError && (
         <p role="alert" className="text-sm font-medium text-danger">
@@ -137,10 +162,11 @@ export function HalamanMasuk() {
     <div className="flex min-h-screen items-center justify-center px-4 py-8">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-navy to-primary text-white">
-            <GraduationCap className="size-7" aria-hidden="true" />
-          </span>
-          <h1 className="text-2xl font-extrabold text-navy">Portal Immersion UPITRA</h1>
+          <img src="/logo.png" alt="Logo IMMERSION Universitas Pignatelli Triputra" width={72} height={72} className="size-[72px]" />
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-wide text-navy">IMMERSION</h1>
+            <p className="text-sm font-semibold text-text-muted">Universitas Pignatelli Triputra</p>
+          </div>
           <p className="text-text-muted">Masuk untuk melihat tugas dan berkas Immersion Anda.</p>
         </div>
 

@@ -1,4 +1,4 @@
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronDown, FolderOpen } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { MingguLogbook } from "../../api/pelaksanaan";
 import { useDaftarLogbook } from "../../api/pelaksanaan";
@@ -44,7 +44,49 @@ function KartuMinggu({ m }: { m: MingguLogbook }) {
   );
 }
 
-/** Kalender minggu logbook mahasiswa: satu kartu per minggu, terbaru di atas. Minggu diturunkan server dari penempatan. */
+const MINGGU_PER_BULAN = 4;
+
+type FolderBulan = { bulan: number; minggu: MingguLogbook[] };
+
+/** Satu folder per 4 minggu penempatan (Bulan 1 = minggu 1 sampai 4, dst.). Urutan masukan (terbaru di atas) dipertahankan. */
+function kelompokkanPerBulan(minggu: MingguLogbook[]): FolderBulan[] {
+  const peta = new Map<number, MingguLogbook[]>();
+  for (const m of minggu) {
+    const bulan = Math.ceil(m.nomor / MINGGU_PER_BULAN);
+    peta.set(bulan, [...(peta.get(bulan) ?? []), m]);
+  }
+  return [...peta.entries()].map(([bulan, isi]) => ({ bulan, minggu: isi }));
+}
+
+function FolderBulanLogbook({ f, terbuka }: { f: FolderBulan; terbuka: boolean }) {
+  const nomor = f.minggu.map((m) => m.nomor);
+  const selesai = f.minggu.filter((m) => m.status === "divalidasi_pembimbing").length;
+  const perluTindakan = f.minggu.filter((m) => m.bisa_diisi).length;
+  return (
+    <li>
+      <details open={terbuka} className="group rounded-kartu border border-border bg-card shadow-kartu">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-kartu p-4 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+          <FolderOpen className="size-5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="flex-1">
+            <span className="block text-base font-bold text-text">Bulan {f.bulan}</span>
+            <span className="block text-sm text-text-muted">
+              Minggu {Math.min(...nomor)}–{Math.max(...nomor)} · {selesai} dari {f.minggu.length} divalidasi
+              {perluTindakan > 0 ? ` · ${perluTindakan} bisa diisi` : ""}
+            </span>
+          </span>
+          <ChevronDown className="size-5 shrink-0 text-text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <ul className="flex flex-col gap-3 border-t border-border p-3 sm:p-4" aria-label={`Minggu logbook bulan ${f.bulan}`}>
+          {f.minggu.map((m) => (
+            <KartuMinggu key={m.minggu_mulai} m={m} />
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
+}
+
+/** Kalender logbook mahasiswa: folder per bulan (4 minggu), terbaru di atas; folder terbaru terbuka. Minggu diturunkan server dari penempatan. */
 export function TabLogbook({ berkasId }: { berkasId: string }) {
   const daftar = useDaftarLogbook(berkasId);
   if (daftar.isPending) return <p className="text-sm text-text-muted">Memuat logbook…</p>;
@@ -82,9 +124,9 @@ export function TabLogbook({ berkasId }: { berkasId: string }) {
       <p className="text-sm text-text-muted">
         Isi logbook setiap minggu. Batas pengajuan adalah Senin pukul 23.59 WIB minggu berikutnya; lewat batas tetap bisa diisi dan hanya ditandai terlambat.
       </p>
-      <ul className="flex flex-col gap-3" aria-label="Minggu logbook">
-        {d.minggu.map((m) => (
-          <KartuMinggu key={m.minggu_mulai} m={m} />
+      <ul className="flex flex-col gap-3" aria-label="Folder bulan logbook">
+        {kelompokkanPerBulan(d.minggu).map((f, i) => (
+          <FolderBulanLogbook key={f.bulan} f={f} terbuka={i === 0} />
         ))}
       </ul>
     </div>

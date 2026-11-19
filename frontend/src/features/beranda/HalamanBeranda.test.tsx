@@ -55,7 +55,7 @@ function pasangServer(peta: Peta) {
 function tampil(awal = "/") {
   const router = createMemoryRouter(
     [
-      { path: "/masuk", element: <HalamanMasuk /> },
+      { path: "/login", element: <HalamanMasuk /> },
       {
         element: <Layout />,
         children: [
@@ -180,10 +180,19 @@ describe("Beranda", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Berkas Saya" })).toBeInTheDocument();
   });
 
-  it("belum masuk: diarahkan ke halaman masuk", async () => {
+  it("belum masuk: alamat utama menampilkan halaman depan publik dengan tombol ke /login", async () => {
     pasangServer({ "GET /api/saya": () => Response.json({ kode: "belum_masuk", pesan: "Masuk dulu." }, { status: 401 }) });
     const { router } = tampil();
-    await waitFor(() => expect(router.state.location.pathname).toBe("/masuk"));
+    expect(await screen.findByRole("heading", { level: 1, name: /Belajar langsung di dunia industri/ })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
+    for (const tombol of screen.getAllByRole("link", { name: /^Masuk( ke portal)?$/ })) expect(tombol).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("list", { name: "Delapan tahap Immersion" }).querySelectorAll(":scope > li")).toHaveLength(8);
+  });
+
+  it("belum masuk: alamat selain utama diarahkan ke /login", async () => {
+    pasangServer({ "GET /api/saya": () => Response.json({ kode: "belum_masuk", pesan: "Masuk dulu." }, { status: 401 }) });
+    const { router } = tampil("/modul/berkas");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(await screen.findByRole("link", { name: "Masuk dengan SSO Kampus" })).toHaveAttribute("href", "/api/auth/oidc/masuk");
   });
 
@@ -223,7 +232,7 @@ describe("Keluar", () => {
     const user = userEvent.setup();
     const { router } = tampil("/");
     await user.click(await screen.findByRole("button", { name: "Keluar" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/masuk"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(panggilan.some((p) => p.metode === "POST" && p.path === "/api/auth/keluar")).toBe(true);
     expect(window.localStorage.getItem("pelaksanaan:draf:b1:2026-11-16")).toBeNull();
   });

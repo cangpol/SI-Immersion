@@ -2,11 +2,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, LogOut, Menu, Settings, X } from "lucide-react";
 import { useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { klien } from "../api/klien";
 import { useSaya } from "../api/kueri";
 import { Button, kelasButton } from "../components/ui/Button";
 import { cn } from "../lib/cn";
+import { HalamanDepan } from "../features/depan/HalamanDepan";
 import { hapusSemuaDraf } from "../features/pelaksanaan/drafLokal";
 import { LABEL_PERAN } from "../lib/peran";
 import { BERANDA, itemMenu, type ItemMenu } from "./menu";
@@ -42,6 +43,7 @@ export function Layout() {
   const saya = useSaya();
   const klienKueri = useQueryClient();
   const navigasi = useNavigate();
+  const lokasi = useLocation();
   const [drawer, setDrawer] = useState(false);
 
   const keluar = useMutation({
@@ -51,7 +53,7 @@ export function Layout() {
     onSettled: () => {
       hapusSemuaDraf();
       klienKueri.clear();
-      navigasi("/masuk", { replace: true });
+      navigasi("/login", { replace: true });
     },
   });
 
@@ -72,7 +74,8 @@ export function Layout() {
       </div>
     );
   }
-  if (!saya.data) return <Navigate to="/masuk" replace />;
+  // Belum masuk: alamat utama menampilkan halaman depan publik; alamat lain dialihkan ke halaman login.
+  if (!saya.data) return lokasi.pathname === "/" ? <HalamanDepan /> : <Navigate to="/login" replace />;
 
   const pengguna = saya.data;
   const hanyaMahasiswa = pengguna.peran.every((p) => p.peran === "mahasiswa");
@@ -91,7 +94,13 @@ export function Layout() {
       </a>
 
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-navy p-4 md:flex" aria-label="Navigasi utama">
-        <p className="px-3 py-3 font-judul text-lg font-extrabold text-white">Portal Immersion</p>
+        <div className="flex items-center gap-3 px-3 py-3">
+          <img src="/logo.png" alt="" aria-hidden="true" className="size-9 rounded-lg bg-white p-0.5" />
+          <p className="leading-tight">
+            <span className="block font-judul text-lg font-extrabold tracking-wide text-white">IMMERSION</span>
+            <span className="block text-xs text-blue-100">Universitas Pignatelli Triputra</span>
+          </p>
+        </div>
         <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label="Menu">
           {isiMenu("samping")}
         </nav>
@@ -109,7 +118,13 @@ export function Layout() {
               <Dialog.Overlay className="fixed inset-0 z-40 bg-navy/50" />
               <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col bg-navy p-4" onClick={(e) => e.target instanceof HTMLAnchorElement && setDrawer(false)}>
                 <div className="flex items-center justify-between px-3 py-2">
-                  <Dialog.Title className="font-judul text-lg font-extrabold text-white">Portal Immersion</Dialog.Title>
+                  <div className="flex items-center gap-3">
+                    <img src="/logo.png" alt="" aria-hidden="true" className="size-9 rounded-lg bg-white p-0.5" />
+                    <Dialog.Title className="leading-tight">
+                      <span className="block font-judul text-lg font-extrabold tracking-wide text-white">IMMERSION</span>
+                      <span className="block text-xs font-normal text-blue-100">Universitas Pignatelli Triputra</span>
+                    </Dialog.Title>
+                  </div>
                   <Dialog.Close aria-label="Tutup menu" className="flex size-11 items-center justify-center rounded-lg text-white hover:bg-white/10">
                     <X className="size-5" aria-hidden="true" />
                   </Dialog.Close>
@@ -122,7 +137,12 @@ export function Layout() {
             </Dialog.Portal>
           </Dialog.Root>
         )}
-        <p className="font-judul text-base font-extrabold text-navy md:hidden">{hanyaMahasiswa ? "Portal Immersion" : ""}</p>
+        {hanyaMahasiswa && (
+          <div className="flex items-center gap-2 md:hidden">
+            <img src="/logo.png" alt="" aria-hidden="true" className="size-7" />
+            <p className="font-judul text-base font-extrabold tracking-wide text-navy">IMMERSION</p>
+          </div>
+        )}
         <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3">
           <div className="min-w-0 text-right">
             <p className="truncate text-sm font-bold text-text">{pengguna.nama}</p>

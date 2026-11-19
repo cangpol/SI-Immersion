@@ -57,8 +57,9 @@ describe("Dashboard Operasional", () => {
     expect(screen.getByText(/50,0% \(4 dari kuota 8\)/)).toBeInTheDocument();
     const gate = screen.getByRole("table", { name: "Berkas siap disusun dan paket gate per jenis" });
     expect(within(gate).getByRole("row", { name: /Gate Placement/ })).toHaveTextContent("2");
-    expect(screen.getByText(/belum ditriase, 1 sudah dieskalasi/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "modul Gate" })).toHaveAttribute("href", "/modul/gate");
+    expect(screen.getByText("Belum ditriase").nextElementSibling).toHaveTextContent("2");
+    expect(screen.getByText("Dieskalasi ke tingkat 2").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByRole("link", { name: "Susun paket di modul Gate" })).toHaveAttribute("href", "/modul/gate");
     expect(panggilan.find((p) => p.path === "/api/laporan/operasional")!.query).toBe("?periode_id=pr1");
   });
 

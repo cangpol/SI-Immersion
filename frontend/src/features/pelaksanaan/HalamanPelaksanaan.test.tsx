@@ -84,18 +84,28 @@ describe("Pelaksanaan: tab Logbook", () => {
         ),
     });
     tampil();
-    const daftar = await screen.findByRole("list", { name: "Minggu logbook" });
-    const kartu = within(daftar).getAllByRole("listitem");
-    expect(kartu).toHaveLength(4);
-    expect(within(kartu[0]!).getByText("Belum diisi")).toBeInTheDocument();
-    expect(within(kartu[0]!).getByRole("link", { name: "Isi logbook minggu ke-5" })).toHaveAttribute("href", "/modul/pelaksanaan/logbook/2026-11-09");
-    expect(within(kartu[1]!).getByText("Draf")).toBeInTheDocument();
-    expect(within(kartu[1]!).getByText("Terlambat")).toBeInTheDocument(); // penanda, tetap bisa dilanjutkan
-    expect(within(kartu[1]!).getByRole("link", { name: "Lanjutkan minggu ke-4" })).toBeInTheDocument();
-    expect(within(kartu[2]!).getByText("Menunggu Mentor")).toBeInTheDocument();
-    expect(within(kartu[2]!).getByRole("link", { name: "Lihat minggu ke-3" })).toBeInTheDocument();
-    expect(within(kartu[3]!).getByText("Divalidasi")).toBeInTheDocument();
-    expect(within(kartu[3]!).queryByText("Terlambat")).not.toBeInTheDocument();
+    // Tiap 4 minggu menjadi satu folder bulan: minggu 5 di Bulan 2, minggu 2 sampai 4 di Bulan 1.
+    const folder = await screen.findByRole("list", { name: "Folder bulan logbook" });
+    const bulan = Array.from(folder.querySelectorAll(":scope > li")) as HTMLElement[];
+    expect(bulan).toHaveLength(2);
+    expect(within(bulan[0]!).getByText("Bulan 2")).toBeInTheDocument();
+    expect(within(bulan[1]!).getByText("Bulan 1")).toBeInTheDocument();
+    expect(within(bulan[1]!).getByText(/Minggu 2–4 · 1 dari 3 divalidasi/)).toBeInTheDocument();
+    expect(bulan[0]!.querySelector("details")).toHaveAttribute("open"); // bulan terbaru terbuka
+    expect(bulan[1]!.querySelector("details")).not.toHaveAttribute("open");
+
+    const baru2 = within(within(bulan[0]!).getByRole("list", { name: "Minggu logbook bulan 2" })).getAllByRole("listitem");
+    expect(within(baru2[0]!).getByText("Belum diisi")).toBeInTheDocument();
+    expect(within(baru2[0]!).getByRole("link", { name: "Isi logbook minggu ke-5" })).toHaveAttribute("href", "/modul/pelaksanaan/logbook/2026-11-09");
+    const lama = within(bulan[1]!).getAllByRole("listitem", { hidden: true }).filter((li) => li.closest("ul")?.getAttribute("aria-label") === "Minggu logbook bulan 1");
+    expect(lama).toHaveLength(3);
+    expect(within(lama[0]!).getByText("Draf")).toBeInTheDocument();
+    expect(within(lama[0]!).getByText("Terlambat")).toBeInTheDocument(); // penanda, tetap bisa dilanjutkan
+    expect(within(lama[0]!).getByRole("link", { name: "Lanjutkan minggu ke-4", hidden: true })).toBeInTheDocument();
+    expect(within(lama[1]!).getByText("Menunggu Mentor")).toBeInTheDocument();
+    expect(within(lama[1]!).getByRole("link", { name: "Lihat minggu ke-3", hidden: true })).toBeInTheDocument();
+    expect(within(lama[2]!).getByText("Divalidasi")).toBeInTheDocument();
+    expect(within(lama[2]!).queryByText("Terlambat")).not.toBeInTheDocument();
     expect(screen.getByText(/Senin pukul 23\.59 WIB/)).toBeInTheDocument();
   });
 
@@ -132,7 +142,7 @@ describe("Pelaksanaan: tab Logbook", () => {
   it("tidak punya pelanggaran axe", async () => {
     pasang(MHS, { "GET /api/pelaksanaan/berkas/b1/logbook": () => Response.json(daftarLogbook([minggu()])) });
     const { container } = tampil();
-    await screen.findByRole("list", { name: "Minggu logbook" });
+    await screen.findByRole("list", { name: "Folder bulan logbook" });
     expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]); // kontras dicek di kontras.test.ts
   });
 });

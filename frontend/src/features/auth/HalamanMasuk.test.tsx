@@ -20,8 +20,8 @@ function pasangServer(penangan: (metode: string, path: string, body: unknown) =>
   return panggilan;
 }
 
-function tampil(awal = "/masuk") {
-  const router = createMemoryRouter([{ path: "/masuk", element: <HalamanMasuk /> }, { path: "/", element: <p>Beranda</p> }], { initialEntries: [awal] });
+function tampil(awal = "/login") {
+  const router = createMemoryRouter([{ path: "/login", element: <HalamanMasuk /> }, { path: "/", element: <p>Beranda</p> }], { initialEntries: [awal] });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />
@@ -94,7 +94,7 @@ describe("Halaman masuk", () => {
 
   it("galat dari SSO (?galat=) ditampilkan", async () => {
     pasangServer(BELUM_MASUK);
-    tampil("/masuk?galat=oidc_gagal");
+    tampil("/login?galat=oidc_gagal");
     expect(await screen.findByText(/kode: oidc_gagal/)).toBeInTheDocument();
   });
 });

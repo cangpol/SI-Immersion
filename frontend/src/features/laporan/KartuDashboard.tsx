@@ -1,6 +1,8 @@
 import { ChartNoAxesColumn } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { usePeriode } from "../../api/program";
+import { kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormField } from "../../components/ui/FormField";
@@ -41,5 +43,66 @@ export function KartuDashboard({ judul, deskripsi, unduh = [], children }: { jud
         )}
       </CardBody>
     </Card>
+  );
+}
+
+/**
+ * Rangka dashboard yang lebih ringan: satu bilah atas (nama dashboard, judul tindakan, pemilih periode), lalu isi berupa
+ * kartu-kartu terpisah (satu topik per kartu, satu tombol primary per kartu), dan kartu unduh di bawah.
+ * Satu kolom di HP, dua kolom di layar lebar; kartu lebar memakai `md:col-span-2`. Angka tetap dari server.
+ */
+export function RangkaDashboard({ nama, judul, unduh = [], children }: { nama: string; judul: string; unduh?: JenisLaporan[]; children: (periodeId: string) => ReactNode }) {
+  const periode = usePeriode();
+  const [dipilih, setDipilih] = useState("");
+  const terpilih = periode.data?.find((p) => p.id === dipilih) ?? periode.data?.[0];
+  return (
+    <section aria-labelledby="judul-dashboard" className="flex flex-col gap-4 lg:col-span-2">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-text-muted">{nama}</p>
+          <h2 id="judul-dashboard" className="font-judul text-xl font-extrabold text-navy">
+            {judul}
+          </h2>
+        </div>
+        {terpilih && (
+          <div className="w-full sm:w-72">
+            <FormField label="Periode (dashboard)">
+              {(p) => (
+                <Select {...p} value={terpilih.id} onChange={(e) => setDipilih(e.target.value)}>
+                  {periode.data?.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.nama}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+          </div>
+        )}
+      </header>
+      {periode.isPending ? (
+        <p className="text-sm text-text-muted">Memuat periode…</p>
+      ) : !terpilih ? (
+        <Card>
+          <CardBody>
+            <EmptyState
+              ikon={ChartNoAxesColumn}
+              judul="Belum ada periode"
+              deskripsi="Dashboard dihitung per periode. Buat periode lebih dulu di modul Program."
+              aksi={
+                <Link to="/modul/program" className={kelasButton("primary")}>
+                  Buka modul Program
+                </Link>
+              }
+            />
+          </CardBody>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">{children(terpilih.id)}</div>
+          <UnduhLaporan periodeId={terpilih.id} jenis={unduh} />
+        </>
+      )}
+    </section>
   );
 }
