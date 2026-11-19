@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT berkas_id, status::text AS \"status!\", diajukan_oleh, alasan FROM koreksi_nilai\n           WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "berkas_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "diajukan_oleh",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "alasan",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "24f6ca1d5a25f5a524cb8b12d4bb656eef7371ecc160ab2cf6aa5e6ef941c09f"
+}

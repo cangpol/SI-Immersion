@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO koreksi_nilai_perubahan (koreksi_id, semester, komponen, skor_lama, skor_baru)\n             VALUES ($1, $2, $3, $4::float8::numeric, $5::float8::numeric)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Text",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7853d9e38d89521a3b8b226f20da120a05699ce2dbccea0f6b3f95fca234ea47"
+}

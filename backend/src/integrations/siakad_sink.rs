@@ -21,6 +21,8 @@ pub struct PaketRekognisi {
     pub nim: String,
     pub periode: String,
     pub nilai_akhir: f64,
+    /// 1 untuk posting pertama; naik satu untuk tiap Koreksi Nilai yang disetujui.
+    pub versi: i32,
     pub baris: Vec<BarisPaket>,
 }
 
@@ -91,8 +93,14 @@ pub fn isi_csv(p: &PaketRekognisi) -> String {
 impl SiakadSink for EksporBerkas {
     fn kirim<'a>(&'a self, paket: &'a PaketRekognisi) -> HasilSink<'a> {
         Box::pin(async move {
+            // Versi 1 memakai nama lama; tiap Koreksi Nilai menulis berkas sendiri agar berkas sebelumnya tidak tertimpa.
+            let akhiran = if paket.versi > 1 {
+                format!("-koreksi{}", paket.versi)
+            } else {
+                String::new()
+            };
             let nama = format!(
-                "rekognisi-{}-{}.csv",
+                "rekognisi-{}-{}{akhiran}.csv",
                 aman(&paket.periode),
                 aman(&paket.nim)
             );
@@ -123,6 +131,7 @@ mod tests {
             nim: "M1".into(),
             periode: "P".into(),
             nilai_akhir: 80.0,
+            versi: 1,
             baris: vec![BarisPaket {
                 kode_mk: "=CMD".into(),
                 nama_mk: "Magang, Industri".into(),

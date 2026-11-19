@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.nim, p.nama AS periode FROM berkas_immersion b\n                 JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id JOIN periode p ON p.id = b.periode_id\n                 WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "periode",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "37c65f90ad8f5609389860d86d343e94525097488a9bc13260e80d0952093180"
+}

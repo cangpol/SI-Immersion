@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, semester, nilai_semester::float8 AS \"nilai!: f64\" FROM penilaian\n           WHERE berkas_id = $1 AND status = 'terposting' ORDER BY semester",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "semester",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "nilai!: f64",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "a3315e728a4620e7e2b9f46d8e85023faaadf7487b62404103428edcfa5248c8"
+}

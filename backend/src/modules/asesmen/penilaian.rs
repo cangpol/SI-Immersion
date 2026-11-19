@@ -115,12 +115,12 @@ fn pandangan(pengguna: &Pengguna, objek: &ObjekBerkas) -> Pandangan {
     }
 }
 
-fn bulatkan(x: f64) -> f64 {
+pub(crate) fn bulatkan(x: f64) -> f64 {
     (x * 100.0).round() / 100.0
 }
 
 /// Nilai berbobot, atau `None` bila ada komponen yang belum punya skor.
-fn hitung(rubrik: &[KomponenRubrik], skor: &HashMap<String, f64>) -> Option<f64> {
+pub(crate) fn hitung(rubrik: &[KomponenRubrik], skor: &HashMap<String, f64>) -> Option<f64> {
     if rubrik.is_empty() {
         return None;
     }
@@ -131,7 +131,7 @@ fn hitung(rubrik: &[KomponenRubrik], skor: &HashMap<String, f64>) -> Option<f64>
     Some(bulatkan(jumlah))
 }
 
-async fn muat_rubrik(
+pub(crate) async fn muat_rubrik(
     c: &mut PgConnection,
     berkas_id: Uuid,
 ) -> Result<Vec<KomponenRubrik>, GalatApi> {

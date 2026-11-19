@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE koreksi_nilai SET status = 'disetujui', diputus_oleh = $2, diputus_pada = now(),\n                        catatan_putusan = $3, dampak = $4 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "645ccca6f6a25ef1f9b79f799d927b2bfc2b9b74ddb91bf87de82de9516a1686"
+}

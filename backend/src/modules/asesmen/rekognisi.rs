@@ -183,7 +183,10 @@ pub async fn kesiapan(c: &mut PgConnection, berkas_id: Uuid) -> Result<Kesiapan,
     })
 }
 
-async fn huruf_untuk(c: &mut PgConnection, nilai: f64) -> Result<(String, f64), sqlx::Error> {
+pub(crate) async fn huruf_untuk(
+    c: &mut PgConnection,
+    nilai: f64,
+) -> Result<(String, f64), sqlx::Error> {
     let r = sqlx::query!(
         r#"SELECT huruf, bobot_mutu::float8 AS "bobot!" FROM skala_nilai
            WHERE batas_min <= $1::float8::numeric ORDER BY batas_min DESC LIMIT 1"#,
@@ -236,7 +239,7 @@ const PERAN_BACA: &[Peran] = &[
     Peran::Baa,
 ];
 
-async fn muat_rekognisi(
+pub(crate) async fn muat_rekognisi(
     c: &mut PgConnection,
     berkas_id: Uuid,
 ) -> Result<Vec<BarisRekognisi>, sqlx::Error> {
@@ -423,6 +426,7 @@ pub async fn posting(
         nim: k.nim.clone(),
         periode: k.periode.clone(),
         nilai_akhir: nilai,
+        versi: 1,
         baris: k
             .mata_kuliah
             .iter()

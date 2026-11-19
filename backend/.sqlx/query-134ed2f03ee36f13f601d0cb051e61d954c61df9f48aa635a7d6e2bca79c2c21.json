@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (kode_mk) kode_mk, nama_mk, sks, versi FROM rekognisi\n                   WHERE berkas_id = $1 ORDER BY kode_mk, versi DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kode_mk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama_mk",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "sks",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "versi",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "134ed2f03ee36f13f601d0cb051e61d954c61df9f48aa635a7d6e2bca79c2c21"
+}

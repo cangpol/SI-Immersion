@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO nilai_komponen (penilaian_id, komponen, skor, versi, penilai_id, koreksi_id)\n                     SELECT pl.id, $3, $4::float8::numeric,\n                            (SELECT COALESCE(MAX(n.versi), 0) + 1 FROM nilai_komponen n\n                              WHERE n.penilaian_id = pl.id AND n.komponen = $3),\n                            $5, $6\n                     FROM penilaian pl WHERE pl.berkas_id = $1 AND pl.semester = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Text",
+        "Float8",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6bf013a93405fa1aef797147cca15f0cf6446ac5f9d3c6f7ea783d6de6e669f0"
+}
