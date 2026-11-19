@@ -53,7 +53,7 @@ impl Kanal {
 pub fn kanal_untuk(jenis: &str) -> &'static [Kanal] {
     match jenis {
         "pengingat_logbook" => &[Kanal::Whatsapp],
-        "dikembalikan" => &[Kanal::Email, Kanal::Whatsapp],
+        "dikembalikan" | "survei" => &[Kanal::Email, Kanal::Whatsapp],
         "peringatan_dini" | "peringatan_dini_eskalasi" => &[],
         _ => &[Kanal::Email],
     }
@@ -401,6 +401,7 @@ mod tes {
             kanal_untuk("dikembalikan"),
             &[Kanal::Email, Kanal::Whatsapp]
         );
+        assert_eq!(kanal_untuk("survei"), &[Kanal::Email, Kanal::Whatsapp]);
         assert_eq!(kanal_untuk("kasus_dibuka"), &[Kanal::Email]);
         assert_eq!(kanal_untuk("kunjungan_dijadwalkan"), &[Kanal::Email]);
         assert_eq!(kanal_untuk("jenis_belum_terdaftar"), &[Kanal::Email]);

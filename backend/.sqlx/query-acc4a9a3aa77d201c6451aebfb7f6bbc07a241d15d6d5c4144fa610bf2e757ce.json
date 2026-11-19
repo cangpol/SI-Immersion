@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jawaban_survei (instrumen_id, berkas_id, responden_id, peran)\n         VALUES ($1, $2, $3, $4::text::peran) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "acc4a9a3aa77d201c6451aebfb7f6bbc07a241d15d6d5c4144fa610bf2e757ce"
+}

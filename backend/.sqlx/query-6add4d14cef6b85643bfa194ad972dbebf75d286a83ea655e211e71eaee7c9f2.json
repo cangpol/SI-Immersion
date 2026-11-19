@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.periode_id, pe.nama AS periode, i.jenis::text AS \"jenis!\", i.judul,\n                  to_char(i.dibuka_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"dibuka_pada?\",\n                  (SELECT count(*) FROM jawaban_survei j WHERE j.instrumen_id = i.id) AS \"jumlah_jawaban!\"\n           FROM instrumen_survei i JOIN periode pe ON pe.id = i.periode_id\n           WHERE ($1::uuid IS NULL OR i.periode_id = $1) AND ($2::uuid IS NULL OR i.id = $2)\n           ORDER BY pe.tanggal_buka DESC, i.jenis",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "dibuka_pada?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "jumlah_jawaban!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "6add4d14cef6b85643bfa194ad972dbebf75d286a83ea655e211e71eaee7c9f2"
+}

@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, instrumen_id, urutan, teks, tipe::text AS \"tipe!\", wajib, opsi, opsi_positif\n           FROM pertanyaan_survei WHERE instrumen_id = ANY($1) ORDER BY instrumen_id, urutan",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "instrumen_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "urutan",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "teks",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "tipe!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "wajib",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "opsi",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "opsi_positif",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "f60b5673e30a0cbd1f75c0fb893032222250452be70f1a7b2c577b2ea4e1408a"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jenis::text AS \"jenis!\", dibuka_pada IS NOT NULL AS \"dibuka!\"\n           FROM instrumen_survei WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jenis!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "dibuka!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "70c96f5288e1968d3069165dcf2616decae58644bf853161f875207e706d3d1e"
+}

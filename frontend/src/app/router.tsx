@@ -20,6 +20,7 @@ import { HalamanAturan } from "../features/program/HalamanAturan";
 import { HalamanProgram } from "../features/program/HalamanProgram";
 import { HalamanAsesmen } from "../features/asesmen/HalamanAsesmen";
 import { HalamanKeuangan } from "../features/keuangan/HalamanKeuangan";
+import { HalamanOutcome } from "../features/outcome/HalamanOutcome";
 import { HalamanDetailKoreksi } from "../features/asesmen/HalamanDetailKoreksi";
 import { HalamanKoreksi } from "../features/asesmen/HalamanKoreksi";
 import { HalamanNilaiBerkas } from "../features/asesmen/HalamanNilaiBerkas";
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
       { path: "/modul/pelaksanaan/tinjau/laporan/:berkasId/:laporanId", element: <TinjauLaporan /> },
       { path: "/modul/pelaksanaan/kehadiran/:berkasId", element: <HalamanKehadiran /> },
       { path: "/modul/keuangan", element: <HalamanKeuangan /> },
+      { path: "/modul/outcome", element: <HalamanOutcome /> },
       { path: "/modul/asesmen", element: <HalamanAsesmen /> },
       { path: "/modul/asesmen/berkas/:id", element: <HalamanNilaiBerkas /> },
       { path: "/modul/asesmen/rekognisi", element: <HalamanRekognisi /> },

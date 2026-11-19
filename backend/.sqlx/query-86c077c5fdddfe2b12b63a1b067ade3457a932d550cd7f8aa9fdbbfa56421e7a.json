@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO instrumen_survei (periode_id, jenis, judul, dibuat_oleh)\n         VALUES ($1, $2::text::jenis_survei, $3, $4)\n         ON CONFLICT (periode_id, jenis) DO NOTHING RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "86c077c5fdddfe2b12b63a1b067ade3457a932d550cd7f8aa9fdbbfa56421e7a"
+}

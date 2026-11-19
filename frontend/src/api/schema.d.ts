@@ -1378,6 +1378,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/outcome/survei/instrumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instrumen survei beserta pertanyaannya. */
+        get: operations["survei_daftar_instrumen"];
+        put?: never;
+        /** Biro menyusun instrumen baru (draf) untuk satu periode. Satu instrumen per jenis per periode. */
+        post: operations["survei_buat_instrumen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/survei/instrumen/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Membuka instrumen: sejak itu pertanyaannya terkunci dan responden menerima undangan. Tracer wajib memuat satu
+         *     pertanyaan pilihan yang menandai opsi "bekerja atau lanjut studi", karena indikator tracer dihitung darinya.
+         */
+        post: operations["survei_aksi_instrumen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/survei/instrumen/{id}/berkas/{berkas_id}/jawaban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengirim jawaban satu instrumen untuk satu berkas. Jawaban tidak dapat diubah atau diulang. */
+        post: operations["survei_kirim_jawaban"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/survei/instrumen/{id}/pertanyaan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menambah pertanyaan pada instrumen yang masih draf. Urutan mengikuti penambahan. */
+        post: operations["survei_tambah_pertanyaan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/survei/pertanyaan/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Menghapus pertanyaan dari instrumen yang masih draf. */
+        delete: operations["survei_hapus_pertanyaan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/survei/tugas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Survei yang menunggu Anda: mahasiswa menjawab survei dan tracer untuk berkasnya, PIC Mitra menjawab survei mitra
+         *     untuk peserta di mitranya. Daftar selalu dihitung dari peran dan cakupan Anda.
+         */
+        get: operations["survei_tugas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pelaksanaan/antrean": {
         parameters: {
             query?: never;
@@ -2007,6 +2116,8 @@ export interface components {
          */
         Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
         /** @enum {string} */
+        AksiInstrumen: "buka";
+        /** @enum {string} */
         AksiIzin: "setujui" | "tolak";
         /** @enum {string} */
         AksiKandidat: "terima" | "tolak";
@@ -2170,6 +2281,9 @@ export interface components {
             /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
             alasan?: string | null;
         };
+        BodyAksiInstrumen: {
+            aksi: components["schemas"]["AksiInstrumen"];
+        };
         BodyAksiIzin: {
             aksi: components["schemas"]["AksiIzin"];
             /** @description Wajib untuk `tolak`; diabaikan untuk `setujui`. */
@@ -2311,6 +2425,14 @@ export interface components {
             /** @description Penjelasan untuk pengguna. */
             pesan: string;
         };
+        BodyInstrumen: {
+            /** @description `mahasiswa`, `mitra`, atau `tracer`. */
+            jenis: string;
+            /** @description 1 sampai 150 karakter. */
+            judul: string;
+            /** Format: uuid */
+            periode_id: string;
+        };
         /** @description Isi formulir (draf tersimpan otomatis). Sengaja tanpa IPK, SKS, atau semester: itu dari SIAKAD. */
         BodyIsian: {
             minat?: string | null;
@@ -2353,6 +2475,9 @@ export interface components {
             /** @description TTTT-BB-HH, hari ini atau sesudahnya (zona WIB menurut server). */
             tanggal: string;
             tujuan: string;
+        };
+        BodyJawaban: {
+            jawaban: components["schemas"]["ButirJawaban"][];
         };
         BodyKomponen: {
             /**
@@ -2410,6 +2535,17 @@ export interface components {
             /** @description YYYY-MM-DD */
             tanggal_buka: string;
             tanggal_tutup: string;
+        };
+        BodyPertanyaan: {
+            /** @description Wajib untuk `pilihan` (2 sampai 10 opsi); kosong untuk tipe lain. */
+            opsi?: string[];
+            /** @description Opsi yang dihitung bekerja atau lanjut studi (hanya tracer); harus bagian dari `opsi`. */
+            opsi_positif?: string[];
+            /** @description 1 sampai 500 karakter. */
+            teks: string;
+            /** @description `skala`, `pilihan`, atau `teks`. */
+            tipe: string;
+            wajib?: boolean;
         };
         BodyPks: {
             nomor: string;
@@ -2517,6 +2653,19 @@ export interface components {
             nama_asli: string;
             /** Format: int32 */
             ukuran_byte: number;
+        };
+        ButirJawaban: {
+            /** Format: uuid */
+            pertanyaan_id: string;
+            /** @description Salah satu opsi, untuk pertanyaan bertipe pilihan. */
+            pilihan?: string | null;
+            /**
+             * Format: int32
+             * @description 1 sampai 5, untuk pertanyaan bertipe skala.
+             */
+            skala?: number | null;
+            /** @description Teks bebas, maksimal 2.000 karakter. */
+            teks?: string | null;
         };
         /** @description Cakupan satu peran. `Global` = tidak dibatasi prodi/fakultas/mitra (peran tingkat universitas). */
         Cakupan: {
@@ -2914,6 +3063,10 @@ export interface components {
             /** Format: int32 */
             versi: number;
         };
+        HasilJawaban: {
+            /** Format: uuid */
+            jawaban_id: string;
+        };
         HasilKandidat: {
             /** Format: uuid */
             kandidat_id: string;
@@ -2989,6 +3142,25 @@ export interface components {
             /** @description Hanya tampil SEKALI di respons ini; tidak disimpan dan tidak dicatat. Serahkan ke PIC lewat jalur aman. */
             kata_sandi_sementara: string;
             mitra: components["schemas"]["DetailMitra"];
+        };
+        InstrumenDto: {
+            /** @description Aksi yang boleh Anda lakukan sekarang (`buka`). */
+            aksi_tersedia: string[];
+            /** @description Pertanyaan dapat ditambah atau dihapus (selama draf). */
+            boleh_ubah: boolean;
+            /** @description Kosong selama masih draf. */
+            dibuka_pada?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `mahasiswa`, `mitra`, atau `tracer`. */
+            jenis: string;
+            judul: string;
+            /** Format: int64 */
+            jumlah_jawaban: number;
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            pertanyaan: components["schemas"]["PertanyaanDto"][];
         };
         IsiAturan: {
             /** @description Jenis dokumen yang wajib diunggah saat mengajukan, mis. `cv`, `portofolio`. */
@@ -3351,6 +3523,29 @@ export interface components {
             /** @description YYYY-MM-DD */
             tanggal_buka: string;
             tanggal_tutup: string;
+        };
+        PertanyaanDto: {
+            /** Format: uuid */
+            id: string;
+            opsi: string[];
+            /** @description Opsi yang dihitung "bekerja atau lanjut studi" pada tracer. Hanya terlihat oleh pengelola. */
+            opsi_positif: string[];
+            teks: string;
+            /** @description `skala` (1 sampai 5), `pilihan`, atau `teks`. */
+            tipe: string;
+            /** Format: int32 */
+            urutan: number;
+            wajib: boolean;
+        };
+        PertanyaanResponden: {
+            /** Format: uuid */
+            id: string;
+            opsi: string[];
+            teks: string;
+            tipe: string;
+            /** Format: int32 */
+            urutan: number;
+            wajib: boolean;
         };
         PerubahanSkor: {
             komponen: string;
@@ -3917,6 +4112,18 @@ export interface components {
              * @description Hari penuh sejak masuk status ini.
              */
             umur_hari: number;
+        };
+        TugasSurvei: {
+            /** Format: uuid */
+            berkas_id: string;
+            /** Format: uuid */
+            instrumen_id: string;
+            jenis: string;
+            judul: string;
+            mahasiswa: string;
+            nim: string;
+            pertanyaan: components["schemas"]["PertanyaanResponden"][];
+            sudah_diisi: boolean;
         };
         UsulSkor: {
             /** @description Nama komponen persis seperti di rubrik. */
@@ -8272,6 +8479,360 @@ export interface operations {
             };
             /** @description Angka di luar rentang */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_daftar_instrumen: {
+        parameters: {
+            query?: {
+                /** @description Saring per periode. */
+                periode_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumenDto"][];
+                };
+            };
+            /** @description Hanya Biro Layanan Immersion dan LPM */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_buat_instrumen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyInstrumen"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumenDto"];
+                };
+            };
+            /** @description Hanya Biro Layanan Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen jenis ini sudah ada pada periode */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Jenis atau judul tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_aksi_instrumen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID instrumen */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiInstrumen"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumenDto"];
+                };
+            };
+            /** @description Hanya Biro Layanan Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen sudah dibuka */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen belum lengkap */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_kirim_jawaban: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID instrumen */
+                id: string;
+                /** @description ID berkas */
+                berkas_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyJawaban"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilJawaban"];
+                };
+            };
+            /** @description Bukan responden instrumen ini untuk berkas ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen atau berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sudah dijawab, instrumen belum dibuka, atau berkas belum waktunya */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Jawaban tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_tambah_pertanyaan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID instrumen */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPertanyaan"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PertanyaanDto"];
+                };
+            };
+            /** @description Hanya Biro Layanan Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen sudah dibuka */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pertanyaan tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_hapus_pertanyaan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID pertanyaan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terhapus */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Hanya Biro Layanan Immersion */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pertanyaan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Instrumen sudah dibuka */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    survei_tugas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TugasSurvei"][];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

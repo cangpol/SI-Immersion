@@ -7,6 +7,7 @@ pub mod keuangan;
 pub mod matching;
 pub mod mitra;
 pub mod monitoring;
+pub mod outcome;
 pub mod pelaksanaan;
 pub mod presensi;
 pub mod program;

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH sasaran AS (\n             SELECT i.id AS instrumen_id, b.id AS berkas_id, ms.pengguna_id AS pengguna_id,\n                    greatest(i.dibuka_pada, b.status_sejak) AS mulai, i.judul\n             FROM instrumen_survei i\n             JOIN berkas_immersion b ON b.periode_id = i.periode_id\n             JOIN mahasiswa_siakad ms ON ms.id = b.mahasiswa_id\n             WHERE i.dibuka_pada IS NOT NULL AND ms.pengguna_id IS NOT NULL\n               AND ((i.jenis = 'mahasiswa' AND b.status::text = ANY($1))\n                    OR (i.jenis = 'tracer' AND b.status::text = ANY($2)))\n             UNION ALL\n             SELECT i.id, b.id, pp.pengguna_id, greatest(i.dibuka_pada, b.status_sejak), i.judul\n             FROM instrumen_survei i\n             JOIN berkas_immersion b ON b.periode_id = i.periode_id\n             JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n             JOIN lowongan l ON l.id = pe.lowongan_id\n             JOIN peran_pengguna pp ON pp.peran = 'pic_mitra' AND pp.mitra_id = l.mitra_id\n                  AND pp.berlaku_mulai <= $3 AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > $3)\n             WHERE i.jenis = 'mitra' AND i.dibuka_pada IS NOT NULL AND b.status::text = ANY($1)\n           )\n           INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)\n           SELECT 'survei', s.berkas_id, s.pengguna_id,\n                  CASE n.hari\n                    WHEN 0 THEN 'Anda diundang mengisi \"' || s.judul || '\". Pengisian hanya beberapa menit; batas waktunya 14 hari.'\n                    WHEN 7 THEN 'Pengingat: \"' || s.judul || '\" belum Anda isi. Sisa waktu sekitar 7 hari.'\n                    ELSE 'Pengingat terakhir: \"' || s.judul || '\" belum Anda isi. Sisa waktu sekitar 2 hari.'\n                  END,\n                  '/modul/outcome',\n                  'survei:' || s.instrumen_id::text || ':' || s.berkas_id::text || ':' || s.pengguna_id::text || ':' || n.hari::text\n           FROM sasaran s\n           CROSS JOIN (VALUES (0), (7), (12)) AS n(hari)\n           WHERE $3 >= s.mulai + n.hari * interval '1 day'\n             AND $3 < s.mulai + interval '14 days'\n             AND NOT EXISTS (SELECT 1 FROM (VALUES (0), (7), (12)) AS m(hari)\n                              WHERE m.hari > n.hari AND $3 >= s.mulai + m.hari * interval '1 day')\n             AND NOT EXISTS (SELECT 1 FROM jawaban_survei j\n                              WHERE j.instrumen_id = s.instrumen_id AND j.berkas_id = s.berkas_id)\n           ON CONFLICT (kunci_dedup) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9cce9c78adc8246a5393c5a996115720095ae691ffcef29df4b292c3b951e6be"
+}

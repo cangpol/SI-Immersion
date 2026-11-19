@@ -49,6 +49,7 @@ use crate::{
         monitoring::{
             self, kasus as ksus, kunjungan as kjg, peringatan as prn, progress_report as prg,
         },
+        outcome::{self, survei as srv},
         pelaksanaan::{
             self, antrean as antr, bukti as bukti_log, laporan as lapor, logbook as logb,
         },
@@ -241,6 +242,13 @@ impl Status {
         tgh::daftar,
         tgh::aksi,
         tgh::per_berkas,
+        srv::daftar_instrumen,
+        srv::buat_instrumen,
+        srv::tambah_pertanyaan,
+        srv::hapus_pertanyaan,
+        srv::aksi_instrumen,
+        srv::tugas,
+        srv::kirim_jawaban,
         prn::ambang,
         prn::atur_ambang,
         prn::peringatan,
@@ -429,6 +437,17 @@ impl Status {
         tgh::KeuanganBerkas,
         tgh::HasilTerbit,
         tgh::BodyAksiTagihan,
+        srv::InstrumenDto,
+        srv::PertanyaanDto,
+        srv::BodyInstrumen,
+        srv::BodyPertanyaan,
+        srv::BodyAksiInstrumen,
+        srv::AksiInstrumen,
+        srv::TugasSurvei,
+        srv::PertanyaanResponden,
+        srv::BodyJawaban,
+        srv::ButirJawaban,
+        srv::HasilJawaban,
         prn::AmbangDto,
         prn::BodyAmbang,
         prn::JenisPeringatan,
@@ -509,6 +528,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(presensi::rute())
         .merge(monitoring::rute())
         .merge(keuangan::rute())
+        .merge(outcome::rute())
         .merge(asesmen::rute())
         .merge(program::rute())
         .merge(mitra::rute())

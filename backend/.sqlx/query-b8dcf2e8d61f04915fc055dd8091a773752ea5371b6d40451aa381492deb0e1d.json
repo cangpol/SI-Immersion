@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO jawaban_butir (jawaban_id, pertanyaan_id, skala, pilihan, teks) VALUES ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b8dcf2e8d61f04915fc055dd8091a773752ea5371b6d40451aa381492deb0e1d"
+}

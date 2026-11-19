@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE instrumen_survei SET dibuka_pada = now(), dibuka_oleh = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae2ba067b731fdcbf9756ac27ed31e3dbf94f798e64b86abf9d9a57bc00cd702"
+}

@@ -46,6 +46,7 @@ pub struct HasilPembangkit {
     pub peringatan_ditutup: u64,
     pub peringatan_dieskalasi: u64,
     pub kasus_dieskalasi: u64,
+    pub pengingat_survei: u64,
 }
 
 /// Senin minggu lalu bila `sekarang` jatuh pada hari Senin WIB pukul 12.00 atau sesudahnya; selain itu kosong. Tidak ada
@@ -97,10 +98,72 @@ pub async fn jalankan_semua(
             .await
             .map(|n| h.kasus_dieskalasi = n),
     );
+    catat(
+        "pengingat_survei",
+        pengingat_survei(db, sekarang)
+            .await
+            .map(|n| h.pengingat_survei = n),
+    );
     match galat {
         Some(e) => Err(e),
         None => Ok(h),
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 0. Undangan dan pengingat survei (M9): undangan saat instrumen terbuka bagi responden, lalu dua pengingat (hari ke-7
+// dan ke-12) sampai tenggat 14 hari. Hanya tahap terakhir yang sudah lewat yang diantre, jadi pembangkit yang baru
+// menyala pada hari ke-13 tidak mengirim tiga pesan sekaligus; berhenti begitu responden menjawab.
+
+async fn pengingat_survei(db: &PgPool, sekarang: DateTime<Utc>) -> Result<u64, sqlx::Error> {
+    use crate::modules::outcome::survei::{STATUS_SURVEI, STATUS_TRACER};
+    let survei: Vec<String> = STATUS_SURVEI.iter().map(|s| s.to_string()).collect();
+    let tracer: Vec<String> = STATUS_TRACER.iter().map(|s| s.to_string()).collect();
+    let r = sqlx::query!(
+        r#"WITH sasaran AS (
+             SELECT i.id AS instrumen_id, b.id AS berkas_id, ms.pengguna_id AS pengguna_id,
+                    greatest(i.dibuka_pada, b.status_sejak) AS mulai, i.judul
+             FROM instrumen_survei i
+             JOIN berkas_immersion b ON b.periode_id = i.periode_id
+             JOIN mahasiswa_siakad ms ON ms.id = b.mahasiswa_id
+             WHERE i.dibuka_pada IS NOT NULL AND ms.pengguna_id IS NOT NULL
+               AND ((i.jenis = 'mahasiswa' AND b.status::text = ANY($1))
+                    OR (i.jenis = 'tracer' AND b.status::text = ANY($2)))
+             UNION ALL
+             SELECT i.id, b.id, pp.pengguna_id, greatest(i.dibuka_pada, b.status_sejak), i.judul
+             FROM instrumen_survei i
+             JOIN berkas_immersion b ON b.periode_id = i.periode_id
+             JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
+             JOIN lowongan l ON l.id = pe.lowongan_id
+             JOIN peran_pengguna pp ON pp.peran = 'pic_mitra' AND pp.mitra_id = l.mitra_id
+                  AND pp.berlaku_mulai <= $3 AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > $3)
+             WHERE i.jenis = 'mitra' AND i.dibuka_pada IS NOT NULL AND b.status::text = ANY($1)
+           )
+           INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)
+           SELECT 'survei', s.berkas_id, s.pengguna_id,
+                  CASE n.hari
+                    WHEN 0 THEN 'Anda diundang mengisi "' || s.judul || '". Pengisian hanya beberapa menit; batas waktunya 14 hari.'
+                    WHEN 7 THEN 'Pengingat: "' || s.judul || '" belum Anda isi. Sisa waktu sekitar 7 hari.'
+                    ELSE 'Pengingat terakhir: "' || s.judul || '" belum Anda isi. Sisa waktu sekitar 2 hari.'
+                  END,
+                  '/modul/outcome',
+                  'survei:' || s.instrumen_id::text || ':' || s.berkas_id::text || ':' || s.pengguna_id::text || ':' || n.hari::text
+           FROM sasaran s
+           CROSS JOIN (VALUES (0), (7), (12)) AS n(hari)
+           WHERE $3 >= s.mulai + n.hari * interval '1 day'
+             AND $3 < s.mulai + interval '14 days'
+             AND NOT EXISTS (SELECT 1 FROM (VALUES (0), (7), (12)) AS m(hari)
+                              WHERE m.hari > n.hari AND $3 >= s.mulai + m.hari * interval '1 day')
+             AND NOT EXISTS (SELECT 1 FROM jawaban_survei j
+                              WHERE j.instrumen_id = s.instrumen_id AND j.berkas_id = s.berkas_id)
+           ON CONFLICT (kunci_dedup) DO NOTHING"#,
+        &survei,
+        &tracer,
+        sekarang
+    )
+    .execute(db)
+    .await?;
+    Ok(r.rows_affected())
 }
 
 // ---------------------------------------------------------------------------------------------------------------
