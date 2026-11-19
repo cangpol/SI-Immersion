@@ -1,0 +1,9 @@
+# Konteks build image backend: hanya yang dibutuhkan kompilasi. .sqlx (cache kueri) dan migrations WAJIB ikut.
+target/
+tests/
+seeds/
+.env
+.env.*
+!.env.example
+rust-toolchain.toml
+Dockerfile*

@@ -29,6 +29,41 @@ pub enum Lingkungan {
     Production,
 }
 
+/// Peran sebuah proses backend. Satu image yang sama dijalankan sebagai `api` (HTTP) dan `pekerja` (pekerjaan
+/// terjadwal) di production; bawaan `semua` menjalankan keduanya dalam satu proses (development).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proses {
+    /// Hanya melayani HTTP.
+    Api,
+    /// Hanya pekerjaan terjadwal (notifikasi, pengingat, impor, penghapusan foto) dan /api/health, /api/ready.
+    Pekerja,
+    /// Keduanya.
+    Semua,
+}
+
+impl Proses {
+    pub fn jalankan_api(self) -> bool {
+        matches!(self, Self::Api | Self::Semua)
+    }
+
+    pub fn jalankan_pekerjaan(self) -> bool {
+        matches!(self, Self::Pekerja | Self::Semua)
+    }
+}
+
+impl std::str::FromStr for Proses {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "api" => Ok(Self::Api),
+            "pekerja" => Ok(Self::Pekerja),
+            "semua" => Ok(Self::Semua),
+            _ => Err(()),
+        }
+    }
+}
+
 /// Pengaturan SSO kampus (OpenID Connect). Rahasia klien tidak pernah tampil di log/Debug.
 #[derive(Clone)]
 pub struct ConfigOidc {
@@ -110,6 +145,8 @@ pub struct Konfigurasi {
     pub oidc: Option<ConfigOidc>,
     pub database_url: String,
     pub alamat_bind: SocketAddr,
+    /// `api`, `pekerja`, atau `semua` (bawaan). Lihat [`Proses`].
+    pub proses: Proses,
     /// Satu-satunya origin yang boleh memanggil API dari browser (CORS).
     pub frontend_origin: HeaderValue,
     pub maks_body_byte: usize,
@@ -179,6 +216,14 @@ impl Konfigurasi {
             "alamat:port, contoh 127.0.0.1:8080",
             &mut masalah,
         );
+        let proses: Proses = pilihan(
+            &nilai,
+            "PROSES",
+            "semua",
+            "api, pekerja, atau semua",
+            &mut masalah,
+        )
+        .unwrap_or(Proses::Semua);
         let maks_body_byte = pilihan(
             &nilai,
             "MAX_BODY_BYTES",
@@ -402,6 +447,7 @@ impl Konfigurasi {
                 oidc,
                 database_url,
                 alamat_bind,
+                proses,
                 frontend_origin,
                 maks_body_byte,
                 batas_laju_per_menit,
@@ -531,6 +577,27 @@ mod tests {
         assert!(k.oidc.is_none());
     }
 
+    #[test]
+    fn proses_bawaan_semua_dan_hanya_tiga_nilai_sah() {
+        assert_eq!(dari(&DASAR).unwrap().proses, Proses::Semua);
+        for (nilai, harapan) in [
+            ("api", Proses::Api),
+            ("pekerja", Proses::Pekerja),
+            ("semua", Proses::Semua),
+        ] {
+            let k = dari(&gabung(&DASAR, &[("PROSES", nilai)])).unwrap();
+            assert_eq!(k.proses, harapan);
+        }
+        let galat = dari(&gabung(&DASAR, &[("PROSES", "worker")])).unwrap_err();
+        assert!(
+            galat.to_string().contains("api, pekerja, atau semua"),
+            "{galat}"
+        );
+        // Api tidak menjalankan pekerjaan, pekerja tidak melayani API, semua melakukan keduanya.
+        assert!(Proses::Api.jalankan_api() && !Proses::Api.jalankan_pekerjaan());
+        assert!(!Proses::Pekerja.jalankan_api() && Proses::Pekerja.jalankan_pekerjaan());
+        assert!(Proses::Semua.jalankan_api() && Proses::Semua.jalankan_pekerjaan());
+    }
     #[test]
     fn semua_masalah_dilaporkan_sekaligus() {
         let galat = dari(&[("RATE_LIMIT_PER_MENIT", "0"), ("TRUST_PROXY", "mungkin")]).unwrap_err();

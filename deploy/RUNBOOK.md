@@ -1,0 +1,209 @@
+# RUNBOOK Portal Immersion UPITRA (untuk Biro IT)
+
+Panduan singkat menjalankan dan merawat produksi. Semua perintah dijalankan dari **root repositori** di server.
+Untuk menyingkat, simpan alias ini (jangan lupa `--env-file`, tanpa itu variabel wajib dianggap kosong):
+
+```bash
+alias immersion='docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml'
+```
+
+## 1. Gambaran
+
+| Layanan | Fungsi | Dibuka ke internet? |
+| --- | --- | --- |
+| `caddy` | satu-satunya pintu: HTTPS otomatis, menyajikan frontend, meneruskan `/api` dan subdomain berkas | ya, port 80 dan 443 |
+| `backend` | API (`PROSES=api`) | tidak |
+| `worker` | pekerjaan terjadwal: notifikasi, pengingat, impor SIAKAD/keuangan, penghapusan foto lewat masa simpan (`PROSES=pekerja`) | tidak |
+| `migrasi` | menerapkan migrasi basis data lalu selesai | tidak |
+| `postgres` | basis data (PostgreSQL 17) | tidak |
+| `minio` | penyimpanan berkas (S3-kompatibel), konsol web dimatikan | hanya lewat Caddy, GET saja |
+| `minio-init` | membuat bucket privat dan akun layanan aplikasi, lalu selesai | tidak |
+| `cadangan` | `pg_dump` harian dan salinan berkas MinIO | tidak |
+
+Jaringan `dalam` tidak punya jalur keluar; hanya `caddy`, `backend`, dan `worker` juga berada di jaringan `luar` (sertifikat,
+SSO, SMTP). Semua kontainer berjalan tanpa root dan tanpa hak tambahan.
+
+## 2. Prasyarat server (satu kali)
+
+1. Linux dengan **Docker Engine** dan **Docker Compose v2**; minimal 2 vCPU, 4 GB RAM, 40 GB disk (sisakan ruang untuk cadangan).
+2. **DNS**: dua nama menunjuk ke server ini, mis. `immersion.upitra.ac.id` dan `berkas.immersion.upitra.ac.id`.
+3. **Firewall**: buka hanya 80/tcp, 443/tcp, dan 443/udp (HTTP/3). Port 5432 dan 9000 TIDAK dibuka.
+4. **Jam server** disinkronkan (NTP). Waktu aplikasi diambil dari server.
+5. **Daftarkan aplikasi di SSO kampus** (OpenID Connect) dengan redirect URL
+   `https://<DOMAIN_APLIKASI>/api/auth/oidc/callback`, lalu catat issuer, client id, dan client secret.
+
+## 3. Pasang pertama
+
+```bash
+git clone https://github.com/cangpol/SI-Immersion.git && cd SI-Immersion
+cp deploy/.env.prod.example deploy/.env.prod
+chmod 600 deploy/.env.prod
+# isi SEMUA nilai GANTI_*; buat kata sandi dengan: openssl rand -hex 24
+immersion build            # beberapa menit: Rust dan MinIO dibangun dari sumber
+immersion up -d
+immersion ps               # semua "healthy"; migrasi dan minio-init berstatus "exited (0)"
+```
+
+Pemeriksaan:
+
+```bash
+curl -fsS https://<DOMAIN_APLIKASI>/api/health          # {"status":"ok"...}
+immersion logs migrasi                                    # "Migrasi selesai"
+immersion logs minio-init                                 # "MinIO siap: bucket ... privat"
+immersion exec cadangan ls -l /cadangan/harian            # cadangan pertama muncul dalam beberapa menit
+```
+
+Role basis data (`immersion_migrator`, `immersion_app`, `immersion_sinkron`) dibuat otomatis HANYA saat volume
+`postgres_data` pertama dibuat. Mengubah kata sandi di `.env.prod` sesudahnya tidak mengubah role yang sudah ada
+(lihat bagian Rotasi rahasia).
+
+## 4. Memperbarui versi
+
+```bash
+git pull
+sed -i "s/^VERSI=.*/VERSI=$(git rev-parse --short HEAD)/" deploy/.env.prod
+immersion build
+immersion up -d            # migrasi berjalan otomatis sebelum backend dan worker diganti
+immersion ps
+```
+
+- Migrasi dijalankan oleh layanan `migrasi` dengan role `immersion_migrator`; kata sandi role itu tidak ada di kontainer
+  API maupun worker. Bila migrasi gagal, `backend` dan `worker` **tidak naik**, versi lama tetap berjalan. Baca
+  `immersion logs migrasi`, perbaiki, lalu `immersion up -d` lagi. Migrasi yang sudah berhasil tidak diulang.
+- Cadangan otomatis dibuat harian, tetapi **jalankan cadangan manual sebelum memperbarui**:
+  `immersion exec cadangan cadangan.sh sekali`.
+
+### Rollback
+
+Image tiap versi tersimpan dengan tag `VERSI`. Untuk kembali ke versi sebelumnya:
+
+```bash
+sed -i "s/^VERSI=.*/VERSI=<tag-lama>/" deploy/.env.prod
+immersion up -d --no-build
+```
+
+Rollback kode **tidak membalik migrasi basis data**. Migrasi proyek ini bersifat menambah (tabel dan kolom baru), jadi
+versi lama umumnya tetap berjalan di atas skema baru. Bila sebuah migrasi merusak data, pulihkan dari cadangan
+(bagian 7) sebelum migrasi itu.
+
+## 5. Sehari-hari
+
+| Perlu | Perintah |
+| --- | --- |
+| Status | `immersion ps` |
+| Log (tanpa query dan cookie di log Caddy) | `immersion logs -f --tail 100 backend` (juga `worker`, `caddy`) |
+| Mulai ulang satu layanan | `immersion restart backend` |
+| Cek kesehatan manual | `immersion exec backend /immersion-backend --cek-sehat; echo $?` |
+| Masuk basis data (superuser) | `immersion exec postgres psql -U immersion_admin immersion` |
+| Hentikan semua (data tetap) | `immersion down` |
+
+**Jangan** memakai `down -v`: opsi itu menghapus volume, yaitu seluruh data.
+
+Pekerja notifikasi aman dijalankan lebih dari satu (`FOR UPDATE SKIP LOCKED`), tetapi satu `worker` sudah cukup.
+Backend dapat diskalakan: `immersion up -d --scale backend=2` (Caddy membagi beban).
+
+## 6. Impor SIAKAD dan keuangan (opsional)
+
+Bila SIAKAD atau sistem keuangan menyerahkan CSV harian, taruh berkasnya di folder server, lalu di `.env.prod`:
+
+```
+IMPOR_SIAKAD=/srv/immersion/impor/siakad        # folder di server (dipasang baca-saja)
+SIAKAD_CSV_DIR=/impor/siakad                     # jalur DI DALAM kontainer
+IMPOR_KEUANGAN=/srv/immersion/impor/keuangan
+KEUANGAN_CSV_DIR=/impor/keuangan
+EKSPOR_SIAKAD=/srv/immersion/ekspor/siakad       # tempat berkas rekognisi untuk BAA (tulis)
+SIAKAD_EKSPOR_DIR=/ekspor/siakad
+```
+
+Folder harus dapat dibaca pengguna uid 65532 (`chown -R 65532:65532 /srv/immersion/ekspor` untuk folder ekspor).
+Kosongkan variabel untuk mematikan fitur. `immersion up -d` menerapkan perubahan.
+
+## 7. Cadangan dan pemulihan
+
+### Yang dicadangkan
+
+Layanan `cadangan` bekerja otomatis setiap hari pukul 02.00 WIB dan sekali saat pertama naik:
+
+- **Basis data**: `pg_dump` format custom, terkompresi, diperiksa dapat dibaca (`pg_restore --list`), dengan checksum
+  SHA-256. Disimpan di volume `cadangan_data`: `harian/` (14 terbaru) dan `mingguan/` (8 terbaru, salinan hari Minggu).
+- **Berkas MinIO** (dokumen, bukti, foto): disalin ke `cadangan_data/berkas/`. Satu salinan terkini, tanpa riwayat:
+  berkas yang dihapus karena melewati masa simpan (UU 27/2022) ikut hilang dari salinan, memang disengaja.
+
+Status: `immersion ps` menandai `cadangan` **unhealthy** bila cadangan sukses terakhir lebih dari 36 jam lalu.
+Log: `immersion logs cadangan`. Cadangan manual: `immersion exec cadangan cadangan.sh sekali`.
+
+### WAJIB: salinan di luar server
+
+Volume `cadangan_data` berada di server yang sama, jadi **tidak melindungi dari hilangnya server atau disk**. Jadwalkan
+salinan ke penyimpanan lain (mis. rsync ke server kampus atau penyimpanan objek), **dienkripsi** karena berisi data
+pribadi mahasiswa:
+
+```bash
+V=$(docker volume inspect immersion_cadangan_data --format '{{.Mountpoint}}')
+sudo tar -C "$V" -cf - harian mingguan berkas | gpg --symmetric --cipher-algo AES256 -o /mnt/luar/immersion-$(date +%F).tar.gpg
+```
+
+(Bagian ini di luar yang dapat disediakan aplikasi; tetapkan pemilik tugasnya di Biro IT.)
+
+### Uji pemulihan (lakukan tiap triwulan, bukan baru saat darurat)
+
+```bash
+immersion exec cadangan ls /cadangan/harian
+# Pulihkan ke basis data BARU bernama immersion_uji (tidak menyentuh data aktif):
+immersion exec -e PGHOST=postgres -e PGUSER=immersion_admin -e PGPASSWORD="$(grep ^POSTGRES_PASSWORD= deploy/.env.prod | cut -d= -f2)" \
+  cadangan pulihkan.sh /cadangan/harian/immersion-<stempel>.dump immersion_uji
+immersion exec postgres psql -U immersion_admin -d immersion_uji -c "SELECT count(*) FROM berkas_immersion"
+immersion exec postgres dropdb -U immersion_admin immersion_uji     # bersihkan setelah selesai
+```
+
+### Pemulihan darurat (basis data aktif rusak atau hilang)
+
+1. `immersion stop caddy backend worker` (hentikan penulis; `postgres` dan `minio` tetap hidup).
+2. Pulihkan ke basis data baru: perintah `pulihkan.sh` di atas dengan nama `immersion_pulih`. Skrip menolak bila namanya sudah ada.
+3. Periksa isi (`SELECT count(*) ...`, `SELECT max(waktu) FROM jejak_audit`).
+4. Tukar nama (tidak ada koneksi lain):
+   ```bash
+   immersion exec postgres psql -U immersion_admin -d postgres \
+     -c "ALTER DATABASE immersion RENAME TO immersion_lama" -c "ALTER DATABASE immersion_pulih RENAME TO immersion"
+   ```
+5. `immersion up -d`. Data sesudah waktu cadangan hilang; beri tahu pengguna. Hapus `immersion_lama` setelah yakin.
+6. Berkas MinIO: bila volume `minio_data` hilang, salin kembali dari `cadangan_data/berkas/<bucket>` dengan
+   `mc mirror` ke bucket yang dibuat ulang oleh `minio-init`.
+
+Server baru dari nol: pasang (bagian 3) lalu `immersion stop backend worker caddy`, salin cadangan ke volume
+`cadangan_data`, dan lakukan langkah 2 sampai 5. Role basis data sudah dibuat saat pasang pertama.
+
+## 8. Rotasi rahasia
+
+| Rahasia | Cara |
+| --- | --- |
+| Kata sandi role `immersion_app` / `immersion_sinkron` / `immersion_migrator` | `immersion exec postgres psql -U immersion_admin -d immersion -c "ALTER ROLE immersion_app PASSWORD '<baru>'"`, ubah `.env.prod`, `immersion up -d` |
+| `S3_SECRET_KEY` (akun aplikasi) | ubah `.env.prod`, `immersion up -d minio-init backend worker cadangan` (minio-init memperbarui akun) |
+| `MINIO_ROOT_PASSWORD` | ubah `.env.prod`, `immersion up -d --force-recreate minio minio-init` |
+| `OIDC_CLIENT_SECRET` | ubah di IdP dan `.env.prod`, `immersion up -d backend worker` |
+| Sesi pengguna (mencabut semua) | `immersion exec postgres psql -U immersion_admin -d immersion -c "DELETE FROM sesi"` |
+
+## 9. Privasi dan keamanan operasional
+
+- **Log**: log Caddy tidak memuat query string, cookie, maupun token (koordinat absen dan kode SSO ada di query). Log
+  backend hanya mencatat path. Jangan menambah log akses di sisi lain yang mencatat URL lengkap.
+- **Cadangan** berisi data pribadi mahasiswa dan mitra: batasi akses, enkripsi saat disalin keluar, dan hapus
+  salinan lama sesuai kebijakan retensi kampus.
+- **Jejak audit dan riwayat status** tidak dapat diubah oleh aplikasi (role `immersion_app` tanpa UPDATE/DELETE).
+  Jangan memberi hak itu, dan jangan menjalankan aplikasi dengan role superuser.
+- Perbarui image dasar (Rust, distroless, Caddy, PostgreSQL, Alpine) dan **MinIO** secara berkala: `immersion build --pull`.
+  MinIO tidak lagi menerbitkan image komunitas; versinya dibangun dari sumber pada tag yang dipin di `deploy/minio.Dockerfile`
+  (ARG `MINIO_RELEASE` dan `MC_RELEASE`). Pantau rilis keamanan di <https://github.com/minio/minio/releases>.
+
+## 10. Masalah umum
+
+| Gejala | Sebab dan perbaikan |
+| --- | --- |
+| `immersion up` menolak dengan "isi XXX" | variabel wajib di `.env.prod` kosong; pastikan `--env-file` ikut (pakai alias di atas) |
+| `backend` tidak naik, `migrasi` gagal | baca `immersion logs migrasi`; backend menunggu migrasi sukses |
+| Caddy tidak mendapat sertifikat | DNS belum menunjuk ke server, atau port 80/443 tertutup; lihat `immersion logs caddy` |
+| Login SSO gagal "redirect_uri" | URL callback di IdP harus persis `https://<DOMAIN_APLIKASI>/api/auth/oidc/callback` |
+| Unduhan berkas 403 "SignatureDoesNotMatch" | `DOMAIN_BERKAS` tidak sama dengan nama yang dibuka browser, atau jam server melenceng |
+| Backend menolak start dan mencetak daftar variabel | baca seluruh pesannya; semua masalah konfigurasi dilaporkan sekaligus |
+| Kata sandi basis data berubah di `.env.prod` tetapi login gagal | role dibuat sekali saat volume pertama; ubah lewat `ALTER ROLE` (bagian 8) |
+| `cadangan` unhealthy | `immersion logs cadangan`; biasanya disk penuh atau kata sandi migrator tidak cocok |

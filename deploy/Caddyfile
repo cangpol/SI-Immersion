@@ -1,0 +1,79 @@
+# Caddy: satu-satunya pintu masuk. HTTPS otomatis (Let's Encrypt), menyajikan frontend, meneruskan /api ke backend,
+# dan meneruskan subdomain berkas ke MinIO (hanya GET, untuk tautan unduh bertanda tangan). Nilai dari deploy/.env.prod:
+#   DOMAIN_APLIKASI  mis. immersion.upitra.ac.id
+#   DOMAIN_BERKAS    mis. berkas.immersion.upitra.ac.id
+#   EMAIL_ACME       alamat untuk pemberitahuan sertifikat
+
+{
+	email {$EMAIL_ACME}
+}
+
+# Log akses tanpa query string, cookie, dan header rahasia. Query string memuat koordinat absen (data pribadi, UU 27/2022)
+# dan, pada callback SSO, kode otorisasi; keduanya tidak boleh tertulis di log proxy.
+(log_aman) {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.* ""
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Csrf-Token delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+}
+
+{$DOMAIN_APLIKASI} {
+	import log_aman
+	encode zstd gzip
+
+	# API: header keamanan (CSP default-src 'none', HSTS, nosniff) ditulis backend; Caddy tidak menimpanya.
+	handle /api/* {
+		reverse_proxy backend:8080 {
+			# Caddy menimpa X-Forwarded-For dengan alamat klien sebenarnya; backend (TRUST_PROXY=true) memercayainya.
+			health_uri /api/health
+			health_interval 15s
+		}
+	}
+
+	# Frontend statis.
+	handle {
+		root * /srv
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+			X-Frame-Options "DENY"
+			# Kamera dan lokasi hanya untuk presensi di aplikasi ini.
+			Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()"
+			# Leaflet dan React memakai style inline. Ubin peta dari OpenStreetMap; gambar bukti dari subdomain berkas.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://{$DOMAIN_BERKAS}; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		}
+		@aset path /assets/*
+		header @aset Cache-Control "public, max-age=31536000, immutable"
+		@halaman not path /assets/*
+		header @halaman Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Berkas (unduhan bertanda tangan 5 menit). Unggah lewat backend, jadi di sini hanya GET dan HEAD. Host asli diteruskan
+# apa adanya karena tanda tangan URL mencakup host. Konsol MinIO tidak dibuka.
+{$DOMAIN_BERKAS} {
+	import log_aman
+
+	@bukanBaca not method GET HEAD
+	respond @bukanBaca "Metode tidak diizinkan." 405
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Referrer-Policy "no-referrer"
+	}
+	reverse_proxy minio:9000
+}

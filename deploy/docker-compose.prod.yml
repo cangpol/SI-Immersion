@@ -1,0 +1,278 @@
+# Produksi Portal Immersion UPITRA. Jalankan dari root repo:
+#   cp deploy/.env.prod.example deploy/.env.prod     (lalu isi SEMUA nilai GANTI_*; lihat RUNBOOK.md)
+#   docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml build
+#   docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d
+#
+# Jaringan: `dalam` tidak punya jalur keluar (internal) dan memuat postgres dan minio; `luar` hanya dipakai kontainer
+# yang memang perlu internet (Caddy untuk sertifikat, backend dan worker untuk SSO dan SMTP). Hanya Caddy membuka port.
+name: immersion
+
+x-umum: &umum
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-backend-env: &backend-env
+  APP_ENV: production
+  RUST_LOG: ${RUST_LOG:-info}
+  DATABASE_URL: postgres://immersion_app:${APP_DB_PASSWORD:?isi APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-immersion}
+  FRONTEND_ORIGIN: https://${DOMAIN_APLIKASI:?isi DOMAIN_APLIKASI}
+  COOKIE_SECURE: "true"
+  HSTS_AKTIF: "true"
+  # Backend hanya dapat dijangkau lewat Caddy, yang menulis X-Forwarded-For.
+  TRUST_PROXY: "true"
+  RATE_LIMIT_PER_MENIT: ${RATE_LIMIT_PER_MENIT:-120}
+  AUTH_RATE_LIMIT_PER_MENIT: ${AUTH_RATE_LIMIT_PER_MENIT:-10}
+  PRESENSI_MASA_SIMPAN_HARI: ${PRESENSI_MASA_SIMPAN_HARI:-365}
+  OIDC_ISSUER: ${OIDC_ISSUER:?isi OIDC_ISSUER}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?isi OIDC_CLIENT_ID}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?isi OIDC_CLIENT_SECRET}
+  OIDC_REDIRECT_URL: https://${DOMAIN_APLIKASI}/api/auth/oidc/callback
+  S3_ENDPOINT: http://minio:9000
+  S3_ENDPOINT_PUBLIK: https://${DOMAIN_BERKAS:?isi DOMAIN_BERKAS}
+  S3_BUCKET: ${S3_BUCKET:-immersion}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?isi S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?isi S3_SECRET_KEY}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_DARI: ${SMTP_DARI:-}
+  # Impor dan ekspor SIAKAD/keuangan: kosongkan untuk mematikan, atau isi /impor/siakad dst. (lihat RUNBOOK.md).
+  SIAKAD_CSV_DIR: ${SIAKAD_CSV_DIR:-}
+  DATABASE_URL_SINKRON: postgres://immersion_sinkron:${SINKRON_DB_PASSWORD:?isi SINKRON_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-immersion}
+  KEUANGAN_CSV_DIR: ${KEUANGAN_CSV_DIR:-}
+  SIAKAD_EKSPOR_DIR: ${SIAKAD_EKSPOR_DIR:-}
+
+x-backend: &backend
+  <<: *umum
+  build:
+    context: ../backend
+    dockerfile: ../deploy/backend.Dockerfile
+  image: immersion-backend:${VERSI:-lokal}
+  read_only: true
+  cap_drop: [ALL]
+  tmpfs:
+    - /tmp
+  volumes:
+    - ${IMPOR_SIAKAD:-impor_siakad}:/impor/siakad:ro
+    - ${IMPOR_KEUANGAN:-impor_keuangan}:/impor/keuangan:ro
+    - ${EKSPOR_SIAKAD:-ekspor_siakad}:/ekspor/siakad
+  networks: [dalam, luar]
+
+services:
+  postgres:
+    <<: *umum
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?isi POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-immersion}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?isi MIGRATOR_DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?isi APP_DB_PASSWORD}
+      SINKRON_DB_PASSWORD: ${SINKRON_DB_PASSWORD:?isi SINKRON_DB_PASSWORD}
+      TZ: Asia/Jakarta
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 1g
+    networks: [dalam]
+
+  minio:
+    <<: *umum
+    build:
+      context: .
+      dockerfile: minio.Dockerfile
+      target: minio
+    image: immersion-minio:${VERSI:-lokal}
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?isi MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?isi MINIO_ROOT_PASSWORD}
+      # Konsol web dimatikan; pengelolaan lewat mc.
+      MINIO_BROWSER: "off"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    cap_drop: [ALL]
+    mem_limit: 768m
+    networks:
+      dalam:
+        aliases: [minio]
+
+  minio-init:
+    build:
+      context: .
+      dockerfile: minio.Dockerfile
+      target: mc
+    image: immersion-mc:${VERSI:-lokal}
+    entrypoint: ["/bin/sh", "/minio-init.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-immersion}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes:
+      - ./minio-init.sh:/minio-init.sh:ro
+    tmpfs:
+      - /tmp
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [dalam]
+
+  # Menerapkan migrasi dengan role immersion_migrator, lalu selesai. Kata sandi role itu hanya ada di kontainer ini.
+  migrasi:
+    <<: *umum
+    build:
+      context: ../backend
+      dockerfile: ../deploy/backend.Dockerfile
+    image: immersion-backend:${VERSI:-lokal}
+    command: ["--migrasi"]
+    environment:
+      MIGRATOR_DATABASE_URL: postgres://immersion_migrator:${MIGRATOR_DB_PASSWORD:?isi MIGRATOR_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-immersion}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    healthcheck:
+      disable: true
+    networks: [dalam]
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PROSES: api
+      BIND_ADDR: 0.0.0.0:8080
+      # Batas ukuran body global; rute unggah punya batas 5 MB sendiri.
+      MAX_BODY_BYTES: ${MAX_BODY_BYTES:-1048576}
+    depends_on:
+      migrasi:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    mem_limit: 512m
+
+  # Pekerjaan terjadwal (notifikasi, pengingat, impor, penghapusan foto). Satu instance; hanya membuka /api/health.
+  worker:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PROSES: pekerja
+      BIND_ADDR: 0.0.0.0:8081
+    depends_on:
+      migrasi:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    mem_limit: 384m
+
+  caddy:
+    <<: *umum
+    build:
+      context: ../frontend
+      dockerfile: ../deploy/frontend.Dockerfile
+    image: immersion-web:${VERSI:-lokal}
+    environment:
+      DOMAIN_APLIKASI: ${DOMAIN_APLIKASI}
+      DOMAIN_BERKAS: ${DOMAIN_BERKAS}
+      EMAIL_ACME: ${EMAIL_ACME:?isi EMAIL_ACME}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/caddy/data
+      - caddy_config:/caddy/config
+    # Biner Caddy berhak membuka port rendah (setcap); proses tidak berjalan sebagai root.
+    user: "10001:10001"
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    depends_on:
+      backend:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    mem_limit: 256m
+    networks: [dalam, luar]
+
+  # Cadangan harian pg_dump dan salinan berkas MinIO ke volume cadangan_data (lihat RUNBOOK.md untuk salinan luar server).
+  cadangan:
+    <<: *umum
+    build:
+      context: .
+      dockerfile: minio.Dockerfile
+      target: cadangan
+    image: immersion-cadangan:${VERSI:-lokal}
+    environment:
+      DB_HOST: postgres
+      DB_USER: immersion_migrator
+      DB_PASSWORD: ${MIGRATOR_DB_PASSWORD}
+      DB_NAME: ${POSTGRES_DB:-immersion}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-immersion}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      RETENSI_HARIAN: ${RETENSI_HARIAN:-14}
+      RETENSI_MINGGUAN: ${RETENSI_MINGGUAN:-8}
+      JAM_CADANGAN: ${JAM_CADANGAN:-02:00}
+    volumes:
+      - cadangan_data:/cadangan
+    tmpfs:
+      - /tmp
+    healthcheck:
+      # Sehat bila cadangan sukses terakhir kurang dari 36 jam yang lalu.
+      test: ["CMD-SHELL", "[ -f /cadangan/terakhir_sukses ] && [ $$(( $$(date +%s) - $$(cat /cadangan/terakhir_sukses) )) -lt 129600 ]"]
+      interval: 30m
+      timeout: 10s
+      retries: 1
+      start_period: 15m
+    cap_drop: [ALL]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    networks: [dalam]
+
+networks:
+  dalam:
+    internal: true
+  luar: {}
+
+volumes:
+  postgres_data:
+  minio_data:
+  caddy_data:
+  caddy_config:
+  cadangan_data:
+  impor_siakad:
+  impor_keuangan:
+  ekspor_siakad:
