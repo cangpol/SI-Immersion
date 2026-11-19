@@ -1,0 +1,134 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.periode_id, pe.nama AS periode, ps.nama AS \"periode_sasaran?\",\n                  t.sumber::text AS \"sumber!\", t.evaluasi_id, t.standar::text AS \"standar?\",\n                  t.instrumen_id, i.judul AS \"instrumen?\", t.temuan, t.sasaran::text AS \"sasaran!\",\n                  t.prodi_id, pr.nama AS \"prodi?\",\n                  to_char(t.tenggat, 'YYYY-MM-DD') AS \"tenggat!\",\n                  (t.tenggat < current_date AND t.status IN ('terbuka', 'dikerjakan')) AS \"terlambat!\",\n                  t.status::text AS \"status!\", t.hasil,\n                  to_char(t.dibuat_pada AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"dibuat_pada!\",\n                  t.dibuat_oleh\n           FROM tindakan_perbaikan t\n           JOIN periode pe ON pe.id = t.periode_id\n           LEFT JOIN periode ps ON ps.id = t.periode_sasaran_id\n           LEFT JOIN instrumen_survei i ON i.id = t.instrumen_id\n           LEFT JOIN prodi pr ON pr.id = t.prodi_id\n           WHERE ($1::uuid IS NULL OR t.id = $1)\n             AND ($2::uuid IS NULL OR t.periode_id = $2)\n             AND ($3::text IS NULL OR t.status::text = $3)\n             AND ($4::boolean OR (t.sasaran = 'm1' AND t.prodi_id = ANY($5::uuid[])))\n           ORDER BY (t.status IN ('selesai', 'ditolak')), t.tenggat, t.dibuat_pada",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "periode_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "periode_sasaran?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "sumber!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "evaluasi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "standar?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "instrumen_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "instrumen?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "temuan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "sasaran!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 12,
+        "name": "prodi?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "tenggat!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "terlambat!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "hasil",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "dibuat_pada!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "dibuat_oleh",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      null,
+      true,
+      false,
+      false,
+      null,
+      true,
+      false,
+      null,
+      null,
+      null,
+      true,
+      null,
+      false
+    ]
+  },
+  "hash": "b059398ccc347856de6e488322ec5669ea1fda250f20b3a2bbd4fa2366778eea"
+}

@@ -130,3 +130,60 @@ export function useUbahAmbangCpl(periode: PeriodeDto) {
     },
   });
 }
+
+export type EvaluasiDto = components["schemas"]["EvaluasiDto"];
+export type TindakanDto = components["schemas"]["TindakanDto"];
+export type BodyBuatTindakan = components["schemas"]["BodyBuatTindakan"];
+export type IsiButir = components["schemas"]["IsiButir"];
+
+export const LABEL_PENILAIAN: Record<number, string> = { 1: "Kurang", 2: "Cukup", 3: "Baik", 4: "Sangat baik" };
+
+export function useEvaluasiPpepp(periodeId: string | undefined) {
+  return useQuery({
+    queryKey: ["outcome", "ppepp", periodeId],
+    enabled: !!periodeId,
+    queryFn: async () => pastikan(await klien.GET("/api/outcome/ppepp", { params: { query: { periode_id: periodeId ?? "" } } })),
+  });
+}
+
+export function useSimpanPpepp(periodeId: string) {
+  const segarkan = useSegarkan();
+  return useMutation({
+    mutationFn: async (butir: IsiButir[]) => pastikan(await klien.PUT("/api/outcome/ppepp/{periode_id}", { params: { path: { periode_id: periodeId } }, body: { butir } })),
+    onSuccess: segarkan,
+  });
+}
+
+/** Frontend hanya mengirim aksi `tetapkan`; status baru dihitung server. */
+export function useTetapkanPpepp(periodeId: string) {
+  const segarkan = useSegarkan();
+  return useMutation({
+    mutationFn: async () => pastikan(await klien.POST("/api/outcome/ppepp/{periode_id}/aksi", { params: { path: { periode_id: periodeId } }, body: { aksi: "tetapkan" } })),
+    onSuccess: segarkan,
+  });
+}
+
+export function useTindakan(periodeId: string | undefined, aktif: boolean) {
+  return useQuery({
+    queryKey: ["outcome", "tindakan", periodeId ?? "semua"],
+    enabled: aktif,
+    queryFn: async () => pastikan(await klien.GET("/api/outcome/tindakan", { params: { query: { periode_id: periodeId } } })),
+  });
+}
+
+export function useBuatTindakan() {
+  const segarkan = useSegarkan();
+  return useMutation({
+    mutationFn: async (body: BodyBuatTindakan) => pastikan(await klien.POST("/api/outcome/tindakan", { body })),
+    onSuccess: segarkan,
+  });
+}
+
+export function useAksiTindakan(id: string) {
+  const segarkan = useSegarkan();
+  return useMutation({
+    mutationFn: async (b: { aksi: "mulai" | "selesaikan" | "tolak"; catatan?: string }) =>
+      pastikan(await klien.POST("/api/outcome/tindakan/{id}/aksi", { params: { path: { id } }, body: b })),
+    onSuccess: segarkan,
+  });
+}

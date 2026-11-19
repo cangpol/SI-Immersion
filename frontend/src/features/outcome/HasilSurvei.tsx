@@ -2,6 +2,7 @@ import { ChartColumn } from "lucide-react";
 import { useState } from "react";
 import { useRekapSurvei, type InstrumenDto } from "../../api/outcome";
 import { Button } from "../../components/ui/Button";
+import { DialogTindakan } from "./DialogTindakan";
 import { pesanGalat } from "../../lib/galat";
 import { TabelBatang } from "./TabelBatang";
 
@@ -11,7 +12,8 @@ const koma = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 2
  * Hasil agregat satu instrumen. Server menyembunyikan angka bila respondennya kurang dari minimal (pagar anonimitas);
  * di sini hanya ditampilkan apa adanya, lengkap dengan alasannya.
  */
-export function HasilSurvei({ instrumen }: { instrumen: InstrumenDto }) {
+export function HasilSurvei({ instrumen, bolehTindakan = false }: { instrumen: InstrumenDto; bolehTindakan?: boolean }) {
+  const [dialog, setDialog] = useState(false);
   const [buka, setBuka] = useState(false);
   const rekap = useRekapSurvei(instrumen.id, buka);
   return (
@@ -21,7 +23,13 @@ export function HasilSurvei({ instrumen }: { instrumen: InstrumenDto }) {
           <ChartColumn className="size-4" aria-hidden="true" />
           {buka ? "Sembunyikan hasil" : "Lihat hasil"}
         </Button>
+        {bolehTindakan && (
+          <Button varian="outline" className="ml-2" onClick={() => setDialog(true)}>
+            Jadikan tindakan perbaikan
+          </Button>
+        )}
       </div>
+      {dialog && <DialogTindakan sumber={{ jenis: "survei", instrumenId: instrumen.id, label: `${instrumen.judul} (${instrumen.periode})` }} periodeId={instrumen.periode_id} onTutup={() => setDialog(false)} />}
       {buka &&
         (rekap.isPending ? (
           <p className="text-sm text-text-muted">Memuat hasil…</p>

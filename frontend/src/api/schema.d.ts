@@ -1395,6 +1395,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/outcome/ppepp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluasi PPEPP satu periode, selalu dengan lima standar. */
+        get: operations["ppepp_baca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/ppepp/{periode_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Menyimpan isi evaluasi (draf). Boleh sebagian; penetapan butuh kelima standar terisi. */
+        put: operations["ppepp_simpan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/ppepp/{periode_id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menetapkan evaluasi: sejak itu terkunci dan dapat menjadi sumber tindakan perbaikan. */
+        post: operations["ppepp_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/outcome/survei/instrumen": {
         parameters: {
             query?: never;
@@ -1515,6 +1566,44 @@ export interface paths {
         get: operations["survei_tugas"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/tindakan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar tindakan perbaikan. Kaprodi hanya melihat tindakan M1 untuk prodinya; LPM, Biro, WR Akademik, dan Rektor melihat semua. */
+        get: operations["tindakan_daftar"];
+        put?: never;
+        /** Membuat tindakan perbaikan dari evaluasi PPEPP yang sudah ditetapkan (LPM) atau instrumen survei yang sudah dibuka (Biro). */
+        post: operations["tindakan_buat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outcome/tindakan/{id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mengerjakan tindakan: `mulai`, `selesaikan` (dengan hasil), atau `tolak` (dengan alasan). Hanya pemilik sasaran
+         *     (Kaprodi untuk M1, Biro Layanan Immersion untuk M2), dan bukan pembuat tindakan itu.
+         */
+        post: operations["tindakan_aksi"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2176,6 +2265,8 @@ export interface components {
         /** @enum {string} */
         AksiPks: "tandatangani" | "berlakukan";
         /** @enum {string} */
+        AksiPpepp: "tetapkan";
+        /** @enum {string} */
         AksiPresensi: "konfirmasi" | "tolak";
         /** @enum {string} */
         AksiTagihan: "konfirmasi_lunas";
@@ -2184,6 +2275,8 @@ export interface components {
             ke_status: components["schemas"]["StatusBerkas"];
             wajib_alasan: boolean;
         };
+        /** @enum {string} */
+        AksiTindakan: "mulai" | "selesaikan" | "tolak";
         AmbangDto: {
             /** @description Belum diatur untuk periode ini: nilai bawaan yang berlaku. */
             bawaan: boolean;
@@ -2409,6 +2502,9 @@ export interface components {
         BodyAksiPks: {
             aksi: components["schemas"]["AksiPks"];
         };
+        BodyAksiPpepp: {
+            aksi: components["schemas"]["AksiPpepp"];
+        };
         BodyAksiPresensi: {
             aksi: components["schemas"]["AksiPresensi"];
             /** @description Wajib untuk `tolak`; diabaikan untuk `konfirmasi`. */
@@ -2416,6 +2512,11 @@ export interface components {
         };
         BodyAksiTagihan: {
             aksi: components["schemas"]["AksiTagihan"];
+        };
+        BodyAksiTindakan: {
+            aksi: components["schemas"]["AksiTindakan"];
+            /** @description Wajib untuk `selesaikan` (hasil yang dicapai) dan `tolak` (alasan). */
+            catatan?: string | null;
         };
         BodyAmandemen: {
             /** @description Alasan amandemen; wajib. */
@@ -2449,6 +2550,29 @@ export interface components {
             lokasi?: string | null;
             /** Format: uuid */
             program_id: string;
+        };
+        BodyBuatTindakan: {
+            /**
+             * Format: uuid
+             * @description Wajib untuk sumber `ppepp`: evaluasi yang sudah ditetapkan.
+             */
+            evaluasi_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Wajib untuk sumber `survei`: instrumen yang sudah dibuka.
+             */
+            instrumen_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Wajib untuk sasaran `m1`, dilarang untuk `m2`.
+             */
+            prodi_id?: string | null;
+            sasaran: components["schemas"]["SasaranTindakan"];
+            standar?: null | components["schemas"]["Standar"];
+            sumber: components["schemas"]["SumberTindakan"];
+            temuan: string;
+            /** @description Format `2026-12-31`; harus setelah hari ini. */
+            tenggat: string;
         };
         BodyBukaKasus: {
             /** @description Usulan jenis; Staf Biro dapat mengoreksinya saat triase. */
@@ -2659,6 +2783,9 @@ export interface components {
             /** @description Lowongan tujuan shortlist. Minimal satu, tanpa pengulangan. */
             lowongan_ids: string[];
         };
+        BodySimpanPpepp: {
+            butir: components["schemas"]["IsiButir"][];
+        };
         BodyTandaTangan: {
             /** @description Wajib benar bagi mahasiswa: persetujuan pemrosesan data pribadi (UU 27/2022). Diabaikan peran lain. */
             setuju_data_pribadi?: boolean | null;
@@ -2715,6 +2842,16 @@ export interface components {
             nama_asli: string;
             /** Format: int32 */
             ukuran_byte: number;
+        };
+        ButirDto: {
+            catatan?: string | null;
+            label: string;
+            /**
+             * Format: int32
+             * @description 1 kurang, 2 cukup, 3 baik, 4 sangat baik. Kosong bila belum diisi.
+             */
+            penilaian?: number | null;
+            standar: components["schemas"]["Standar"];
         };
         ButirJawaban: {
             /** Format: uuid */
@@ -3063,6 +3200,23 @@ export interface components {
             /** Format: int32 */
             versi?: number | null;
         };
+        EvaluasiDto: {
+            /** @description `simpan` dan `tetapkan`, hanya untuk LPM selama belum ditetapkan. */
+            aksi_tersedia: string[];
+            /** @description Selalu lima butir, urut sesuai standar. */
+            butir: components["schemas"]["ButirDto"][];
+            ditetapkan_pada?: string | null;
+            /**
+             * Format: uuid
+             * @description Kosong bila evaluasi periode ini belum pernah disimpan.
+             */
+            id?: string | null;
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            /** @description `belum_ada`, `draf`, atau `ditetapkan`. */
+            status: string;
+        };
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         HalamanInbox: {
@@ -3232,6 +3386,15 @@ export interface components {
             rubrik?: components["schemas"]["KomponenRubrik"][];
             syarat_eligibilitas?: components["schemas"]["SyaratEligibilitas"];
             templat_la?: string | null;
+        };
+        IsiButir: {
+            catatan: string;
+            /**
+             * Format: int32
+             * @description 1 sampai 4.
+             */
+            penilaian: number;
+            standar: components["schemas"]["Standar"];
         };
         /** @description Isian formulir pendaftaran. Sengaja tanpa IPK/SKS/semester: data akademik hanya dari SIAKAD. */
         IsianBerkas: {
@@ -3971,6 +4134,8 @@ export interface components {
             /** @description UTC, ISO 8601. */
             waktu: string;
         };
+        /** @enum {string} */
+        SasaranTindakan: "m1" | "m2";
         Saya: {
             email: string;
             /** Format: uuid */
@@ -4051,6 +4216,8 @@ export interface components {
             /** @description Lewat tenggat. Hanya penanda: laporan terlambat tetap bisa diunggah. */
             terlambat: boolean;
         };
+        /** @enum {string} */
+        Standar: "penetapan" | "pelaksanaan" | "evaluasi" | "pengendalian" | "peningkatan";
         /**
          * @description Cermin ENUM `status_berkas` di PostgreSQL (urutan status: lihat spesifikasi "State machine tiap entitas").
          * @enum {string}
@@ -4085,6 +4252,8 @@ export interface components {
             /** @description Nomor yang tersimpan, disamarkan (mis. `+62*******7890`); kosong bila belum diisi. */
             nomor_tersamar?: string | null;
         };
+        /** @enum {string} */
+        SumberTindakan: "survei" | "ppepp";
         Syarat: {
             /** @description Keadaan sekarang dan, bila belum terpenuhi, cara memperbaikinya. */
             keterangan: string;
@@ -4153,6 +4322,36 @@ export interface components {
             nama: string;
             /** @description Tautan bertanda tangan; hanya berlaku sebentar dan tidak perlu disimpan. */
             url: string;
+        };
+        TindakanDto: {
+            /** @description Aksi yang boleh Anda lakukan sekarang: `mulai`, `selesaikan`, `tolak`. */
+            aksi_tersedia: string[];
+            dibuat_pada: string;
+            /** Format: uuid */
+            evaluasi_id?: string | null;
+            hasil?: string | null;
+            /** Format: uuid */
+            id: string;
+            instrumen?: string | null;
+            /** Format: uuid */
+            instrumen_id?: string | null;
+            periode: string;
+            /** Format: uuid */
+            periode_id: string;
+            /** @description Periode berikutnya yang dituju; kosong bila periode berikutnya belum dijadwalkan. */
+            periode_sasaran?: string | null;
+            prodi?: string | null;
+            /** Format: uuid */
+            prodi_id?: string | null;
+            /** @description `m1` (Kurikulum dan Kebijakan, pemilik Kaprodi) atau `m2` (Desain Program, pemilik Biro Immersion). */
+            sasaran: string;
+            standar?: string | null;
+            status: string;
+            /** @description `survei` atau `ppepp`. */
+            sumber: string;
+            temuan: string;
+            tenggat: string;
+            terlambat: boolean;
         };
         TitikDto: {
             /** @description Aksi yang boleh Anda lakukan pada titik ini: `verifikasi`, `ubah`, `hapus`. */
@@ -8652,6 +8851,169 @@ export interface operations {
             };
         };
     };
+    ppepp_baca: {
+        parameters: {
+            query: {
+                periode_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluasiDto"];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ppepp_simpan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID periode */
+                periode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodySimpanPpepp"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluasiDto"];
+                };
+            };
+            /** @description Hanya LPM */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Periode tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Evaluasi sudah ditetapkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isi tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ppepp_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID periode */
+                periode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiPpepp"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluasiDto"];
+                };
+            };
+            /** @description Hanya LPM */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Evaluasi belum disimpan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sudah ditetapkan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Standar belum lengkap */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     survei_daftar_instrumen: {
         parameters: {
             query?: {
@@ -9036,6 +9398,162 @@ export interface operations {
             };
             /** @description Belum masuk */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    tindakan_daftar: {
+        parameters: {
+            query?: {
+                /** @description Periode asal temuan (opsional). */
+                periode_id?: string;
+                /** @description `terbuka`, `dikerjakan`, `selesai`, atau `ditolak` (opsional). */
+                status?: string;
+                /** @description Hanya tindakan yang menunggu aksi Anda. */
+                menunggu_saya?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TindakanDto"][];
+                };
+            };
+            /** @description Peran tidak berwenang */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    tindakan_buat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyBuatTindakan"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TindakanDto"];
+                };
+            };
+            /** @description Peran tidak berwenang untuk sumber ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sumber atau prodi tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sumber belum ditetapkan atau dibuka */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Isi tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    tindakan_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID tindakan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiTindakan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TindakanDto"];
+                };
+            };
+            /** @description Bukan pemilik tindakan, atau pembuat tindakan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Tindakan tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Aksi tidak sesuai status */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Catatan wajib diisi */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

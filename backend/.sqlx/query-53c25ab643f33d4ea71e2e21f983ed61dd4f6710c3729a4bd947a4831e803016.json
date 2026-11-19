@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT standar::text AS \"standar!\", penilaian, catatan\n                   FROM butir_ppepp WHERE evaluasi_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "standar!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "penilaian",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "catatan",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "53c25ab643f33d4ea71e2e21f983ed61dd4f6710c3729a4bd947a4831e803016"
+}

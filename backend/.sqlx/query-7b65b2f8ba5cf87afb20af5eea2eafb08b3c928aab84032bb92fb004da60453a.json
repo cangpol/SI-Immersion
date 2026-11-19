@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE evaluasi_ppepp SET status = 'ditetapkan', ditetapkan_oleh = $2, ditetapkan_pada = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b65b2f8ba5cf87afb20af5eea2eafb08b3c928aab84032bb92fb004da60453a"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE tindakan_perbaikan\n            SET status = $2::text::status_tindakan, hasil = coalesce($3, hasil), status_sejak = now()\n          WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6aafc255e591bc90ff47907fe775fd9e82304d55dcb4ce14255d2529af4a334a"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT $1::date <= current_date AS \"lewat!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lewat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e9bd8bf7be149783a63cfe08031419c9e31e07c476143e7c5a91e0494f0f0bf9"
+}

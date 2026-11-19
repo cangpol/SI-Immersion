@@ -156,7 +156,7 @@ function FormPertanyaan({ instrumen }: { instrumen: InstrumenDto }) {
   );
 }
 
-function KartuInstrumen({ i }: { i: InstrumenDto }) {
+function KartuInstrumen({ i, bolehTindakan }: { i: InstrumenDto; bolehTindakan: boolean }) {
   const buka = useBukaInstrumen();
   const hapus = useHapusPertanyaan();
   const { tampilkan } = useToast();
@@ -207,7 +207,7 @@ function KartuInstrumen({ i }: { i: InstrumenDto }) {
           Pertanyaan terkunci agar semua jawaban memakai pertanyaan yang sama.
         </p>
       )}
-      {!draf && <HasilSurvei instrumen={i} />}
+      {!draf && <HasilSurvei instrumen={i} bolehTindakan={bolehTindakan} />}
       {i.boleh_ubah && <FormPertanyaan instrumen={i} />}
       {i.aksi_tersedia.includes("buka") && (
         <div>
@@ -273,7 +273,7 @@ export function PanelKelola({ boleh }: { boleh: boolean }) {
             ) : (
               <ul className="flex flex-col gap-3" aria-label="Daftar instrumen">
                 {instrumen.data.map((i) => (
-                  <KartuInstrumen key={i.id} i={i} />
+                  <KartuInstrumen key={i.id} i={i} bolehTindakan={boleh} />
                 ))}
               </ul>
             )}

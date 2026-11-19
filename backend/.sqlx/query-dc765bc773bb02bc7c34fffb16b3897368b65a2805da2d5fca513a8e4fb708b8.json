@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT standar::text AS \"standar!\" FROM butir_ppepp WHERE evaluasi_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "standar!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dc765bc773bb02bc7c34fffb16b3897368b65a2805da2d5fca513a8e4fb708b8"
+}

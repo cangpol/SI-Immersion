@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO butir_ppepp (evaluasi_id, standar, penilaian, catatan)\n             VALUES ($1, $2::text::standar_ppepp, $3, btrim($4))\n             ON CONFLICT (evaluasi_id, standar) DO UPDATE SET penilaian = $3, catatan = btrim($4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int2",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81f207828e0923b63a7ad36a7ef6e5192369b78e200047fb669bae95a8335782"
+}

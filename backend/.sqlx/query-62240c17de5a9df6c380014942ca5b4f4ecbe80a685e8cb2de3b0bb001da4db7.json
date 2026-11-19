@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO evaluasi_ppepp (periode_id, dibuat_oleh) VALUES ($1, $2)\n         ON CONFLICT (periode_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62240c17de5a9df6c380014942ca5b4f4ecbe80a685e8cb2de3b0bb001da4db7"
+}
