@@ -12,6 +12,26 @@ Prompt di bawah ini dipakai berurutan di Claude Code (VS Code). Satu prompt = sa
 4. Jalankan `git init` dan buat commit pertama berisi kedua file itu.
 5. Buka folder di VS Code, buka panel Claude Code.
 
+Hasilnya, struktur folder awal seperti ini:
+
+```
+immersion-upitra/
+├─ CLAUDE.md            aturan proyek, dibaca otomatis oleh Claude Code
+├─ PROMPTS.md           (opsional) file ini, untuk Anda sendiri
+└─ docs/
+   └─ spesifikasi.md    rujukan isi aplikasi, dibaca Claude Code saat diminta prompt
+```
+
+## Peran tiap file
+
+| File | Fungsinya | Dijalankan? |
+| --- | --- | --- |
+| `CLAUDE.md` | aturan tetap: stack, aturan satu jalur, keamanan, warna. Claude Code memuatnya sendiri setiap sesi | tidak, cukup ada di akar folder |
+| `docs/spesifikasi.md` | isi lengkap aplikasi: peran, modul, status, gate, RACI, data model, notifikasi. Setiap prompt menyebut bagian mana yang harus dibaca, misalnya "Baca bagian Data model di docs/spesifikasi.md", lalu Claude Code membuka file itu sendiri | tidak, ini dokumen rujukan, bukan program |
+| `PROMPTS.md` | urutan perintah yang Anda salin dan tempel ke Claude Code, satu per satu | tidak, ini panduan untuk Anda |
+
+Bila spesifikasi berubah (misalnya aturan resmi tiap skema sudah ditetapkan), perbarui `docs/spesifikasi.md` dan commit, supaya prompt berikutnya memakai versi terbaru. Cara cepat untuk mengecek bahwa Claude Code sudah membacanya: tanyakan "Ringkas 7 aturan satu jalur dari docs/spesifikasi.md" sebelum Prompt 1.
+
 ## Cara memakai
 
 - Tempel satu prompt, lalu aktifkan **Plan Mode** (Shift+Tab sampai muncul "plan mode") supaya Claude menyusun rencana dulu. Baca rencananya, koreksi bila perlu, baru setujui.
@@ -49,7 +69,8 @@ Ketentuan:
 - lowongan hanya bisa dibuat bila PKS mitra aktif (constraint atau trigger).
 - dua role database: immersion_migrator (pemilik) dan immersion_app (tanpa UPDATE/DELETE pada riwayat_status dan jejak_audit).
 - seed tabel transisi_berkas dari state machine di spesifikasi, lengkap dengan peran yang boleh melakukan tiap transisi. Tampilkan tabel transisinya ke saya untuk dicek sebelum ditulis.
-- seed data contoh: 2 prodi, 1 periode, 4 skema, 2 mitra dengan koordinat, 5 mahasiswa, akun untuk setiap peran.
+- periode menyimpan parameter min_sks_lulus (default 80, diubah hanya oleh WR Akademik, dikunci bersama Aturan Skema). Aturan Skema boleh menambah syarat, tidak boleh menurunkan angka ini (CHECK atau validasi di backend).
+- seed data contoh: 2 prodi, 1 periode, 4 skema, 2 mitra dengan koordinat, 5 mahasiswa (minimal satu dengan SKS lulus di bawah 80 dan satu tepat 80), akun untuk setiap peran.
 
 Selesai bila: sqlx migrate run bersih dari database kosong, dan ada tes yang membuktikan berkas kedua untuk mahasiswa dan periode yang sama ditolak.
 ```
@@ -130,16 +151,36 @@ Selesai bila: tes membuktikan Aturan Skema yang terkunci tidak bisa diubah dan l
 ## Prompt 8: pendaftaran dan eligibilitas (M4)
 
 ```
-Baca modul M4, bagian Tahap 3, dan baris "Pendaftaran mahasiswa" di rantai persetujuan pada docs/spesifikasi.md.
+Baca modul M4, bagian Tahap 3, baris "Pendaftaran mahasiswa" di rantai persetujuan, dan subbagian "Approval pendaftaran (syarat 80 SKS)" di docs/spesifikasi.md.
 
 Implementasikan:
 - tugas sinkron SIAKAD di backend/src/jobs: untuk sekarang impor CSV terjadwal dari folder yang dikonfigurasi (format kolom ditulis di README), dengan antarmuka trait SiakadSource supaya nanti bisa diganti API.
 - halaman mahasiswa "Daftar Immersion": data akademik tampil terkunci dari mahasiswa_siakad, pilih satu Program (skema), isi formulir dan dokumen sesuai Aturan Skema, simpan draf otomatis, tombol Ajukan.
-- cek eligibilitas otomatis dari Aturan Skema, hasil per syarat disimpan dan ditampilkan.
-- antrean Staf Biro (verifikasi kelengkapan) dan antrean Kaprodi (validasi akademik), semuanya lewat POST /api/berkas/{id}/aksi.
+- cek eligibilitas otomatis di server saat aksi `ajukan`: status aktif, SKS lulus >= periode.min_sks_lulus (80), syarat tambahan Aturan Skema, dokumen wajib, belum punya berkas di periode ini. Hasil per syarat disimpan, dan SKS/IPK saat itu disimpan sebagai snapshot di berkas. Bila SKS kurang, tombol Ajukan nonaktif dengan pesan "SKS lulus Anda 74 dari minimal 80...", dan server tetap menolak (409, kode SKS_BELUM_CUKUP) bila dipaksa lewat API.
+- urutan approval: sistem -> Staf Biro (verifikasi, 3 hari kerja) -> Kaprodi (setujui, 2 hari kerja) -> eligible. Aksi `kembalikan` (alasan wajib) mengembalikan ke draf; ajukan ulang selalu mulai lagi dari cek otomatis. Tenggat revisi 5 hari kerja atau tutup pendaftaran -> kedaluwarsa. Aksi `tolak` (alasan wajib) -> tidak_lolos. Cek ulang status aktif dan SKS saat Kaprodi menyetujui dan saat paket Gate Eligibility disusun.
+- tidak ada endpoint atau tombol untuk mengubah, mengabaikan, atau memberi dispensasi syarat SKS. Semua aksi lewat POST /api/berkas/{id}/aksi.
 - unggah dokumen ke MinIO sesuai aturan unggah di CLAUDE.md.
 
-Selesai bila: tes ujung ke ujung (Playwright) dari mahasiswa mendaftar sampai berstatus eligible lulus, dan tidak ada isian IPK/SKS yang bisa diketik mahasiswa.
+Selesai bila: tes ujung ke ujung (Playwright) dari mahasiswa mendaftar sampai berstatus eligible lulus; tes membuktikan mahasiswa dengan 79 SKS ditolak dan 80 SKS lolos; ajukan ulang setelah dikembalikan Kaprodi melewati Staf Biro lagi; dan tidak ada isian IPK/SKS yang bisa diketik mahasiswa.
+```
+
+## Prompt 8a (susulan): syarat 80 SKS dan alur approval
+
+Pakai prompt ini hanya bila Prompt 2 dan 8 sudah dijalankan sebelum aturan 80 SKS ditambahkan. Salin dulu CLAUDE.md, PROMPTS.md, dan docs/spesifikasi.md versi terbaru ke repo.
+
+```
+Spesifikasi diperbarui: baca subbagian "Approval pendaftaran (syarat 80 SKS)" dan "Approval logbook mingguan" di docs/spesifikasi.md, serta aturan 1 dan 3 di CLAUDE.md. Kode Prompt 2 dan 8 sudah ada; sesuaikan, jangan menulis ulang.
+
+Buat rencana dulu dan tunggu persetujuan saya. Lalu:
+- migrasi BARU (jangan ubah migrasi lama): kolom periode.min_sks_lulus integer NOT NULL DEFAULT 80, CHECK > 0; kolom snapshot sks_lulus_saat_ajukan dan ipk_saat_ajukan di berkas_immersion. Pastikan Aturan Skema tidak bisa menurunkan batas ini.
+- seed: tambah mahasiswa contoh dengan 79 SKS dan tepat 80 SKS.
+- workflow::jalankan_aksi untuk aksi `ajukan`: cek status aktif, SKS lulus >= periode.min_sks_lulus, syarat Aturan Skema, dokumen wajib. Gagal -> 409 kode SKS_BELUM_CUKUP dengan pesan "SKS lulus Anda 74 dari minimal 80. Anda bisa mendaftar setelah nilai semester ini masuk SIAKAD." Simpan snapshot saat lolos.
+- cek ulang status aktif dan SKS saat Kaprodi `setujui` dan saat paket Gate Eligibility disusun.
+- urutan approval: sistem -> Staf Biro (`verifikasi`, 3 hari kerja) -> Kaprodi (`setujui`, 2 hari kerja) -> eligible. `kembalikan` dan `tolak` wajib alasan. Ajukan ulang setelah dikembalikan selalu mulai dari cek otomatis lalu Staf Biro, siapa pun yang mengembalikan. Tenggat revisi 5 hari kerja atau tutup pendaftaran -> kedaluwarsa.
+- frontend "Daftar Immersion": panel syarat (tanda terpenuhi/belum per syarat), tombol Ajukan nonaktif bila SKS kurang, formulir tetap bisa disimpan sebagai draf.
+- pastikan tidak ada endpoint/tombol untuk mengubah atau mengabaikan syarat SKS.
+
+Selesai bila: tes 79 SKS ditolak 409 dan 80 SKS lolos; tes ajukan ulang setelah dikembalikan Kaprodi masuk ke Staf Biro lagi; tes peran salah 403; semua tes lama tetap lulus. Laporkan hasil tes apa adanya.
 ```
 
 ## Prompt 9: matching, penempatan, Learning Agreement (M5)
@@ -175,15 +216,16 @@ Selesai bila: tes membuktikan hanya penetap yang bisa menetapkan, dan berkas yan
 ## Prompt 11: logbook dan laporan (M6)
 
 ```
-Baca modul M6 dan state machine Logbook dan Laporan di docs/spesifikasi.md.
+Baca modul M6, state machine Logbook dan Laporan, dan subbagian "Approval logbook mingguan" di docs/spesifikasi.md.
 
 Implementasikan:
-- logbook mingguan HANYA dibuat oleh mahasiswa pemilik berkas (tidak ada endpoint pembuatan untuk peran lain): kegiatan, jam, bukti. Draf tersimpan lokal bila offline.
-- alur: diisi -> dikonfirmasi Mentor Mitra -> divalidasi Dosen Pembimbing; dikembalikan -> diisi.
+- logbook mingguan (Senin-Minggu), satu entri per minggu per berkas, HANYA dibuat oleh mahasiswa pemilik berkas (tidak ada endpoint pembuatan untuk peran lain): uraian kegiatan harian, CPL, kendala, refleksi, bukti. Jam terisi otomatis dari presensi. Draf tersimpan lokal bila offline.
+- alur: belum_diisi -> draf -> diajukan -> dikonfirmasi_mentor -> divalidasi_pembimbing (terkunci); aksi `kembalikan` (alasan wajib, oleh Mentor atau Dosen) -> draf, dan ajukan ulang selalu mulai lagi dari Mentor. Logbook tidak punya aksi tolak.
+- tenggat pengajuan Senin 23.59 WIB minggu berikutnya; lewat tenggat ditandai terlambat tetapi tetap bisa diisi. Tenggat pemeriksa 7 hari; eskalasi ke PIC Mitra pada hari 10 dan kasus otomatis ke Staf Biro pada hari 14 (pekerjanya di Prompt 13). Tidak ada persetujuan otomatis dan tidak ada konfirmasi atas nama Mentor; ganti Mentor dilakukan PIC Mitra di modul Mitra dan antrean ikut pindah.
 - laporan sesuai jenis dan frekuensi di Aturan Skema.
 - tampilan mahasiswa mobile-first dengan kalender minggu; antrean mentor dan dosen.
 
-Selesai bila: tes membuktikan Admin/Koordinator tidak bisa membuat logbook atas nama mahasiswa, dan alur status logbook tidak bisa dilompati.
+Selesai bila: tes membuktikan Admin/Koordinator tidak bisa membuat logbook atas nama mahasiswa, Dosen tidak bisa memvalidasi sebelum Mentor mengonfirmasi, Mentor dari mitra lain ditolak 403, dan logbook yang sudah divalidasi tidak bisa diubah.
 ```
 
 ## Prompt 12: presensi foto berlokasi
@@ -248,14 +290,6 @@ Jalankan /security-review untuk seluruh perubahan, lalu periksa secara manual da
 
 ```
 Siapkan deploy produksi di deploy/: Dockerfile backend multi-stage (biner Rust di image minimal, user non-root), Dockerfile frontend (build Vite, disajikan Caddy), docker-compose.prod.yml (backend, worker, postgres, minio, caddy), Caddyfile dengan HTTPS otomatis dan header keamanan, skrip backup pg_dump harian + retensi, dan panduan restore. Migrasi berjalan otomatis saat backend start dengan role immersion_migrator. Tulis RUNBOOK.md singkat untuk Biro IT.
-```
-
-## Prompt 18: migrasi data dari website lama
-
-```
-Website lama ada di D:\NEW WEBSITE\Website Biro IT\Immersion (data di backend/data/immersion.json atau PostgreSQL lama). Lihat bagian "Perbandingan dengan website Immersion yang ada" di docs/spesifikasi.md.
-
-Buat alat impor sekali jalan (biner Rust terpisah di backend/src/bin/impor_lama.rs) yang membaca data lama dan memetakan: mahasiswa, dosen, mitra (dengan lat/long menjadi titik absen awal), kurikulum, dan pengajuan berjalan menjadi Berkas dengan status baru. Tampilkan tabel pemetaan status lama -> baru untuk saya setujui sebelum menulis kode. Hasilkan laporan baris yang gagal diimpor beserta alasannya. Jangan pernah mengimpor IPK dari data lama; IPK hanya dari SIAKAD.
 ```
 
 ---

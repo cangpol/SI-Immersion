@@ -8,9 +8,9 @@ Spesifikasi lengkap ada di `docs/spesifikasi.md`. Baca bagian yang relevan sebel
 
 Ini aturan yang paling penting di proyek ini. Setiap fitur wajib mematuhinya.
 
-1. **Satu sumber per data.** Data akademik (IPK, SKS, status aktif) hanya dari tabel cermin SIAKAD, tidak pernah diisi pengguna. Data mitra hanya dari modul Mitra. Nilai hanya dari modul Asesmen.
+1. **Satu sumber per data.** Data akademik (IPK, SKS, status aktif) hanya dari tabel cermin SIAKAD, tidak pernah diisi pengguna. Syarat dasar pendaftaran: SKS lulus minimal 80 (parameter `periode.min_sks_lulus`), dicek di server; tidak ada dispensasi atau override di aplikasi. Data mitra hanya dari modul Mitra. Nilai hanya dari modul Asesmen.
 2. **Satu pemilik per keputusan.** Setiap aksi persetujuan hanya bisa dilakukan oleh satu peran sesuai matriks RACI di spesifikasi. Jangan membuat endpoint yang membiarkan Admin menyetujui atas nama unit lain.
-3. **Satu alur status.** Status tidak pernah dikirim dari frontend. Frontend mengirim **aksi** (`ajukan`, `verifikasi`, `kembalikan`, `tolak`, ...). Backend memvalidasi aksi terhadap status saat ini, peran, dan cakupan lewat satu fungsi `workflow::jalankan_aksi`. Revisi selalu kembali ke pengaju.
+3. **Satu alur status.** Status tidak pernah dikirim dari frontend. Frontend mengirim **aksi** (`ajukan`, `verifikasi`, `kembalikan`, `tolak`, ...). Backend memvalidasi aksi terhadap status saat ini, peran, dan cakupan lewat satu fungsi `workflow::jalankan_aksi`. Revisi selalu kembali ke pengaju, dan ajukan ulang selalu menempuh urutan approval yang sama dari awal (pendaftaran: sistem -> Staf Biro -> Kaprodi; logbook: Mentor Mitra -> Dosen Pembimbing).
 4. **Satu pintu masuk per aksi.** Tidak ada endpoint kedua yang mengubah data yang sama. Tidak ada fitur "input atas nama" kecuali tertulis di spesifikasi.
 5. **Isi sekali, pakai berkali-kali.** Jangan membuat formulir yang meminta data yang sudah ada di database.
 6. **Satu Berkas per mahasiswa per periode**, satu Penempatan aktif per Berkas (dijaga constraint database).
