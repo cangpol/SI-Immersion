@@ -64,7 +64,8 @@ function Judul({ id, kecil, judul, deskripsi }: { id: string; kecil: string; jud
       <h2 id={id} className="mt-1 font-judul text-2xl font-extrabold text-navy sm:text-3xl">
         {judul}
       </h2>
-      {deskripsi && <p className="mt-2 text-text-muted">{deskripsi}</p>}
+      <span aria-hidden="true" className="mx-auto mt-3 block h-1 w-12 rounded-full bg-sky" />
+      {deskripsi && <p className="mt-3 text-text-muted">{deskripsi}</p>}
     </div>
   );
 }
@@ -108,8 +109,9 @@ export function HalamanDepan() {
 
       <main id="konten" className="scroll-mt-16">
         {/* Hero */}
-        <section aria-labelledby="judul-hero" className="bg-gradient-to-b from-surface to-card px-4 pb-14 pt-12 sm:pb-20 sm:pt-16">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+        <section aria-labelledby="judul-hero" className="relative overflow-hidden bg-gradient-to-b from-surface to-card px-4 pb-14 pt-12 sm:pb-20 sm:pt-16">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-sky/20 blur-3xl" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm font-semibold text-primary">
                 <ShieldCheck className="size-4" aria-hidden="true" />
@@ -139,7 +141,7 @@ export function HalamanDepan() {
                 { angka: "4 skema", label: "pilihan jalur sesuai minat" },
                 { angka: "8 tahap", label: "alur jelas dengan 4 gate pimpinan" },
               ].map((x) => (
-                <div key={x.angka} className="rounded-kartu border border-border bg-card p-4 shadow-kartu">
+                <div key={x.angka} className="rounded-kartu border border-border border-t-4 border-t-sky bg-card p-4 shadow-kartu">
                   <dd className="font-judul text-2xl font-extrabold text-navy sm:text-3xl">{x.angka}</dd>
                   <dt className="mt-1 text-sm text-text-muted">{x.label}</dt>
                 </div>
@@ -153,7 +155,7 @@ export function HalamanDepan() {
           <Judul id="judul-skema" kecil="Empat skema" judul="Pilih jalur yang sesuai dengan arah karier Anda" deskripsi="Alur dan gate sama untuk semua skema. Yang berbeda adalah syarat, dokumen, jenis laporan, dan bobot penilaiannya." />
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SKEMA.map((s) => (
-              <li key={s.nama} className="flex flex-col gap-3 rounded-kartu border border-border bg-card p-5 shadow-kartu">
+              <li key={s.nama} className="flex flex-col gap-3 rounded-kartu border border-border bg-card p-5 shadow-kartu motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
                 <span className="flex size-11 items-center justify-center rounded-lg bg-surface text-primary">
                   <s.ikon className="size-6" aria-hidden="true" />
                 </span>
@@ -175,7 +177,7 @@ export function HalamanDepan() {
             {TAHAP.map((nama, i) => {
               const gate = GATE[i + 1];
               return (
-                <li key={nama} className="flex flex-col gap-2 rounded-kartu border border-border bg-card p-4 shadow-kartu">
+                <li key={nama} className={cn("flex flex-col gap-2 rounded-kartu border border-border bg-card p-4 shadow-kartu motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md", gate && "border-primary/40")}>
                   <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white" aria-hidden="true">
                     {i + 1}
                   </span>
@@ -200,7 +202,7 @@ export function HalamanDepan() {
           <Judul id="judul-manfaat" kecil="Manfaat" judul="Satu portal, tiga pihak yang diuntungkan" />
           <ul className="grid gap-4 md:grid-cols-3">
             {MANFAAT.map((m) => (
-              <li key={m.judul} className="rounded-kartu border border-border bg-card p-5 shadow-kartu">
+              <li key={m.judul} className="rounded-kartu border border-border bg-card p-5 shadow-kartu motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
                 <div className="flex items-center gap-3">
                   <span className="flex size-10 items-center justify-center rounded-lg bg-surface text-primary">
                     <m.ikon className="size-5" aria-hidden="true" />
