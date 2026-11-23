@@ -179,7 +179,7 @@ describe("Dashboard Keuangan", () => {
     const daftar = screen.getByRole("list", { name: "Daftar berkas tertahan" });
     expect(daftar).toHaveTextContent("Ani");
     expect(daftar).toHaveTextContent("1 tagihan belum lunas");
-    expect(screen.getByRole("link", { name: "modul Keuangan" })).toHaveAttribute("href", "/modul/keuangan");
+    expect(screen.getByRole("link", { name: "Buka modul Keuangan" })).toHaveAttribute("href", "/modul/keuangan");
   });
 
   it("tanpa tagihan: persen kosong tampil Belum ada data, bukan 0%", async () => {

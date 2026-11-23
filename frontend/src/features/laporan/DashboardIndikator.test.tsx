@@ -135,7 +135,7 @@ describe("Dashboard Mutu", () => {
     const tabel = await screen.findByRole("table", { name: "Jumlah tindakan perbaikan per status" });
     expect(within(tabel).getByRole("row", { name: /Terbuka/ })).toHaveTextContent("2");
     expect(within(tabel).getByRole("row", { name: /Lewat tenggat/ })).toHaveTextContent("1");
-    expect(screen.getByRole("link", { name: "halaman Outcome" })).toHaveAttribute("href", "/modul/outcome");
+    expect(screen.getByRole("link", { name: "Buka halaman Outcome" })).toHaveAttribute("href", "/modul/outcome");
     expect(screen.queryByText("Berkas lolos tiap gate")).not.toBeInTheDocument();
     expect(screen.queryByText("Peserta per skema dan fakultas")).not.toBeInTheDocument();
   });

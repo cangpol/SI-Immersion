@@ -6,7 +6,8 @@ import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
 import { punyaPeran } from "../monitoring/peran";
 import { TabelBatang } from "../outcome/TabelBatang";
-import { KartuDashboard } from "./KartuDashboard";
+import { kelasButton } from "../../components/ui/Button";
+import { RangkaDashboard, Topik } from "./KartuDashboard";
 
 export type VarianDashboard = "Pimpinan" | "Mutu";
 
@@ -42,8 +43,9 @@ function Indikator({ d, varian }: { d: IndikatorPeriode; varian: VarianDashboard
   const t = d.tindakan;
   const totalTindakan = t ? t.terbuka + t.dikerjakan + t.selesai + t.ditolak : 0;
   return (
-    <div className="flex flex-col gap-5">
-      {d.cakupan === "terbatas" && <p className="rounded-lg bg-surface px-3 py-2 text-sm text-text">Angka di bawah hanya untuk prodi atau fakultas Anda.</p>}
+    <>
+      {d.cakupan === "terbatas" && <p className="rounded-lg bg-surface px-3 py-2 text-sm text-text md:col-span-2">Angka di bawah hanya untuk prodi atau fakultas Anda.</p>}
+      <Topik judul="Pantau indikator utama periode ini" catatan="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%." lebar>
       <dl aria-label="Indikator utama" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {varian === "Pimpinan" && <Ubin label="Peserta" nilai={d.total_peserta} catatan="Berkas yang sudah atau sedang menjalani pelaksanaan" />}
         {varian === "Pimpinan" && <Ubin label="Tingkat penyelesaian" nilai={persen(d.penyelesaian)} catatan={dari(d.penyelesaian)} />}
@@ -67,32 +69,30 @@ function Indikator({ d, varian }: { d: IndikatorPeriode; varian: VarianDashboard
           catatan={d.tracer.cukup ? `${d.tracer.responden} responden tracer` : `Belum cukup responden (${d.tracer.responden} dari minimal ${d.tracer.minimal}); hasil disembunyikan.`}
         />
       </dl>
+      </Topik>
 
       {varian === "Pimpinan" && (
         <>
-          <section aria-label="Berkas lolos tiap gate">
-            <h3 className="mb-2 font-judul text-base font-bold text-text">Berkas lolos tiap gate</h3>
+          <Topik judul="Cek berkas yang lolos tiap gate">
             <TabelBatang
               keterangan="Persentase berkas yang lolos tiap gate pada paket yang sudah ditetapkan"
               kolomLabel="Gate"
               kolomNilai="Lolos"
               baris={d.gate.map((g) => ({ label: g.jenis === "eligibility" ? "Gate Eligibility" : "Gate Placement", nilai: g.lolos.persen ?? null, teks: `${formatDesimal(g.lolos.persen ?? 0, 1)}% (${g.lolos.pembilang} dari ${g.lolos.penyebut}, ${g.paket} paket)` }))}
             />
-          </section>
-          <section aria-label="Peserta per skema dan fakultas">
-            <h3 className="mb-2 font-judul text-base font-bold text-text">Peserta per skema dan fakultas</h3>
+          </Topik>
+          <Topik judul="Lihat peserta per skema dan fakultas">
             {d.peserta.length === 0 ? (
               <p className="text-sm text-text-muted">Belum ada peserta yang menjalani pelaksanaan pada periode ini.</p>
             ) : (
               <TabelBatang keterangan="Jumlah peserta per skema dan fakultas" kolomLabel="Skema dan fakultas" kolomNilai="Peserta" maks={maks} baris={d.peserta.map((p) => ({ label: `${p.skema} · ${p.fakultas}`, nilai: p.jumlah, teks: String(p.jumlah) }))} />
             )}
-          </section>
+          </Topik>
         </>
       )}
 
       {varian === "Mutu" && t && (
-        <section aria-label="Status tindakan perbaikan">
-          <h3 className="mb-2 font-judul text-base font-bold text-text">Tindakan perbaikan periode ini</h3>
+        <Topik judul="Tindak lanjuti perbaikan periode ini" lebar>
           {totalTindakan === 0 ? (
             <p className="text-sm text-text-muted">Belum ada tindakan perbaikan. LPM membuatnya dari evaluasi PPEPP di halaman Outcome.</p>
           ) : (
@@ -110,18 +110,23 @@ function Indikator({ d, varian }: { d: IndikatorPeriode; varian: VarianDashboard
               ]}
             />
           )}
-        </section>
+        </Topik>
       )}
       {varian === "Mutu" && (
-        <p className="text-sm text-text-muted">
-          Ketercapaian CPL, hasil survei per pertanyaan, dan evaluasi PPEPP ada di{" "}
-          <Link to="/modul/outcome" className="font-semibold text-primary underline">
-            halaman Outcome
-          </Link>
-          .
-        </p>
+        <Topik
+          judul="Telusuri ketercapaian CPL dan evaluasi PPEPP"
+          catatan="Ketercapaian CPL, hasil survei per pertanyaan, dan evaluasi PPEPP ada di halaman Outcome."
+          lebar
+          aksi={
+            <Link to="/modul/outcome" className={kelasButton("primary", "w-full sm:w-auto")}>
+              Buka halaman Outcome
+            </Link>
+          }
+        >
+          {null}
+        </Topik>
       )}
-    </div>
+    </>
   );
 }
 
@@ -129,13 +134,13 @@ function IsiIndikator({ periodeId, varian }: { periodeId: string; varian: Varian
   const indikator = useIndikatorPeriode(periodeId);
   if (indikator.isPending)
     return (
-      <p className="text-sm text-text-muted" role="status">
+      <p className="text-sm text-text-muted md:col-span-2" role="status">
         Memuat indikator…
       </p>
     );
   if (indikator.isError)
     return (
-      <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
+      <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger md:col-span-2">
         {pesanGalat(indikator.error)}
       </p>
     );
@@ -148,12 +153,12 @@ export function DashboardIndikator({ varian }: { varian: VarianDashboard }) {
   // Hanya petunjuk tampilan: server menolak laporan PPEPP bagi Dekan dan Kaprodi walau tautannya dibuka.
   const baca = punyaPeran(saya.data, "lpm", "staf_biro_immersion", "kepala_biro_immersion", "wr_akademik", "rektor");
   return (
-    <KartuDashboard
-      judul={`Dashboard ${varian}`}
-      deskripsi="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%."
+    <RangkaDashboard
+      nama={`Dashboard ${varian}`}
+      judul={varian === "Pimpinan" ? "Pantau capaian program untuk keputusan pimpinan" : "Pantau mutu dan tindak lanjut perbaikan"}
       unduh={baca ? ["rekap_periode", "akreditasi", "ppepp"] : ["rekap_periode", "akreditasi"]}
     >
       {(periodeId) => <IsiIndikator periodeId={periodeId} varian={varian} />}
-    </KartuDashboard>
+    </RangkaDashboard>
   );
 }

@@ -91,7 +91,7 @@ export function DashboardBerkasSaya() {
   const q = useDashboardBerkasSaya();
   return (
     <Card aria-labelledby="judul-dashboard" className="lg:col-span-2">
-      <CardHeader id="judul-dashboard" judul="Dashboard Berkas Saya" deskripsi="Logbook, nilai semester, SKS yang sudah direkognisi, dan administrasi Anda." />
+      <CardHeader id="judul-dashboard" judul="Pantau perjalanan Immersion Anda" deskripsi="Dashboard Berkas Saya: logbook, nilai semester, SKS yang sudah direkognisi, dan administrasi Anda." />
       <CardBody>
         {q.isPending ? (
           <p className="text-sm text-text-muted" role="status">

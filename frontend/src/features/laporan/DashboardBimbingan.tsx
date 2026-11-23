@@ -52,7 +52,7 @@ export function DashboardBimbingan() {
   const q = useDashboardBimbingan();
   return (
     <Card aria-labelledby="judul-dashboard" className="lg:col-span-2">
-      <CardHeader id="judul-dashboard" judul="Dashboard Bimbingan" deskripsi="Mahasiswa bimbingan Anda, logbook yang menunggu, peringatan dini, dan penilaian yang masih terbuka." />
+      <CardHeader id="judul-dashboard" judul="Pantau mahasiswa bimbingan Anda" deskripsi="Dashboard Bimbingan: mahasiswa bimbingan Anda, logbook yang menunggu, peringatan dini, dan penilaian yang masih terbuka." />
       <CardBody>
         {q.isPending ? (
           <p className="text-sm text-text-muted" role="status">

@@ -2,27 +2,42 @@ import { Building2 } from "lucide-react";
 import { useDashboardMitra } from "../../api/laporan";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { pesanGalat } from "../../lib/galat";
-import { KartuDashboard } from "./KartuDashboard";
+import { Link } from "react-router-dom";
+import { kelasButton } from "../../components/ui/Button";
+import { RangkaDashboard, Topik } from "./KartuDashboard";
 
 function IsiPeriode({ periodeId }: { periodeId: string }) {
   const q = useDashboardMitra(periodeId);
   if (q.isPending)
     return (
-      <p className="text-sm text-text-muted" role="status">
+      <p className="text-sm text-text-muted md:col-span-2" role="status">
         Memuat dashboard…
       </p>
     );
   if (q.isError)
     return (
-      <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
+      <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger md:col-span-2">
         {pesanGalat(q.error)}
       </p>
     );
   const d = q.data;
   if (d.mitra.length === 0)
-    return <EmptyState ikon={Building2} judul="Belum ada mitra aktif" deskripsi="Mitra muncul di sini setelah diverifikasi dan berstatus aktif oleh Biro Kerja Sama." />;
+    return (
+      <Topik judul="Pantau kandidat dan peserta tiap mitra" lebar>
+        <EmptyState
+          ikon={Building2}
+          judul="Belum ada mitra aktif"
+          deskripsi="Mitra muncul di sini setelah diverifikasi dan berstatus aktif oleh Biro Kerja Sama."
+          aksi={
+            <Link to="/modul/mitra" className={kelasButton("primary")}>
+              Buka modul Mitra
+            </Link>
+          }
+        />
+      </Topik>
+    );
   return (
-    <div className="flex flex-col gap-2">
+    <Topik judul="Pantau kandidat dan peserta tiap mitra" lebar>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] border-collapse text-left text-[15px]">
           <caption className="sr-only">Kandidat, peserta, dan kapasitas per mitra</caption>
@@ -49,15 +64,15 @@ function IsiPeriode({ periodeId }: { periodeId: string }) {
         </table>
       </div>
       {d.periode_berikutnya == null && <p className="text-sm text-text-muted">Periode berikutnya belum dijadwalkan, jadi kapasitasnya belum dapat dihitung.</p>}
-    </div>
+    </Topik>
   );
 }
 
 /** Dashboard Mitra: PIC Mitra hanya melihat mitranya, Biro Kerja Sama semua mitra aktif. */
 export function DashboardMitra() {
   return (
-    <KartuDashboard judul="Dashboard Mitra" deskripsi="Kandidat dan peserta pada periode terpilih, serta kuota lowongan yang sudah dipublikasikan untuk periode berikutnya." unduh={["mitra"]}>
+    <RangkaDashboard nama="Dashboard Mitra" judul="Pantau kandidat dan kapasitas mitra" unduh={["mitra"]}>
       {(periodeId) => <IsiPeriode periodeId={periodeId} />}
-    </KartuDashboard>
+    </RangkaDashboard>
   );
 }

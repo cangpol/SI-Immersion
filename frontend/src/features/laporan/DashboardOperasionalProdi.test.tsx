@@ -93,7 +93,7 @@ describe("Dashboard Prodi", () => {
     expect(within(tahap).getByRole("row", { name: /3 Kesiapan mahasiswa/ })).toHaveTextContent("4");
     expect(within(tahap).getByRole("row", { name: /5 Pelaksanaan/ })).toHaveTextContent("1");
     expect(within(screen.getByRole("table", { name: "Jumlah mahasiswa prodi per mitra" })).getByRole("row", { name: /PT Alfa/ })).toHaveTextContent("2");
-    expect(screen.getByRole("link", { name: "halaman Outcome" })).toHaveAttribute("href", "/modul/outcome");
+    expect(screen.getByRole("link", { name: "Buka halaman Outcome" })).toHaveAttribute("href", "/modul/outcome");
   });
 
   it("tanpa berkas: empty state menjelaskan langkah berikutnya, tanpa tautan Inbox", async () => {

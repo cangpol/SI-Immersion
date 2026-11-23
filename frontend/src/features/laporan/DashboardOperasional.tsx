@@ -1,32 +1,14 @@
 import { LayoutList } from "lucide-react";
-import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useDashboardOperasional, type DashboardOperasional as Data } from "../../api/laporan";
 import { kelasButton } from "../../components/ui/Button";
-import { Card, CardBody } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
 import { TabelBatang } from "../outcome/TabelBatang";
-import { RangkaDashboard } from "./KartuDashboard";
+import { RangkaDashboard, Topik } from "./KartuDashboard";
 
 const LABEL_GATE: Record<string, string> = { eligibility: "Gate Eligibility", placement: "Gate Placement" };
-
-/** Kartu satu topik: judul berupa kalimat tindakan, isi, dan paling banyak satu tombol primary di bawah. */
-function Topik({ judul, catatan, lebar, aksi, children }: { judul: string; catatan?: string; lebar?: boolean; aksi?: ReactNode; children: ReactNode }) {
-  return (
-    <Card aria-label={judul} className={lebar ? "md:col-span-2" : undefined}>
-      <CardBody className="flex h-full flex-col gap-3">
-        <div>
-          <h3 className="font-judul text-base font-bold text-text">{judul}</h3>
-          {catatan && <p className="mt-0.5 text-sm text-text-muted">{catatan}</p>}
-        </div>
-        {children}
-        {aksi && <div className="mt-auto pt-1">{aksi}</div>}
-      </CardBody>
-    </Card>
-  );
-}
 
 function Ubin({ label, nilai }: { label: string; nilai: number }) {
   return (

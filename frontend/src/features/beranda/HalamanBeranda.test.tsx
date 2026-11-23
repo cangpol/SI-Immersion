@@ -105,7 +105,7 @@ describe("Beranda", () => {
     expect(await screen.findByText("Ani Lestari")).toBeInTheDocument();
     const judul = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(judul.indexOf("Inbox tugas")).toBeLessThan(judul.indexOf("Ringkasan tugas"));
-    expect(judul).toContain("Dashboard Prodi");
+    expect(judul).toContain("Validasi berkas dan pantau mahasiswa prodi Anda");
   });
 
   it("mengirim AKSI (tanpa status) ke satu-satunya endpoint dan menyegarkan Inbox", async () => {

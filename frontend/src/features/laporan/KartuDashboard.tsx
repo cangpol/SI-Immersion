@@ -46,6 +46,22 @@ export function KartuDashboard({ judul, deskripsi, unduh = [], children }: { jud
   );
 }
 
+/** Kartu satu topik: judul berupa kalimat tindakan, isi, dan paling banyak satu tombol primary di bawah. */
+export function Topik({ judul, catatan, lebar, aksi, children }: { judul: string; catatan?: string; lebar?: boolean; aksi?: ReactNode; children: ReactNode }) {
+  return (
+    <Card aria-label={judul} className={lebar ? "md:col-span-2" : undefined}>
+      <CardBody className="flex h-full flex-col gap-3">
+        <div>
+          <h3 className="font-judul text-base font-bold text-text">{judul}</h3>
+          {catatan && <p className="mt-0.5 text-sm text-text-muted">{catatan}</p>}
+        </div>
+        {children}
+        {aksi && <div className="mt-auto pt-1">{aksi}</div>}
+      </CardBody>
+    </Card>
+  );
+}
+
 /**
  * Rangka dashboard yang lebih ringan: satu bilah atas (nama dashboard, judul tindakan, pemilih periode), lalu isi berupa
  * kartu-kartu terpisah (satu topik per kartu, satu tombol primary per kartu), dan kartu unduh di bawah.
