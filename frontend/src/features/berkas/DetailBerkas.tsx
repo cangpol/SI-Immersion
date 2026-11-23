@@ -194,8 +194,10 @@ function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
         </Card>
       ) : (
         <>
-          <KartuAkademik d={{ nim: b.nim, nama: b.mahasiswa, prodi: b.prodi, ...p.akademik }} />
-          <Eligibilitas hasil={p.eligibilitas} langsung={p.eligibilitas_langsung} dicekPada={p.eligibilitas_dicek_pada} />
+          <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+            <KartuAkademik d={{ nim: b.nim, nama: b.mahasiswa, prodi: b.prodi, ...p.akademik }} />
+            <Eligibilitas hasil={p.eligibilitas} langsung={p.eligibilitas_langsung} dicekPada={p.eligibilitas_dicek_pada} />
+          </div>
           {bolehUbah ? <FormPendaftaran b={b} p={p} isian={isian} /> : <RingkasIsian p={p} />}
           <DokumenBerkas berkasId={b.id} dokumen={p.dokumen_wajib} boleh={bolehUbah} />
         </>

@@ -53,9 +53,10 @@ function MulaiPendaftaran({ data }: { data: components["schemas"]["PendaftaranSa
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-extrabold text-navy">Daftar Immersion</h1>
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
       <KartuAkademik d={{ nim: m.nim, nama: m.nama, prodi: m.prodi, ipk: m.ipk, sks_lulus: m.sks_lulus, semester: m.semester, status_aktif: m.status_aktif, disinkronkan_pada: m.disinkronkan_pada }} />
       <Card aria-labelledby="judul-pilih-program">
-        <CardHeader id="judul-pilih-program" judul="Pilih program" deskripsi="Satu program per periode. Setelah memilih, Anda mengisi formulir, mengunggah dokumen, lalu mengajukan." />
+        <CardHeader id="judul-pilih-program" judul="Pilih program dan mulai pendaftaran" deskripsi="Satu program per periode. Setelah memilih, Anda mengisi formulir, mengunggah dokumen, lalu mengajukan." />
         {data.program_tersedia.length === 0 || !program ? (
           <EmptyState
             ikon={ClipboardList}
@@ -86,15 +87,14 @@ function MulaiPendaftaran({ data }: { data: components["schemas"]["PendaftaranSa
                 {pesanGalat(mulai.error)}
               </p>
             )}
-            <div>
-              <Button memproses={mulai.isPending} onClick={() => mulai.mutate(program.id)}>
-                <UserRoundPlus className="size-4" aria-hidden="true" />
-                Mulai pendaftaran
-              </Button>
-            </div>
+            <Button className="w-full sm:w-auto sm:self-start" memproses={mulai.isPending} onClick={() => mulai.mutate(program.id)}>
+              <UserRoundPlus className="size-4" aria-hidden="true" />
+              Mulai pendaftaran
+            </Button>
           </CardBody>
         )}
       </Card>
+      </div>
     </div>
   );
 }
