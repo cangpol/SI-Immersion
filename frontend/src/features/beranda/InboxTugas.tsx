@@ -61,7 +61,7 @@ export function InboxTugas() {
 
   return (
     <Card aria-labelledby="judul-inbox">
-      <CardHeader id="judul-inbox" judul="Inbox tugas" deskripsi="Berkas yang menunggu tindakan Anda, yang paling lama menunggu di atas." />
+      <CardHeader id="judul-inbox" judul="Selesaikan tugas yang menunggu Anda" deskripsi="Berkas yang menunggu tindakan Anda, yang paling lama menunggu di atas." />
       {inbox.isError ? (
         <div role="alert" className="px-4 py-6 text-sm sm:px-6">
           <p className="font-semibold text-danger">Inbox belum dapat dimuat.</p>

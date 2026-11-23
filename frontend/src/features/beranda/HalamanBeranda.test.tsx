@@ -104,7 +104,7 @@ describe("Beranda", () => {
 
     expect(await screen.findByText("Ani Lestari")).toBeInTheDocument();
     const judul = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(judul.indexOf("Inbox tugas")).toBeLessThan(judul.indexOf("Ringkasan tugas"));
+    expect(judul.indexOf("Selesaikan tugas yang menunggu Anda")).toBeLessThan(judul.indexOf("Lihat ringkasan tugas"));
     expect(judul).toContain("Validasi berkas dan pantau mahasiswa prodi Anda");
   });
 
@@ -177,7 +177,7 @@ describe("Beranda", () => {
     expect(within(bawah).getByRole("link", { name: "Berkas Saya" })).toBeInTheDocument();
     expect(within(bawah).getAllByRole("link")).toHaveLength(5);
     expect(await screen.findByRole("navigation", { name: "Posisi berkas pada 8 tahap" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Berkas Saya" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Pantau perjalanan Berkas Anda" })).toBeInTheDocument();
   });
 
   it("belum masuk: alamat utama menampilkan halaman depan publik dengan tombol ke /login", async () => {
