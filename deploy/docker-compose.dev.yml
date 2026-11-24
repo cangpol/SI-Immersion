@@ -14,7 +14,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?isi APP_DB_PASSWORD di deploy/.env}
       SINKRON_DB_PASSWORD: ${SINKRON_DB_PASSWORD:?isi SINKRON_DB_PASSWORD di deploy/.env}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./initdb:/docker-entrypoint-initdb.d:ro
