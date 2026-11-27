@@ -8,6 +8,7 @@ pub mod notifikasi;
 pub mod pembimbing;
 pub mod prasyarat;
 pub mod status;
+pub mod tenggat;
 
 use std::collections::HashMap;
 
@@ -302,6 +303,19 @@ async fn proses(
             "Status berkas baru saja berubah. Muat ulang lalu coba lagi.".into(),
         )
     })?;
+
+    // Snapshot data SIAKAD saat pengajuan yang lolos cek otomatis (transaksi yang sama).
+    if aksi == Aksi::Ajukan {
+        sqlx::query!(
+            "UPDATE berkas_immersion b
+             SET sks_lulus_saat_ajukan = m.sks_lulus, ipk_saat_ajukan = m.ipk
+             FROM mahasiswa_siakad m
+             WHERE b.id = $1 AND m.id = b.mahasiswa_id",
+            berkas.id
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
 
     let pelaku_id = pemicu.pengguna().map(|p| p.id);
     sqlx::query!(

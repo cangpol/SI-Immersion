@@ -1,4 +1,4 @@
-import { Inbox, TriangleAlert } from "lucide-react";
+import { Clock, Inbox, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useInbox } from "../../api/kueri";
 import type { components } from "../../api/schema";
@@ -9,13 +9,26 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Tabel, type Kolom } from "../../components/ui/Tabel";
 import { Link } from "react-router-dom";
 import { BUKAN_TUGAS, labelAksi } from "../../lib/aksi";
-import { lamaMenunggu } from "../../lib/format";
+import { formatTanggal, lamaMenunggu } from "../../lib/format";
 import { DialogAksi } from "./DialogAksi";
 
 type Tugas = components["schemas"]["TugasInbox"];
 type AksiTersedia = components["schemas"]["AksiTersedia"];
 
 const UKURAN = 10;
+
+/** Tenggat pemeriksa dari server. Penanda lewat tenggat memakai teks dan ikon, tidak hanya warna. */
+function Tenggat({ t, className = "" }: { t: Tugas; className?: string }) {
+  if (!t.tenggat) return null;
+  return t.lewat_tenggat ? (
+    <p className={`flex items-center gap-1 text-sm font-semibold text-danger ${className}`}>
+      <Clock className="size-4 shrink-0" aria-hidden="true" />
+      Lewat tenggat {formatTanggal(t.tenggat)}
+    </p>
+  ) : (
+    <p className={`text-sm text-text-muted ${className}`}>Tenggat {formatTanggal(t.tenggat)}</p>
+  );
+}
 
 export function InboxTugas() {
   const [halaman, setHalaman] = useState(1);
@@ -36,11 +49,22 @@ export function InboxTugas() {
             {t.nim} <span className="hidden sm:inline">· {t.prodi}</span>
           </p>
           <StatusBadge status={t.status} label={t.status_label} className="mt-1.5 md:hidden" />
+          <Tenggat t={t} className="mt-1 md:hidden" />
         </div>
       ),
     },
     { id: "status", judul: "Status", sembunyikanDiHp: true, render: (t) => <StatusBadge status={t.status} label={t.status_label} /> },
-    { id: "lama", judul: "Menunggu", sembunyikanDiHp: true, render: (t) => lamaMenunggu(t.status_sejak) },
+    {
+      id: "lama",
+      judul: "Menunggu",
+      sembunyikanDiHp: true,
+      render: (t) => (
+        <div>
+          <p>{lamaMenunggu(t.status_sejak)}</p>
+          <Tenggat t={t} />
+        </div>
+      ),
+    },
     {
       id: "aksi",
       judul: "Tindakan",

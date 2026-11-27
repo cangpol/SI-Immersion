@@ -11,7 +11,7 @@ import { Select } from "../../components/ui/Select";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Stepper } from "../../components/ui/Stepper";
 import { BUKAN_TUGAS, aksiUtama, labelAksi } from "../../lib/aksi";
-import { labelJenisDokumen } from "../../lib/format";
+import { formatTanggal, labelJenisDokumen } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
 import { DialogAksi } from "../beranda/DialogAksi";
 import { DokumenBerkas } from "./DokumenBerkas";
@@ -181,7 +181,14 @@ function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
           <div>
             <p className="font-bold text-warning">Berkas dikembalikan untuk revisi</p>
             <p className="mt-0.5 text-sm text-text">{p.alasan_pengembalian}</p>
-            <p className="mt-1 text-sm text-text-muted">Perbaiki sesuai catatan di atas, lalu ajukan kembali.</p>
+            <p className="mt-1 text-sm text-text-muted">
+              {pemilik ? "Perbaiki sesuai catatan di atas, lalu ajukan kembali." : "Menunggu mahasiswa memperbaiki dan mengajukan kembali."}
+            </p>
+            {p.tenggat_revisi && (
+              <p className="mt-1 text-sm font-semibold text-text">
+                Batas ajukan ulang: {formatTanggal(p.tenggat_revisi)} pukul 23.59 WIB, atau sebelumnya bila pendaftaran ditutup. Lewat itu berkas kedaluwarsa.
+              </p>
+            )}
           </div>
         </div>
       )}

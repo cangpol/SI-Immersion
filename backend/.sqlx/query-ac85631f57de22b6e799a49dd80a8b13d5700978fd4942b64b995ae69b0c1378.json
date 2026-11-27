@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.syarat_eligibilitas, pe.min_sks_lulus\n         FROM program p\n         JOIN aturan_skema a ON a.id = p.aturan_skema_id\n         JOIN periode pe ON pe.id = p.periode_id\n         WHERE p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "syarat_eligibilitas",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "min_sks_lulus",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ac85631f57de22b6e799a49dd80a8b13d5700978fd4942b64b995ae69b0c1378"
+}

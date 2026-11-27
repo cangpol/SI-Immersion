@@ -24,6 +24,13 @@ pub async fn antre(koneksi: &mut PgConnection, p: PerubahanStatus<'_>) -> Result
                     alasan.unwrap_or("-")
                 ),
             ),
+            (Aksi::Kedaluwarsa, alasan) => (
+                "kedaluwarsa",
+                format!(
+                    "Berkas Anda kedaluwarsa. {} Anda bisa mendaftar lagi pada periode berikutnya.",
+                    alasan.unwrap_or("Tenggat pendaftaran terlewat.")
+                ),
+            ),
             _ => ("status_berubah", format!("Status berkas Anda sekarang: {}.", p.ke.label())),
         };
         sqlx::query!(

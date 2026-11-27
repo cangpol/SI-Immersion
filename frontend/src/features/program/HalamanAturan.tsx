@@ -149,7 +149,7 @@ function FormAturan({ id, data }: { id: string; data: components["schemas"]["Atu
               <FormField label="IPK minimum" petunjuk="0 sampai 4, mis. 2,75">
                 {(p) => <Input {...p} inputMode="decimal" value={f.ipk} onChange={(e) => ubah({ ipk: e.target.value })} />}
               </FormField>
-              <FormField label="SKS lulus minimum">
+              <FormField label="SKS lulus minimum" petunjuk="Hanya untuk memperketat; tidak boleh di bawah batas universitas. Kosong = memakai batas universitas.">
                 {(p) => <Input {...p} inputMode="numeric" value={f.sks} onChange={(e) => ubah({ sks: e.target.value })} />}
               </FormField>
               <FormField label="Semester minimum">

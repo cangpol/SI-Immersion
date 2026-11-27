@@ -31,7 +31,7 @@ Skrip `deploy/initdb/01-roles.sh` membuat dua role saat volume Postgres pertama 
 cargo install sqlx-cli --version 0.8.6 --no-default-features --features postgres,native-tls   # sekali saja
 cd backend
 sqlx migrate run --database-url "$MIGRATOR_DATABASE_URL"    # nilai ada di backend/.env
-# data contoh (hanya lokal): akun tiap peran, 2 prodi, 2 mitra, 5 mahasiswa
+# data contoh (hanya lokal): akun tiap peran, 2 prodi, 2 mitra, 7 mahasiswa (mhs22: 79 SKS, mhs23: 80 SKS)
 docker exec -i immersion-dev-postgres-1 sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -v ON_ERROR_STOP=1' < seeds/dev.sql
 # tes basis data memakai role migrator (butuh CREATEDB)
 DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
@@ -100,6 +100,8 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Eligibilitas dihitung server dari `mahasiswa_siakad` + Aturan Skema program (`workflow::prasyarat::hitung_syarat`, satu-satunya tempat aturannya). Saat Draf hasilnya dihitung langsung (selalu segar terhadap sinkron SIAKAD). `ajukan` ditolak 422 bila ada syarat akademik atau dokumen wajib yang belum terpenuhi (semua kekurangan disebut sekaligus). Pada `ajukan` dan `setujui_eligibilitas` yang lolos, hasil per syarat disimpan di `hasil_eligibilitas` (catatan terakhir per berkas). Hasil yang tidak lolos tidak disimpan karena aksinya ditolak dan dibatalkan.
 - Antrean Staf Biro (`verifikasi`/`kembalikan`) dan Kaprodi (`setujui_eligibilitas`/`kembalikan`/`tolak`) memakai Inbox dan `POST /api/berkas/{id}/aksi`; tidak ada endpoint tambahan. Isi formulir tidak ditulis ke `jejak_audit` (data pribadi); yang dicatat hanya jumlah bidang terisi.
 - Belum didukung: mata kuliah prasyarat (Aturan Skema tidak punya kuncinya dan SIAKAD cermin tidak memuat riwayat mata kuliah). Syarat khusus skema dinyatakan lewat `dokumen_wajib` (mis. `proposal_usaha`).
+- **Syarat dasar SKS lulus** (`periode.min_sks_lulus`, bawaan 80) selalu diperiksa, juga bila Aturan Skema tidak menyebut SKS; yang berlaku angka tertinggi di antara keduanya, dan Aturan Skema tidak bisa disimpan di bawah batas periode (422). Di bawah batas periode, `ajukan` dan `setujui_eligibilitas` ditolak **409 `SKS_BELUM_CUKUP`** (satu-satunya kode galat huruf besar, sesuai spesifikasi); di atasnya tetapi di bawah batas skema tetap 422. Sengaja tidak ada endpoint atau layar untuk mengubah angkanya: perubahan dilakukan Biro IT atas penetapan WR Akademik. SKS dan IPK saat `ajukan` yang lolos disimpan di `berkas_immersion` (`sks_lulus_saat_ajukan`, `ipk_saat_ajukan`).
+- **Tenggat** dalam hari kerja (Senin sampai Jumat, tanpa kalender libur nasional): verifikasi Staf Biro 3 dan validasi Kaprodi 2 hanya ditampilkan di Inbox (`tenggat`, `lewat_tenggat`), belum ada eskalasi. Revisi 5: job pekerja (saat mulai lalu tiap jam) mengubah berkas **draf hasil pengembalian** menjadi `kedaluwarsa` lewat mesin status sebagai sistem bila tenggatnya lewat atau status Program bukan `dibuka` (aplikasi belum punya tombol penutup pendaftaran). **Tidak bisa dibatalkan**, dan mahasiswa tidak bisa mendaftar lagi di periode itu. Untuk menjalankan backend tanpa job apa pun, pakai `PROSES=api`.
 
 ## Unggah dokumen dan penyimpanan berkas (M4)
 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE berkas_immersion b\n             SET sks_lulus_saat_ajukan = m.sks_lulus, ipk_saat_ajukan = m.ipk\n             FROM mahasiswa_siakad m\n             WHERE b.id = $1 AND m.id = b.mahasiswa_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1bf7344ae320752a056347e0e2c9e5322faa52b65be12ef4366f576a6646440b"
+}

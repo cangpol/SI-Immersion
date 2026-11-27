@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id FROM berkas_immersion b\n         WHERE b.status = 'draf'\n           AND (SELECT r.aksi FROM riwayat_status r\n                WHERE r.entitas = 'berkas_immersion' AND r.entitas_id = b.id\n                ORDER BY r.id DESC LIMIT 1) = 'kembalikan'\n         ORDER BY b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bfe7de6b5b2da62a18e51a75de758eb0d790cbdc107d59c2f9ae8475a00459cc"
+}

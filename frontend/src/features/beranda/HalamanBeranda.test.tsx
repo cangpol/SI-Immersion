@@ -259,3 +259,24 @@ describe("peringatan pembimbing di Inbox", () => {
     expect(screen.queryByRole("link", { name: "Tunjuk pembimbing" })).not.toBeInTheDocument();
   });
 });
+
+describe("tenggat pemeriksa di Inbox", () => {
+  const pasang = (tambahan: object) =>
+    pasangServer({
+      "GET /api/saya": () => Response.json(KAPRODI),
+      "GET /api/inbox": () => Response.json({ ...inbox([{ ...TUGAS, ...tambahan }]), berjalan_tanpa_pembimbing: 0 }),
+    });
+
+  it("menampilkan tanggal tenggat dari server", async () => {
+    pasang({ tenggat: "2026-12-03", lewat_tenggat: false });
+    tampil();
+    expect((await screen.findAllByText("Tenggat 3 Des 2026")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Lewat tenggat/)).not.toBeInTheDocument();
+  });
+
+  it("menandai yang lewat tenggat dengan teks", async () => {
+    pasang({ tenggat: "2026-11-20", lewat_tenggat: true });
+    tampil();
+    expect((await screen.findAllByText("Lewat tenggat 20 Nov 2026")).length).toBeGreaterThan(0);
+  });
+});

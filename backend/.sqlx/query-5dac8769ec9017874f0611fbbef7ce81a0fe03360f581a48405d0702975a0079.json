@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pe.min_sks_lulus FROM aturan_skema a JOIN periode pe ON pe.id = a.periode_id WHERE a.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "min_sks_lulus",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5dac8769ec9017874f0611fbbef7ce81a0fe03360f581a48405d0702975a0079"
+}

@@ -450,3 +450,35 @@ describe("Berkas: kartu Matching bagi Biro Immersion dan Kaprodi", () => {
     expect(screen.queryByRole("button", { name: "Buat amandemen" })).toBeNull();
   });
 });
+
+describe("syarat 80 SKS dan tenggat revisi", () => {
+  const PESAN = "SKS lulus Anda 74 dari minimal 80. Anda bisa mendaftar setelah nilai semester ini masuk SIAKAD.";
+  const SKS_KURANG = { kunci: "sks_lulus_minimum", label: "SKS lulus minimum", lolos: false, nilai_dibaca: "74", nilai_syarat: "80", keterangan: PESAN };
+
+  it("SKS kurang: Ajukan nonaktif dengan pesan server, formulir tetap bisa diisi", async () => {
+    pasangServer(
+      dasar(SAYA_MAHASISWA, {
+        "GET /api/pendaftaran/saya": () => Response.json({ ...PENDAFTARAN_SAYA, berkas_id: "b1" }),
+        "GET /api/berkas/b1": () => Response.json(berkas({}, { eligibilitas: [LOLOS[0], SKS_KURANG], dokumen_wajib: [ADA("cv"), ADA("portofolio")] })),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas");
+    expect((await screen.findAllByText(PESAN)).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Ajukan/ })).toBeDisabled();
+    expect(screen.getByLabelText("Motivasi")).toBeEnabled();
+    // Tidak ada isian atau tombol untuk mengubah atau mengabaikan SKS.
+    expect(screen.queryByRole("textbox", { name: /SKS/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /abaikan|dispensasi/i })).not.toBeInTheDocument();
+  });
+
+  it("berkas yang dikembalikan menampilkan batas ajukan ulang dari server", async () => {
+    pasangServer(
+      dasar(SAYA_MAHASISWA, {
+        "GET /api/pendaftaran/saya": () => Response.json({ ...PENDAFTARAN_SAYA, berkas_id: "b1" }),
+        "GET /api/berkas/b1": () => Response.json(berkas({}, { alasan_pengembalian: "CV belum memuat kontak.", tenggat_revisi: "2026-12-04" })),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas");
+    expect(await screen.findByText(/Batas ajukan ulang: 4 Des 2026 pukul 23\.59 WIB/)).toBeInTheDocument();
+  });
+});

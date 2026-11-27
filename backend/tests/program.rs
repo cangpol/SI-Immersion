@@ -631,3 +631,44 @@ async fn salinan_aturan_hanya_dari_skema_sama_dan_periode_lain(pool: PgPool) {
         .unwrap();
     assert_eq!(jumlah, 1);
 }
+
+/// Aturan Skema boleh memperketat, tidak boleh menurunkan batas SKS periode; salinan aturan lama yang lebih rendah
+/// dikosongkan sehingga batas universitas yang berlaku.
+#[sqlx::test]
+async fn aturan_skema_tidak_bisa_menurunkan_batas_sks_periode(pool: PgPool) {
+    let d = dunia(pool).await;
+    let sk = skema(&d.pool, "internship_coop").await;
+    let p1 = periode(&d, "Periode A", "2027-01-11", "2028-01-07").await;
+    let pr = program(&d, p1, sk, None).await;
+    let url = format!("/api/aturan-skema/{}", id(&pr, "aturan_skema_id"));
+    let isi = |sks: Value| json!({ "syarat_eligibilitas": { "sks_lulus_minimum": sks } });
+
+    let r = panggil(&d.pool, "PUT", &url, &d.staf, Some(isi(json!(79)))).await;
+    assert_eq!(r.status, 422, "{:?}", r.json());
+    assert!(r.json()["pesan"]
+        .as_str()
+        .unwrap()
+        .contains("tidak boleh di bawah 80"));
+    for sah in [json!(80), json!(110), Value::Null] {
+        let r = panggil(&d.pool, "PUT", &url, &d.staf, Some(isi(sah))).await;
+        assert_eq!(r.status, 200, "{:?}", r.json());
+    }
+
+    // Data lama yang terlanjur rendah, disalin ke periode berikutnya.
+    sqlx::query(
+        "UPDATE aturan_skema SET syarat_eligibilitas = '{\"sks_lulus_minimum\": 60}' WHERE id = $1",
+    )
+    .bind(id(&pr, "aturan_skema_id"))
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let p2 = periode(&d, "Periode B", "2028-01-10", "2029-01-05").await;
+    let baru = program(&d, p2, sk, Some(id(&pr, "aturan_skema_id"))).await;
+    let syarat: Value =
+        sqlx::query_scalar("SELECT syarat_eligibilitas FROM aturan_skema WHERE id = $1")
+            .bind(id(&baru, "aturan_skema_id"))
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(syarat, json!({}));
+}

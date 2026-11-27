@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.sks_lulus, m.nama, pe.min_sks_lulus\n         FROM berkas_immersion b\n         JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n         JOIN periode pe ON pe.id = b.periode_id\n         WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sks_lulus",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "min_sks_lulus",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bf9f661975ed4c2bf36bef4eea7f882069ee6a756ab8d59553297897391ed46e"
+}

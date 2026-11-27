@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pr.id, pr.periode_id, pe.nama AS periode, sk.nama AS skema,\n                a.syarat_eligibilitas, a.dokumen_wajib\n         FROM program pr\n         JOIN periode pe ON pe.id = pr.periode_id\n         JOIN skema sk ON sk.id = pr.skema_id\n         JOIN aturan_skema a ON a.id = pr.aturan_skema_id\n         WHERE pr.status = 'dibuka'\n         ORDER BY pe.tanggal_buka DESC, sk.nama",
+  "query": "SELECT pr.id, pr.periode_id, pe.nama AS periode, sk.nama AS skema, pe.min_sks_lulus,\n                a.syarat_eligibilitas, a.dokumen_wajib\n         FROM program pr\n         JOIN periode pe ON pe.id = pr.periode_id\n         JOIN skema sk ON sk.id = pr.skema_id\n         JOIN aturan_skema a ON a.id = pr.aturan_skema_id\n         WHERE pr.status = 'dibuka'\n         ORDER BY pe.tanggal_buka DESC, sk.nama",
   "describe": {
     "columns": [
       {
@@ -25,11 +25,16 @@
       },
       {
         "ordinal": 4,
+        "name": "min_sks_lulus",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
         "name": "syarat_eligibilitas",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "dokumen_wajib",
         "type_info": "Jsonb"
       }
@@ -43,8 +48,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "e0d1a0f6ca13da3ccec6b3455726f2fca94818dc09033d4fefe269c732c96f5a"
+  "hash": "022ec2a240c8c088073ddb676df941dcbe4f23f6fe33364c63c64a78641ad637"
 }

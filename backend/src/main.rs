@@ -100,7 +100,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let status = Status::baru(db.clone(), konfig.clone());
 
     if konfig.proses.jalankan_pekerjaan() {
-        // Pekerjaan terjadwal (kedaluwarsa PKS) berjalan sekali saat mulai, lalu tiap jam.
+        // Pekerjaan terjadwal (kedaluwarsa PKS dan revisi pendaftaran) berjalan sekali saat mulai, lalu tiap jam.
         immersion_backend::jobs::jalankan_berkala(db.clone(), Duration::from_secs(3600));
 
         // Impor SIAKAD harian, hanya bila folder CSV dikonfigurasi. Memakai role immersion_sinkron, bukan role aplikasi.

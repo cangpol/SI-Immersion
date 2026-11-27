@@ -37,6 +37,8 @@ pub enum GalatApi {
     UrutanTidakSah(String),
     AksiTidakTersedia(String),
     PrasyaratBelumTerpenuhi(Vec<String>),
+    /// SKS lulus di bawah batas universitas (`periode.min_sks_lulus`). Kodenya huruf besar sesuai spesifikasi.
+    SksBelumCukup(String),
     IsiTerlaluBesar,
     JenisIsiTidakDidukung,
     DataTidakValid(String),
@@ -59,9 +61,10 @@ impl GalatApi {
             Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
             Self::SudahDihapus(_) => StatusCode::GONE,
             Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
-            Self::Konflik(_) | Self::UrutanTidakSah(_) | Self::AksiTidakTersedia(_) => {
-                StatusCode::CONFLICT
-            }
+            Self::Konflik(_)
+            | Self::UrutanTidakSah(_)
+            | Self::AksiTidakTersedia(_)
+            | Self::SksBelumCukup(_) => StatusCode::CONFLICT,
             Self::IsiTerlaluBesar => StatusCode::PAYLOAD_TOO_LARGE,
             Self::JenisIsiTidakDidukung => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::DataTidakValid(_) | Self::PrasyaratBelumTerpenuhi(_) => {
@@ -90,6 +93,7 @@ impl GalatApi {
             Self::Konflik(_) => "konflik",
             Self::UrutanTidakSah(_) => "urutan_tidak_sah",
             Self::AksiTidakTersedia(_) => "aksi_tidak_tersedia",
+            Self::SksBelumCukup(_) => "SKS_BELUM_CUKUP",
             Self::PrasyaratBelumTerpenuhi(_) => "prasyarat_belum_terpenuhi",
             Self::IsiTerlaluBesar => "isi_terlalu_besar",
             Self::JenisIsiTidakDidukung => "jenis_isi_tidak_didukung",
@@ -105,7 +109,8 @@ impl GalatApi {
     pub fn pesan(&self) -> String {
         match self {
             Self::PermintaanTidakValid(p) | Self::Dilarang(p) | Self::TidakDitemukan(p) | Self::SudahDihapus(p) | Self::Konflik(p)
-            | Self::DataTidakValid(p) | Self::UrutanTidakSah(p) | Self::AksiTidakTersedia(p) | Self::LayananLuarGagal(p) => p.clone(),
+            | Self::DataTidakValid(p) | Self::UrutanTidakSah(p) | Self::AksiTidakTersedia(p) | Self::LayananLuarGagal(p)
+            | Self::SksBelumCukup(p) => p.clone(),
             Self::PrasyaratBelumTerpenuhi(daftar) => format!(
                 "Syarat belum terpenuhi: {}. Lengkapi syarat tersebut lalu ajukan kembali.",
                 daftar.join("; ")

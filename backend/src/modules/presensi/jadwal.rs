@@ -111,6 +111,20 @@ pub fn hari_kerja_sesudah(dari: NaiveDate, sampai: NaiveDate) -> i32 {
     jumlah
 }
 
+/// Tanggal hari kerja ke-`n` sesudah `dari` (hari `dari` tidak dihitung). Tenggat "n hari kerja" berakhir pada tanggal
+/// ini pukul 23.59 WIB. Hari libur nasional tidak dikenali.
+pub fn tambah_hari_kerja(dari: NaiveDate, n: i32) -> NaiveDate {
+    let mut sisa = n;
+    let mut hari = dari;
+    while sisa > 0 {
+        hari += Duration::days(1);
+        if hari.weekday().number_from_monday() <= 5 {
+            sisa -= 1;
+        }
+    }
+    hari
+}
+
 /// Apakah hari WIB tersebut hari kerja menurut jadwal.
 pub fn hari_kerja(jadwal: &[SlotJadwal], tanggal: NaiveDate) -> bool {
     let hari = u8::try_from(tanggal.weekday().number_from_monday()).unwrap_or(1);
@@ -206,6 +220,17 @@ mod tes {
         assert_eq!(dari_json(&serde_json::json!([])), None);
         assert_eq!(dari_json(&serde_json::json!({ "hari": 1 })), None);
         assert_eq!(dari_json(&Value::Null), None);
+    }
+
+    #[test]
+    fn tambah_hari_kerja_melompati_akhir_pekan() {
+        let tgl = |h: u32| NaiveDate::from_ymd_opt(2026, 11, h).unwrap();
+        // 2 Nov 2026 Senin; 6 Jumat; 7 Sabtu.
+        assert_eq!(tambah_hari_kerja(tgl(2), 3), tgl(5));
+        assert_eq!(tambah_hari_kerja(tgl(5), 2), tgl(9));
+        assert_eq!(tambah_hari_kerja(tgl(6), 5), tgl(13));
+        assert_eq!(tambah_hari_kerja(tgl(7), 1), tgl(9));
+        assert_eq!(tambah_hari_kerja(tgl(2), 0), tgl(2));
     }
 
     #[test]

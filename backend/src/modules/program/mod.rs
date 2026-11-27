@@ -466,7 +466,7 @@ pub async fn buat_program(
     }
 
     // Isi awal aturan: salinan dari versi sebelumnya, atau kosong.
-    let isi: IsiAturan = match b.salin_dari_aturan_id {
+    let mut isi: IsiAturan = match b.salin_dari_aturan_id {
         None => IsiAturan::default(),
         Some(sumber) => {
             let r = sqlx::query!(
@@ -496,6 +496,21 @@ pub async fn buat_program(
             })?
         }
     };
+    // Aturan lama yang disalin bisa membawa batas SKS di bawah batas periode baru. Aturan lama mungkin sudah terkunci,
+    // jadi angkanya dikosongkan (berlaku batas universitas), bukan ditolak.
+    let min_sks = sqlx::query_scalar!(
+        "SELECT min_sks_lulus FROM periode WHERE id = $1",
+        b.periode_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if isi
+        .syarat_eligibilitas
+        .sks_lulus_minimum
+        .is_some_and(|v| v < min_sks)
+    {
+        isi.syarat_eligibilitas.sks_lulus_minimum = None;
+    }
     let kolom = isi.ke_kolom();
     let aturan_id = sqlx::query_scalar!(
         r#"INSERT INTO aturan_skema (skema_id, periode_id, versi, syarat_eligibilitas, dokumen_wajib, templat_la, jenis_laporan, rubrik)
@@ -689,6 +704,21 @@ pub async fn ubah_aturan(
             "Aturan Skema versi {} sudah dikunci karena Gate Program Readiness telah lolos, sehingga tidak dapat diubah. \
              Untuk mengubah aturannya, buka Program periode berikutnya dengan menyalin aturan ini (versi baru).",
             lama.versi
+        )));
+    }
+    let min_sks = sqlx::query_scalar!(
+        "SELECT pe.min_sks_lulus FROM aturan_skema a JOIN periode pe ON pe.id = a.periode_id WHERE a.id = $1",
+        id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if isi
+        .syarat_eligibilitas
+        .sks_lulus_minimum
+        .is_some_and(|v| v < min_sks)
+    {
+        return Err(GalatApi::DataTidakValid(format!(
+            "Aturan Skema belum sah: SKS lulus minimum tidak boleh di bawah {min_sks}, batas universitas untuk periode ini. Tulis {min_sks} atau lebih, atau kosongkan untuk memakai batas universitas."
         )));
     }
     let k = isi.ke_kolom();

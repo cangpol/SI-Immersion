@@ -10,6 +10,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use utoipa::{IntoParams, ToSchema};
@@ -22,7 +23,7 @@ use crate::{
     },
     error::GalatApi,
     modules::berkas::pembimbing::jumlah_berjalan_tanpa_pembimbing,
-    workflow::{self, AksiTersedia, StatusBerkas},
+    workflow::{self, tenggat::tenggat_pemeriksa, AksiTersedia, StatusBerkas},
 };
 
 pub fn rute() -> Router<Status> {
@@ -55,6 +56,11 @@ pub struct TugasInbox {
     pub tahap: Option<i16>,
     /// Waktu (UTC, ISO 8601) berkas masuk ke status ini; tugas terlama tampil lebih dulu.
     pub status_sejak: String,
+    /// Tanggal terakhir (TTTT-BB-HH) pemeriksa bertindak: 3 hari kerja untuk verifikasi Staf Biro, 2 hari kerja untuk
+    /// validasi Kaprodi. Kosong untuk status tanpa tenggat pemeriksa.
+    pub tenggat: Option<String>,
+    /// Hari ini (WIB) sudah melewati tanggal tenggat. Hanya penanda; tidak ada persetujuan otomatis.
+    pub lewat_tenggat: bool,
     /// Aksi yang boleh Anda lakukan sekarang pada berkas ini.
     pub aksi_tersedia: Vec<AksiTersedia>,
 }
@@ -85,6 +91,8 @@ struct Kandidat {
     status: StatusBerkas,
     tahap: Option<i16>,
     status_sejak: String,
+    tenggat: Option<NaiveDate>,
+    hari_ini: NaiveDate,
     nim: String,
     mahasiswa: String,
     prodi: String,
@@ -154,6 +162,8 @@ pub async fn inbox(
     let baris = sqlx::query!(
         r#"SELECT b.id, b.status AS "status: StatusBerkas", b.tahap AS "tahap?",
                   to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "status_sejak!",
+                  (b.status_sejak AT TIME ZONE 'Asia/Jakarta')::date AS "sejak_wib!",
+                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS "hari_ini!",
                   m.nim, m.nama AS mahasiswa, pr.nama AS prodi,
                   m.pengguna_id AS mahasiswa_pengguna_id, m.prodi_id, pr.fakultas,
                   d.pengguna_id AS "dosen_pengguna_id?",
@@ -183,6 +193,8 @@ pub async fn inbox(
             status: r.status,
             tahap: r.tahap,
             status_sejak: r.status_sejak,
+            tenggat: tenggat_pemeriksa(r.status, r.sejak_wib),
+            hari_ini: r.hari_ini,
             nim: r.nim,
             mahasiswa: r.mahasiswa,
             prodi: r.prodi,
@@ -232,6 +244,8 @@ pub async fn inbox(
             status_label: k.status.label(),
             tahap: k.tahap,
             status_sejak: k.status_sejak,
+            tenggat: k.tenggat.map(|t| t.to_string()),
+            lewat_tenggat: k.tenggat.is_some_and(|t| k.hari_ini > t),
             aksi_tersedia: aksi,
         });
     }

@@ -113,7 +113,7 @@ pub async fn saya(
     .await?;
 
     let program = sqlx::query!(
-        "SELECT pr.id, pr.periode_id, pe.nama AS periode, sk.nama AS skema,
+        "SELECT pr.id, pr.periode_id, pe.nama AS periode, sk.nama AS skema, pe.min_sks_lulus,
                 a.syarat_eligibilitas, a.dokumen_wajib
          FROM program pr
          JOIN periode pe ON pe.id = pr.periode_id
@@ -152,14 +152,22 @@ pub async fn saya(
         berkas_id,
         program_tersedia: program
             .into_iter()
-            .map(|p| ProgramPendaftaran {
-                id: p.id,
-                periode_id: p.periode_id,
-                periode: p.periode,
-                skema: p.skema,
-                syarat_eligibilitas: serde_json::from_value(p.syarat_eligibilitas)
-                    .unwrap_or_default(),
-                dokumen_wajib: serde_json::from_value(p.dokumen_wajib).unwrap_or_default(),
+            .map(|p| {
+                let mut syarat: SyaratEligibilitas =
+                    serde_json::from_value(p.syarat_eligibilitas).unwrap_or_default();
+                syarat.sks_lulus_minimum = Some(
+                    syarat
+                        .sks_lulus_minimum
+                        .map_or(p.min_sks_lulus, |s| s.max(p.min_sks_lulus)),
+                );
+                ProgramPendaftaran {
+                    id: p.id,
+                    periode_id: p.periode_id,
+                    periode: p.periode,
+                    skema: p.skema,
+                    syarat_eligibilitas: syarat,
+                    dokumen_wajib: serde_json::from_value(p.dokumen_wajib).unwrap_or_default(),
+                }
             })
             .collect(),
     }))

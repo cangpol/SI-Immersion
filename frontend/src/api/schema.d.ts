@@ -3383,6 +3383,11 @@ export interface components {
             eligibilitas_langsung: boolean;
             isian: components["schemas"]["IsianBerkas"];
             skema?: string | null;
+            /**
+             * @description Tanggal terakhir (TTTT-BB-HH, sampai 23.59 WIB) mengajukan ulang berkas yang dikembalikan. Lewat tanggal ini,
+             *     atau bila pendaftaran program ditutup lebih dulu, berkas menjadi Kedaluwarsa.
+             */
+            tenggat_revisi?: string | null;
         };
         DetailPenilaian: {
             /** Format: uuid */
@@ -4936,6 +4941,8 @@ export interface components {
             aksi_tersedia: components["schemas"]["AksiTersedia"][];
             /** Format: uuid */
             berkas_id: string;
+            /** @description Hari ini (WIB) sudah melewati tanggal tenggat. Hanya penanda; tidak ada persetujuan otomatis. */
+            lewat_tenggat: boolean;
             mahasiswa: string;
             nim: string;
             prodi: string;
@@ -4948,6 +4955,11 @@ export interface components {
              * @description Tahap 3 sampai 8; kosong pada status akhir.
              */
             tahap?: number | null;
+            /**
+             * @description Tanggal terakhir (TTTT-BB-HH) pemeriksa bertindak: 3 hari kerja untuk verifikasi Staf Biro, 2 hari kerja untuk
+             *     validasi Kaprodi. Kosong untuk status tanpa tenggat pemeriksa.
+             */
+            tenggat?: string | null;
         };
         TugasPemeriksa: {
             /** Format: uuid */

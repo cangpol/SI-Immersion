@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 use crate::{
     auth::{ObjekBerkas, Pengguna, Peran},
     error::GalatApi,
-    workflow::{prasyarat, StatusBerkas},
+    workflow::{prasyarat, tenggat, StatusBerkas},
 };
 
 pub const MAKS_MINAT: usize = 500;
@@ -74,6 +74,9 @@ pub struct DetailPendaftaran {
     pub boleh_ubah: bool,
     /// Alasan pengembalian terakhir bila berkas kembali ke draf untuk revisi.
     pub alasan_pengembalian: Option<String>,
+    /// Tanggal terakhir (TTTT-BB-HH, sampai 23.59 WIB) mengajukan ulang berkas yang dikembalikan. Lewat tanggal ini,
+    /// atau bila pendaftaran program ditutup lebih dulu, berkas menjadi Kedaluwarsa.
+    pub tenggat_revisi: Option<String>,
 }
 
 pub fn label_syarat(kunci: &str) -> String {
@@ -178,10 +181,27 @@ pub async fn muat(
         None => (None, Vec::new()),
     };
 
+    let pemilik = objek.mahasiswa_pengguna_id == Some(pengguna.id)
+        && pengguna.peran.iter().any(|p| p.peran == Peran::Mahasiswa);
+
     let langsung = status == StatusBerkas::Draf && program_id.is_some();
     let (eligibilitas, dicek_pada) = if let (true, Some(p)) = (langsung, program_id) {
         let mut sambungan = db.acquire().await?;
-        let hasil = prasyarat::hitung_syarat(&mut sambungan, mahasiswa_id, p).await?;
+        let mut hasil = prasyarat::hitung_syarat(&mut sambungan, mahasiswa_id, p).await?;
+        if pemilik {
+            // Pemilik mendapat pesan yang menjelaskan posisinya; peninjau dan paket gate memakai kalimat netral.
+            let minimum = sqlx::query_scalar!(
+                "SELECT pe.min_sks_lulus FROM program pr JOIN periode pe ON pe.id = pr.periode_id WHERE pr.id = $1",
+                p
+            )
+            .fetch_one(&mut *sambungan)
+            .await?;
+            if i32::from(m.sks_lulus) < minimum {
+                for h in hasil.iter_mut().filter(|h| h.kunci == "sks_lulus_minimum") {
+                    h.pesan = Some(prasyarat::pesan_sks_pemilik(m.sks_lulus, minimum));
+                }
+            }
+        }
         let dto = hasil
             .into_iter()
             .map(|h| HasilSyaratDto {
@@ -218,22 +238,23 @@ pub async fn muat(
         (dto, waktu)
     };
 
-    let alasan_pengembalian = if status == StatusBerkas::Draf {
+    let pengembalian = if status == StatusBerkas::Draf {
         sqlx::query!(
-            "SELECT aksi, alasan FROM riwayat_status
-             WHERE entitas = 'berkas_immersion' AND entitas_id = $1 ORDER BY id DESC LIMIT 1",
+            r#"SELECT aksi, alasan, (waktu AT TIME ZONE 'Asia/Jakarta')::date AS "tanggal!" FROM riwayat_status
+             WHERE entitas = 'berkas_immersion' AND entitas_id = $1 ORDER BY id DESC LIMIT 1"#,
             berkas_id
         )
         .fetch_optional(db)
         .await?
         .filter(|r| r.aksi == "kembalikan")
-        .and_then(|r| r.alasan)
     } else {
         None
     };
+    let tenggat_revisi = pengembalian
+        .as_ref()
+        .map(|r| tenggat::tenggat_revisi(r.tanggal).to_string());
+    let alasan_pengembalian = pengembalian.and_then(|r| r.alasan);
 
-    let pemilik = objek.mahasiswa_pengguna_id == Some(pengguna.id)
-        && pengguna.peran.iter().any(|p| p.peran == Peran::Mahasiswa);
     Ok(Some(DetailPendaftaran {
         skema,
         akademik: DataAkademik {
@@ -250,5 +271,6 @@ pub async fn muat(
         eligibilitas_dicek_pada: dicek_pada,
         boleh_ubah: pemilik && status == StatusBerkas::Draf,
         alasan_pengembalian,
+        tenggat_revisi,
     }))
 }

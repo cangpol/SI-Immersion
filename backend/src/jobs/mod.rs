@@ -3,6 +3,7 @@
 
 pub mod keuangan;
 pub mod notifikasi;
+pub mod pendaftaran;
 pub mod pengingat;
 pub mod presensi;
 pub mod siakad;
@@ -129,6 +130,11 @@ pub fn jalankan_berkala(db: PgPool, jeda: Duration) {
                 }
                 Ok(_) => {}
                 Err(e) => tracing::error!(error = %e, "job kedaluwarsa PKS gagal"),
+            }
+            match pendaftaran::kedaluwarsakan_revisi(&db).await {
+                Ok(0) => {}
+                Ok(berkas) => tracing::info!(berkas, "job kedaluwarsa revisi pendaftaran"),
+                Err(e) => tracing::error!(error = %e, "job kedaluwarsa revisi pendaftaran gagal"),
             }
         }
     });

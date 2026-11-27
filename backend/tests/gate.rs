@@ -2076,3 +2076,29 @@ async fn menu_gate_hanya_untuk_peran_yang_terlibat_di_gate(pool: PgPool) {
         assert_eq!(ada, harus, "menu gate untuk {nama}");
     }
 }
+
+/// Syarat dasar 80 SKS dicek ulang saat paket Gate Eligibility disusun, walau Aturan Skema tidak menyebut SKS.
+#[sqlx::test]
+async fn paket_eligibility_tidak_memuat_berkas_yang_sks_lulusnya_di_bawah_batas(pool: PgPool) {
+    let d = dunia(pool).await;
+    let layak = berkas(&d, "cukup", d.prodi_f1, "eligible").await;
+    berkas(&d, "kurang", d.prodi_f1, "eligible").await;
+    sqlx::query("UPDATE mahasiswa_siakad SET sks_lulus = 80 WHERE nim = 'cukup'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE mahasiswa_siakad SET sks_lulus = 79 WHERE nim = 'kurang'")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+
+    let r = susun(&d, &d.staf, "eligibility", false).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let j = r.json();
+    assert_eq!(id_berkas_paket(&j), urut(&[layak]));
+    assert!(
+        j.to_string()
+            .contains("SKS lulus 79 kurang dari minimum 80"),
+        "{j}"
+    );
+}

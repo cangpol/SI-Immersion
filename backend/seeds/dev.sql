@@ -22,7 +22,8 @@ SELECT id, 'PKS/CONTOH/' || row_number() OVER (ORDER BY nama), 'Program Immersio
        DATE '2026-01-01', DATE '2030-12-31', 'berlaku'
 FROM mitra;
 
--- Satu akun per peran (16) + 4 akun mahasiswa tambahan = 20 akun.
+-- Satu akun per peran (16) + 6 akun mahasiswa tambahan = 22 akun. mhs22 dan mhs23 menguji syarat 80 SKS lulus
+-- (nomor 6 sampai 21 dipakai seed e2e_m5.sql dan dev_dummy.sql).
 INSERT INTO pengguna (tipe, nama, email, sso_subjek, email_terverifikasi_pada) VALUES
     ('kampus', 'Dosen Pembimbing Contoh',     'dosen@contoh.upitra.test',        'sso-dosen',        now()),
     ('kampus', 'Kaprodi TI Contoh',           'kaprodi@contoh.upitra.test',      'sso-kaprodi',      now()),
@@ -43,7 +44,9 @@ INSERT INTO pengguna (tipe, nama, email, sso_subjek, email_terverifikasi_pada) V
     ('kampus', 'Mahasiswa Contoh 2',          'mhs2@contoh.upitra.test',         'sso-mhs2',         now()),
     ('kampus', 'Mahasiswa Contoh 3',          'mhs3@contoh.upitra.test',         'sso-mhs3',         now()),
     ('kampus', 'Mahasiswa Contoh 4',          'mhs4@contoh.upitra.test',         'sso-mhs4',         now()),
-    ('kampus', 'Mahasiswa Contoh 5',          'mhs5@contoh.upitra.test',         'sso-mhs5',         now());
+    ('kampus', 'Mahasiswa Contoh 5',          'mhs5@contoh.upitra.test',         'sso-mhs5',         now()),
+    ('kampus', 'Mahasiswa Contoh 22',         'mhs22@contoh.upitra.test',        'sso-mhs22',        now()),
+    ('kampus', 'Mahasiswa Contoh 23',         'mhs23@contoh.upitra.test',        'sso-mhs23',        now());
 
 -- Peran + cakupan
 INSERT INTO peran_pengguna (pengguna_id, peran, prodi_id, fakultas, mitra_id)
@@ -71,7 +74,9 @@ FROM (VALUES
     ('mhs2@contoh.upitra.test',          'mahasiswa',             NULL),
     ('mhs3@contoh.upitra.test',          'mahasiswa',             NULL),
     ('mhs4@contoh.upitra.test',          'mahasiswa',             NULL),
-    ('mhs5@contoh.upitra.test',          'mahasiswa',             NULL)
+    ('mhs5@contoh.upitra.test',          'mahasiswa',             NULL),
+    ('mhs22@contoh.upitra.test',         'mahasiswa',             NULL),
+    ('mhs23@contoh.upitra.test',         'mahasiswa',             NULL)
 ) AS v(email, peran, cakupan)
 JOIN pengguna p ON p.email = v.email;
 
@@ -79,7 +84,8 @@ INSERT INTO dosen (nidn, nama, prodi_id, pengguna_id)
 SELECT '0000000001', 'Dosen Pembimbing Contoh', (SELECT id FROM prodi WHERE kode = 'TI'), id
 FROM pengguna WHERE email = 'dosen@contoh.upitra.test';
 
--- Cermin SIAKAD: 5 mahasiswa (3 TI, 2 MJ), terhubung ke akun mahasiswa.
+-- Cermin SIAKAD: 7 mahasiswa (5 TI, 2 MJ), terhubung ke akun mahasiswa. mhs22: 79 SKS (kurang satu dari syarat);
+-- mhs23: tepat 80 SKS.
 INSERT INTO mahasiswa_siakad (nim, nama, prodi_id, semester, ipk, sks_lulus, status_aktif, pengguna_id)
 SELECT v.nim, p.nama, pr.id, v.semester, v.ipk, v.sks_lulus, true, p.id
 FROM (VALUES
@@ -87,7 +93,9 @@ FROM (VALUES
     ('MHS-C-0002', 'mhs2@contoh.upitra.test', 'TI', 5, 3.40, 88),
     ('MHS-C-0003', 'mhs3@contoh.upitra.test', 'TI', 5, 2.95, 84),
     ('MHS-C-0004', 'mhs4@contoh.upitra.test', 'MJ', 5, 3.60, 92),
-    ('MHS-C-0005', 'mhs5@contoh.upitra.test', 'MJ', 5, 3.10, 86)
+    ('MHS-C-0005', 'mhs5@contoh.upitra.test', 'MJ', 5, 3.10, 86),
+    ('MHS-C-0022', 'mhs22@contoh.upitra.test', 'TI', 5, 3.50, 79),
+    ('MHS-C-0023', 'mhs23@contoh.upitra.test', 'TI', 5, 3.50, 80)
 ) AS v(nim, email, kode_prodi, semester, ipk, sks_lulus)
 JOIN pengguna p ON p.email = v.email
 JOIN prodi pr ON pr.kode = v.kode_prodi;
