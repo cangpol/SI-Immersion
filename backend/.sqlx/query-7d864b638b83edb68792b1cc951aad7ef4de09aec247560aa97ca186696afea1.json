@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, EXISTS (SELECT 1 FROM peran_pengguna pp\n             WHERE pp.pengguna_id = p.id AND pp.peran = 'mentor_mitra' AND pp.mitra_id = $2) AS \"sudah_mentor!\"\n           FROM pengguna p WHERE lower(p.email) = lower($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "sudah_mentor!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "7d864b638b83edb68792b1cc951aad7ef4de09aec247560aa97ca186696afea1"
+}

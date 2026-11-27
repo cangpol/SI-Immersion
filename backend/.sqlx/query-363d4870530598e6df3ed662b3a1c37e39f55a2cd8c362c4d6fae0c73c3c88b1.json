@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO peran_pengguna (pengguna_id, peran, mitra_id) VALUES ($1, 'mentor_mitra', $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "363d4870530598e6df3ed662b3a1c37e39f55a2cd8c362c4d6fae0c73c3c88b1"
+}

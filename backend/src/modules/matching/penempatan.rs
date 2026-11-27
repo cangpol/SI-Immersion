@@ -324,6 +324,20 @@ pub async fn tetapkan(
             "Lowongan ini sudah ditutup atau ditarik. Cari kandidat di lowongan lain.".into(),
         ));
     }
+    // Tanpa Mentor, logbook dan laporan mahasiswa tidak akan pernah bisa dikonfirmasi.
+    let mentor_siap = sqlx::query_scalar!(
+        r#"SELECT mentor_aktif($1, $2) AS "siap!""#,
+        lowongan.mentor_id,
+        lowongan.mitra_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !mentor_siap {
+        return Err(GalatApi::Konflik(format!(
+            "Lowongan \"{}\" belum punya Mentor aktif. Minta PIC mitra menautkan Mentor di detail lowongan itu, lalu tetapkan penempatan lagi.",
+            lowongan.judul
+        )));
+    }
     let terisi = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM penempatan WHERE lowongan_id = $1 AND status = 'aktif'"#,
         kandidat.lowongan_id

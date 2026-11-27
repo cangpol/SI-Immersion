@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.nama FROM pengguna p\n           JOIN peran_pengguna pp ON pp.pengguna_id = p.id AND pp.peran = 'mentor_mitra' AND pp.mitra_id = $2\n           WHERE p.id = $1 AND mentor_aktif($1, $2)\n           FOR SHARE OF pp",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nama",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "80fde8ead23580d24486476d0b96a67d9da11069b0b113353698c8dcad8695df"
+}

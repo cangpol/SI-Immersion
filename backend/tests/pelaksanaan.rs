@@ -3996,3 +3996,113 @@ async fn antrean_logbook_dan_laporan_ikut_pindah_saat_pembimbing_diganti(pool: P
     );
     assert_eq!(antrean(&d, &dosen_baru).await.json()["total"], 0);
 }
+
+/// Mentor diganti lewat aksi PIC (bukan SQL): logbook, laporan, absen di luar titik, dan izin yang menunggu pindah ke
+/// Mentor baru; Mentor lama kehilangan akses; umur tugas tidak direset.
+#[sqlx::test]
+async fn semua_antrean_mentor_ikut_pindah_saat_pic_mengganti_mentor(pool: PgPool) {
+    let d = dunia(pool).await;
+    let (logbook, m) = diajukan(&d).await;
+    laporan_diunggah(&d).await;
+    let absen = sisip_presensi(&d, 1, "masuk", "di_luar_titik")
+        .await
+        .unwrap();
+    let pen = penempatan_aktif(&d).await;
+    sqlx::query(
+        "INSERT INTO izin_presensi (berkas_id, penempatan_id, jenis, tanggal, keterangan, kunci_bukti, diajukan_oleh)
+         SELECT $1, $2, 'sakit', current_date, 'Demam', 'izin/acak', id FROM pengguna WHERE email = 'mhs@uji.test'",
+    )
+    .bind(d.berkas)
+    .bind(pen)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE logbook SET status_sejak = now() - interval '9 days' WHERE id = $1::text::uuid",
+    )
+    .bind(&logbook)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let jenis = |v: &Value| {
+        let mut j: Vec<String> = v["tugas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["jenis"].as_str().unwrap().to_string())
+            .collect();
+        j.sort();
+        j
+    };
+    let semua = ["izin", "laporan", "logbook", "presensi"];
+    assert_eq!(jenis(&antrean(&d, &d.mentor).await.json()), semua);
+
+    let mitra_a = mitra_penempatan(&d).await;
+    let (baru, mentor_baru) = pengguna_dengan_sesi(
+        &d.pool,
+        "mentor.baru@uji.test",
+        "mitra",
+        &[("mentor_mitra", None, Some(mitra_a))],
+    )
+    .await;
+    assert_eq!(antrean(&d, &mentor_baru).await.json()["total"], 0);
+    let r = panggil(
+        &d.pool,
+        "POST",
+        "/api/penempatan/mentor",
+        &d.pic,
+        Some(json!({ "aksi": "ganti_mentor", "penempatan_ids": [pen], "mentor_id": baru, "alasan": "Rotasi tim" })),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.json());
+
+    assert_eq!(antrean(&d, &d.mentor).await.json()["total"], 0);
+    let a = antrean(&d, &mentor_baru).await.json();
+    assert_eq!(jenis(&a), semua);
+    let tugas_logbook = a["tugas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["jenis"] == "logbook")
+        .unwrap();
+    assert_eq!(tugas_logbook["umur_hari"], 9);
+    let pesan: String = sqlx::query_scalar(
+        "SELECT pesan FROM antrean_notifikasi WHERE jenis = 'mentor_ditunjuk' AND penerima_pengguna_id = $1",
+    )
+    .bind(baru)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert!(pesan.contains("4 tugas menunggu"), "{pesan}");
+
+    // Mentor lama tidak berwenang atas apa pun; Mentor baru bisa bertindak.
+    assert_eq!(
+        aksi(&d, &d.mentor, &logbook, "konfirmasi").await.status,
+        403
+    );
+    assert_eq!(lihat(&d, &d.mentor, &m).await.status, 403);
+    let putus = |sesi: &Sesi| {
+        let sesi = Sesi {
+            token: sesi.token.clone(),
+            csrf: sesi.csrf.clone(),
+        };
+        let pool = d.pool.clone();
+        async move {
+            panggil(
+                &pool,
+                "POST",
+                &format!("/api/presensi/{absen}/aksi"),
+                &sesi,
+                Some(json!({ "aksi": "konfirmasi" })),
+            )
+            .await
+        }
+    };
+    assert_eq!(putus(&d.mentor).await.status, 403);
+    let r = putus(&mentor_baru).await;
+    assert_eq!(r.status, 200, "{}", r.json());
+    assert_eq!(
+        aksi(&d, &mentor_baru, &logbook, "konfirmasi").await.status,
+        200
+    );
+}

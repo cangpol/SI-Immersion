@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE peran_pengguna SET berlaku_sampai = NULL WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c56d279bab3b427eeee1dc2835dc0caec3f54cdd477e080316126ae7105b7533"
+}

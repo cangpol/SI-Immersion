@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BriefcaseBusiness, Building2, Copy, UserPlus } from "lucide-react";
+import { BriefcaseBusiness, Building2, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { klien } from "../../api/klien";
+import { useMitraPic } from "../../api/lowongan";
 import { useAdalahBks, useDaftarMitra, useLihatPeringatanPks } from "../../api/mitra";
 import type { components } from "../../api/schema";
 import { Button, kelasButton } from "../../components/ui/Button";
@@ -14,50 +15,14 @@ import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { Tabel, type Kolom } from "../../components/ui/Tabel";
 import { useToast } from "../../components/ui/Toast";
-import * as Dialog from "@radix-ui/react-dialog";
 import { formatTanggal } from "../../lib/format";
 import { pastikan, pesanGalat } from "../../lib/galat";
+import { DialogSandi } from "./DialogSandi";
 import { JENIS_MITRA, LencanaMitra } from "./lencana";
 import { PksAkanBerakhir } from "./PksAkanBerakhir";
 
 type Ringkasan = components["schemas"]["RingkasanMitra"];
 type JenisMitra = components["schemas"]["JenisMitra"];
-
-/** Kata sandi sementara hanya tampil sekali, tidak disimpan di server maupun di peramban. */
-function DialogSandi({ email, sandi, onTutup }: { email: string; sandi: string; onTutup: () => void }) {
-  const { tampilkan } = useToast();
-  const salin = async () => {
-    try {
-      await navigator.clipboard.writeText(sandi);
-      tampilkan({ judul: "Kata sandi disalin" });
-    } catch {
-      tampilkan({ jenis: "galat", judul: "Tidak dapat menyalin", pesan: "Salin kata sandi secara manual dari kotak di atas." });
-    }
-  };
-  return (
-    <Dialog.Root open onOpenChange={(buka) => !buka && onTutup()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-navy/50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-kartu border border-border bg-card p-5 shadow-xl sm:p-6">
-          <Dialog.Title className="font-judul text-lg font-bold text-text">Mitra diundang</Dialog.Title>
-          <Dialog.Description className="mt-1.5 text-sm text-text-muted">
-            Serahkan kata sandi sementara ini kepada PIC ({email}) lewat jalur yang aman. Kata sandi hanya tampil sekali ini dan tidak dapat dilihat lagi.
-          </Dialog.Description>
-          <p className="mt-4 select-all break-all rounded-lg border border-border bg-surface px-3 py-3 text-center font-mono text-lg font-bold tracking-wide" aria-label="Kata sandi sementara">
-            {sandi}
-          </p>
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button varian="outline" onClick={() => void salin()}>
-              <Copy className="size-4" aria-hidden="true" />
-              Salin
-            </Button>
-            <Button onClick={onTutup}>Sudah saya catat</Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
 
 function DialogUndang({ onTutup, onSelesai }: { onTutup: () => void; onSelesai: (email: string, sandi: string) => void }) {
   const klienKueri = useQueryClient();
@@ -115,6 +80,7 @@ function DialogUndang({ onTutup, onSelesai }: { onTutup: () => void; onSelesai: 
 export function HalamanMitra() {
   const bks = useAdalahBks();
   const peringatan = useLihatPeringatanPks();
+  const pic = !!useMitraPic();
   const { tampilkan } = useToast();
   const [halaman, setHalaman] = useState(1);
   const [cari, setCari] = useState("");
@@ -148,10 +114,18 @@ export function HalamanMitra() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-navy">Mitra dan PKS</h1>
-        <Link to="/modul/mitra/lowongan" className={kelasButton("outline")}>
-          <BriefcaseBusiness className="size-4" aria-hidden="true" />
-          Lowongan
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {pic && (
+            <Link to="/modul/mitra/tim-mentor" className={kelasButton("outline")}>
+              <Users className="size-4" aria-hidden="true" />
+              Tim Mentor
+            </Link>
+          )}
+          <Link to="/modul/mitra/lowongan" className={kelasButton("outline")}>
+            <BriefcaseBusiness className="size-4" aria-hidden="true" />
+            Lowongan
+          </Link>
+        </div>
       </div>
       {peringatan && <PksAkanBerakhir />}
       <Card aria-labelledby="judul-mitra">
@@ -202,7 +176,14 @@ export function HalamanMitra() {
           }}
         />
       )}
-      {sandi && <DialogSandi email={sandi.email} sandi={sandi.sandi} onTutup={() => setSandi(null)} />}
+      {sandi && (
+        <DialogSandi
+          judul="Mitra diundang"
+          deskripsi={`Serahkan kata sandi sementara ini kepada PIC (${sandi.email}) lewat jalur yang aman. Kata sandi hanya tampil sekali ini dan tidak dapat dilihat lagi.`}
+          sandi={sandi.sandi}
+          onTutup={() => setSandi(null)}
+        />
+      )}
     </div>
   );
 }

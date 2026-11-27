@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT CASE WHEN aksi = 'kembalikan' THEN alasan END FROM riwayat_status\n             WHERE entitas = 'lowongan' AND entitas_id = $1 AND aksi NOT IN ('tautkan_mentor', 'lepas_mentor')\n             ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "case",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "01ddf1705659ddf602d46192c4664705aafc1d8d42aae2b49002f0fef04644ee"
+}

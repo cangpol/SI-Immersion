@@ -84,6 +84,15 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Peta di frontend memakai Leaflet dengan ubin OpenStreetMap (`tile.openstreetmap.org`, permintaan ke pihak ketiga):
   CSP/Caddy produksi perlu mengizinkannya, atau ganti penyedia ubin. Koordinat selalu bisa diketik tanpa peta.
 
+### Tim Mentor (PIC Mitra)
+
+- Layar `/modul/mitra/tim-mentor` dan kartu "Mentor lowongan" di detail lowongan; semuanya hanya untuk PIC mitra itu (403 bagi peran lain dan PIC mitra lain). PIC tidak melihat NIM atau data akademik.
+- **Undangan** (`POST /api/mitra/{id}/mentor`) sama dengan undangan PIC: kata sandi sementara tampil sekali, Argon2id, masuk dengan OTP email. Memakai email akun sendiri menambahkan peran Mentor ke akun PIC. **Belum ada fitur ganti atau reset kata sandi**, jadi PIC mengetahui kata sandi awal Mentor; pelindungnya OTP ke email Mentor. Selesaikan ini sebelum dipakai mitra sungguhan.
+- **Aksi** (`workflow/mentor.rs`, tercatat di `riwayat_status` dan `jejak_audit`): `tautkan_mentor` (`POST /api/lowongan/{id}/mentor`, status apa pun, alasan wajib bila mengganti); `tunjuk_mentor` dan `ganti_mentor` (alasan wajib) pada 1 sampai 50 penempatan aktif dalam satu transaksi (`POST /api/penempatan/mentor`); `nonaktifkan_mentor` (alasan wajib) dan `aktifkan_mentor` (`POST /api/mitra/{id}/mentor/{mentor_id}/aksi`).
+- **Nonaktif** berlaku seketika: peran Mentor berakhir dan tautan lowongan dilepas; bila akunnya tidak punya peran lain, akun dimatikan dan sesi serta OTP-nya dibatalkan. Penempatannya tidak diubah, ditandai "perlu Mentor baru" di Tim Mentor dan di Inbox PIC. Aktif kembali memberi kata sandi sementara baru bila akunnya sempat dimatikan.
+- "Mentor aktif" didefinisikan sekali di fungsi basis data `mentor_aktif(orang, mitra)`. **Penetapan penempatan ditolak 409** bila lowongannya belum punya Mentor aktif.
+- Antrean logbook, laporan, absen, izin, dan progress report diturunkan dari `penempatan.mentor_id`, jadi ikut pindah saat diganti; umur tugas tidak direset, dan Mentor baru juga menerima progress report bulan lalu yang belum diisi. Learning Agreement yang sudah dibuat tidak diamandemen otomatis.
+
 ## Impor SIAKAD (M4)
 
 - Data akademik (IPK, SKS lulus, semester, status aktif) hanya masuk lewat impor ke `mahasiswa_siakad`; tidak ada formulir yang memintanya dari pengguna.

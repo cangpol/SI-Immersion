@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT mentor_aktif($1, $2) AS \"siap!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "siap!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "580bb18f6aa74b4e6c5a1140504b3837298a3c2b9d12cbadf352cba92d469cbe"
+}

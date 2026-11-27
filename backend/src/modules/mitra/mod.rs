@@ -5,6 +5,7 @@
 //! - Perpindahan status hanya lewat `transisi.rs`; Nonaktif dan Kedaluwarsa dijalankan sistem (`jobs`).
 
 pub mod lowongan;
+pub mod mentor;
 pub mod pks;
 pub mod transisi;
 
@@ -46,6 +47,16 @@ pub fn rute() -> Router<Status> {
         .route("/api/mitra/{id}/profil", put(isi_profil))
         .route("/api/mitra/{id}/aksi", post(jalankan_aksi))
         .route("/api/mitra/{id}/pks", post(pks::buat))
+        .route(
+            "/api/mitra/{id}/mentor",
+            get(mentor::tim).post(mentor::undang),
+        )
+        .route(
+            "/api/mitra/{id}/mentor/{mentor_id}/aksi",
+            post(mentor::aksi_akun),
+        )
+        .route("/api/lowongan/{id}/mentor", post(mentor::tautkan))
+        .route("/api/penempatan/mentor", post(mentor::penempatan))
         .route("/api/mitra/{id}/lowongan", post(lowongan::buat))
         .route("/api/lowongan", get(lowongan::daftar))
         .route(

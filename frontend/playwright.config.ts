@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
-import { EKSPOR_DIR } from "./e2e/konstanta";
+import { EKSPOR_DIR, LOG_API } from "./e2e/konstanta";
 
 // Tes ujung ke ujung memakai backend dan frontend KHUSUS di port berbeda dari pengembangan (8081 dan 5174) dengan
 // database `immersion_e2e` yang disiapkan `npm run e2e:siapkan`. Sesi pengembangan Anda tidak terganggu.
@@ -53,7 +53,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "cargo run --quiet",
+      // Keluaran ke berkas (lihat LOG_API). Bila backend gagal menyala, galatnya ada di berkas itu.
+      command: `cargo run --quiet > "${LOG_API}" 2>&1`,
       cwd: "../backend",
       url: `http://127.0.0.1:${PORT_API}/api/health`,
       timeout: 300_000,

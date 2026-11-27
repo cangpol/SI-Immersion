@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.mitra_id FROM penempatan pe JOIN lowongan l ON l.id = pe.lowongan_id WHERE pe.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mitra_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ea4ca4b00b19d9d8542634554562d157d6ba02ad59721972b5d1f7c187031a98"
+}

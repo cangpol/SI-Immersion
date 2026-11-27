@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.nama, p.email, p.jabatan, mentor_aktif(p.id, $1) AS \"aktif!\",\n                  (SELECT count(*) FROM penempatan pe\n                     JOIN lowongan l ON l.id = pe.lowongan_id\n                     JOIN berkas_immersion b ON b.id = pe.berkas_id\n                    WHERE pe.mentor_id = p.id AND l.mitra_id = $1 AND pe.status = 'aktif'\n                      AND b.status::text = ANY($2)) AS \"mahasiswa!\",\n                  (SELECT count(*) FROM lowongan l WHERE l.mentor_id = p.id AND l.mitra_id = $1) AS \"lowongan!\",\n                  (SELECT COALESCE(sum(\n                            (SELECT count(*) FROM logbook x WHERE x.berkas_id = pe.berkas_id AND x.status = 'diajukan')\n                          + (SELECT count(*) FROM laporan x WHERE x.berkas_id = pe.berkas_id AND x.status = 'diunggah')\n                          + (SELECT count(*) FROM presensi x WHERE x.berkas_id = pe.berkas_id AND x.konfirmasi = 'menunggu')\n                          + (SELECT count(*) FROM izin_presensi x WHERE x.berkas_id = pe.berkas_id AND x.status = 'diajukan')\n                          ), 0)::bigint\n                     FROM penempatan pe JOIN lowongan l ON l.id = pe.lowongan_id\n                    WHERE pe.mentor_id = p.id AND l.mitra_id = $1 AND pe.status = 'aktif') AS \"menunggu!\"\n           FROM peran_pengguna pp\n           JOIN pengguna p ON p.id = pp.pengguna_id\n           WHERE pp.peran = 'mentor_mitra' AND pp.mitra_id = $1\n           ORDER BY mentor_aktif(p.id, $1) DESC, p.nama, p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "jabatan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "aktif!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "mahasiswa!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "lowongan!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "menunggu!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "015c7e01a819520f9f4c99d8a0de77a3bafddbe24083d1df24cd79ad3c92dc02"
+}

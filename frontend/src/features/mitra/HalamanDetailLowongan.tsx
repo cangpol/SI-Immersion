@@ -17,6 +17,7 @@ import { Lencana } from "../../components/ui/Lencana";
 import { useToast } from "../../components/ui/Toast";
 import { pastikan, pesanGalat } from "../../lib/galat";
 import { JadwalKerja, ringkasJadwal } from "./JadwalKerja";
+import { KartuMentorLowongan } from "./KartuMentorLowongan";
 import { LencanaLowongan, labelAksiLowongan } from "./lencana";
 
 const PetaTitik = lazy(() => import("./PetaTitik"));
@@ -335,6 +336,8 @@ export function HalamanDetailLowongan() {
         <CardHeader id="judul-isi-lowongan" judul="Isi lowongan" deskripsi={l.boleh_ubah ? "Dapat diubah selama berstatus Draf." : undefined} />
         <CardBody>{l.boleh_ubah ? <FormIsi key={`${l.id}-${l.judul}-${l.kuota}`} l={l} /> : <RingkasIsi l={l} />}</CardBody>
       </Card>
+
+      <KartuMentorLowongan l={l} />
 
       <Card aria-labelledby="judul-titik">
         <CardHeader

@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pe.id, m.nama AS mahasiswa, l.judul AS lowongan, b.status AS \"status: StatusBerkas\",\n                  pe.mentor_id, men.nama AS \"mentor?\",\n                  NOT mentor_aktif(pe.mentor_id, l.mitra_id) AS \"perlu!\"\n           FROM penempatan pe\n           JOIN lowongan l ON l.id = pe.lowongan_id\n           JOIN berkas_immersion b ON b.id = pe.berkas_id\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           LEFT JOIN pengguna men ON men.id = pe.mentor_id\n           WHERE l.mitra_id = $1 AND pe.status = 'aktif' AND b.status::text = ANY($2)\n           ORDER BY NOT mentor_aktif(pe.mentor_id, l.mitra_id) DESC, m.nama, pe.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "lowongan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "mentor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "mentor?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "perlu!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "4bce061abf7b9bc9a1c124c189cc5a4a589d094f135bced9327bd98dbeed8af4"
+}

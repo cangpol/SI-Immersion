@@ -22,7 +22,10 @@ use crate::{
         Pengguna,
     },
     error::GalatApi,
-    modules::berkas::pembimbing::jumlah_berjalan_tanpa_pembimbing,
+    modules::{
+        berkas::pembimbing::jumlah_berjalan_tanpa_pembimbing,
+        mitra::mentor::jumlah_penempatan_tanpa_mentor,
+    },
     workflow::{self, tenggat::tenggat_pemeriksa, AksiTersedia, StatusBerkas},
 };
 
@@ -84,6 +87,8 @@ pub struct HalamanInbox {
     /// Peringatan bagi Kaprodi: berkas Berjalan atau Intervensi di prodinya yang belum punya Dosen Pembimbing
     /// (logbook dan laporannya tidak bisa divalidasi). 0 bagi peran lain; tidak ikut pencarian dan paginasi.
     pub berjalan_tanpa_pembimbing: i64,
+    /// Peringatan bagi PIC Mitra: penempatan berjalan di organisasinya tanpa Mentor aktif. 0 bagi peran lain.
+    pub penempatan_tanpa_mentor: i64,
 }
 
 struct Kandidat {
@@ -126,6 +131,7 @@ pub async fn inbox(
     let ukuran = q.ukuran.unwrap_or(UKURAN_BAWAAN).clamp(1, UKURAN_MAKS);
 
     let berjalan_tanpa_pembimbing = jumlah_berjalan_tanpa_pembimbing(&status.db, &pengguna).await?;
+    let penempatan_tanpa_mentor = jumlah_penempatan_tanpa_mentor(&status.db, &pengguna).await?;
 
     let transisi = workflow::transisi_biasa_per_status(&status.db).await?;
     // Status yang menunggu aksi salah satu peran pengguna (penyaring kasar; keputusan akhir di bawah).
@@ -147,6 +153,7 @@ pub async fn inbox(
             ukuran: ukuran as i64,
             per_status: vec![],
             berjalan_tanpa_pembimbing,
+            penempatan_tanpa_mentor,
         }));
     }
 
@@ -282,5 +289,6 @@ pub async fn inbox(
         ukuran: ukuran as i64,
         per_status,
         berjalan_tanpa_pembimbing,
+        penempatan_tanpa_mentor,
     }))
 }

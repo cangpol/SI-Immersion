@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sesi SET dicabut_pada = now() WHERE pengguna_id = $1 AND dicabut_pada IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cba128167646ee758818852bc64d5da5c955a6c6f6469b3512be1dd199d4470a"
+}

@@ -71,6 +71,19 @@ test("Matching sampai LA Lengkap: preferensi, shortlist, mitra, CPL, penetapan, 
   await k.getByRole("button", { name: "Simpan catatan" }).click();
   await expect(k.getByText("Catatan tersimpan.").first()).toBeVisible();
 
+  // --- Lowongan belum punya Mentor: penetapan ditolak 409 dengan petunjuk. PIC menautkan Mentor lewat layar
+  const tanpaMentor = await api(kepala.konteks, "POST", `/api/matching/berkas/${idBerkas}/penempatan`);
+  expect(tanpaMentor.status()).toBe(409);
+  expect((await tanpaMentor.json()).pesan).toContain("belum punya Mentor aktif");
+  await p.goto("/modul/mitra/lowongan");
+  await p.getByRole("link", { name: "Analis Data Junior" }).click();
+  const kartuMentor = p.getByRole("region", { name: "Mentor lowongan" });
+  await expect(kartuMentor).toContainText("Belum ada Mentor");
+  await kartuMentor.getByLabel("Pilih Mentor").selectOption({ label: "Mentor Mitra Contoh" });
+  await kartuMentor.getByRole("button", { name: "Tautkan Mentor" }).click();
+  await expect(p.getByText("Mentor ditautkan").first()).toBeVisible();
+  await expect(kartuMentor).toContainText("Mentor Mitra Contoh");
+
   // --- Kepala Biro: menetapkan penempatan; LA Draf versi 1 dibuat
   const kp = kepala.halaman;
   await kp.goto(`/modul/berkas/${idBerkas}`);

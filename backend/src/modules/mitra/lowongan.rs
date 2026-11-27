@@ -96,6 +96,12 @@ pub struct DetailLowongan {
     pub aksi_tersedia: Vec<String>,
     /// Boleh menambah atau mengubah isi dan titik (PIC mitra ini, status Draf).
     pub boleh_ubah: bool,
+    pub mentor_id: Option<Uuid>,
+    /// Nama Mentor lowongan; kosong bila belum ditautkan.
+    pub mentor: Option<String>,
+    pub mentor_aktif: bool,
+    /// Boleh menautkan atau mengganti Mentor (PIC mitra ini, status apa pun).
+    pub boleh_tautkan_mentor: bool,
 }
 
 // ---------------------------------------------------------------- akses
@@ -230,8 +236,10 @@ async fn muat_detail(
 ) -> Result<DetailLowongan, GalatApi> {
     let l = sqlx::query!(
         r#"SELECT l.id, l.mitra_id, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode,
-                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.jadwal_kerja AS "jadwal_kerja?", l.status::text AS "status!"
+                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.jadwal_kerja AS "jadwal_kerja?", l.status::text AS "status!",
+                  l.mentor_id, men.nama AS "mentor?", mentor_aktif(l.mentor_id, l.mitra_id) AS "mentor_aktif!"
            FROM lowongan l
+           LEFT JOIN pengguna men ON men.id = l.mentor_id
            JOIN mitra m ON m.id = l.mitra_id
            JOIN program pr ON pr.id = l.program_id
            JOIN skema s ON s.id = pr.skema_id
@@ -285,8 +293,9 @@ async fn muat_detail(
 
     let alasan_pengembalian = if l.status == "draf" {
         sqlx::query_scalar!(
-            "SELECT alasan FROM riwayat_status
-             WHERE entitas = 'lowongan' AND entitas_id = $1 ORDER BY id DESC LIMIT 1",
+            "SELECT CASE WHEN aksi = 'kembalikan' THEN alasan END FROM riwayat_status
+             WHERE entitas = 'lowongan' AND entitas_id = $1 AND aksi NOT IN ('tautkan_mentor', 'lepas_mentor')
+             ORDER BY id DESC LIMIT 1",
             id
         )
         .fetch_optional(db)
@@ -329,6 +338,10 @@ async fn muat_detail(
         titik,
         aksi_tersedia,
         boleh_ubah,
+        mentor_id: l.mentor_id,
+        mentor: l.mentor,
+        mentor_aktif: l.mentor_aktif,
+        boleh_tautkan_mentor: pic,
     })
 }
 

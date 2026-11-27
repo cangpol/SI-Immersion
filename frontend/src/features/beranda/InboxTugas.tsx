@@ -17,6 +17,23 @@ type AksiTersedia = components["schemas"]["AksiTersedia"];
 
 const UKURAN = 10;
 
+/** Peringatan di atas daftar tugas: teks tebal, penjelasan, dan satu tautan ke tempat memperbaikinya. */
+function Peringatan({ judul, penjelasan, ke, tombol }: { judul: string; penjelasan: string; ke: string; tombol: string }) {
+  return (
+    <div className="flex flex-col gap-3 border-b border-border bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <p className="flex items-start gap-2 text-sm text-text">
+        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+        <span>
+          <strong>{judul}</strong> {penjelasan}
+        </span>
+      </p>
+      <Link to={ke} className={kelasButton("outline", "w-full shrink-0 bg-card sm:w-auto")}>
+        {tombol}
+      </Link>
+    </div>
+  );
+}
+
 /** Tenggat pemeriksa dari server. Penanda lewat tenggat memakai teks dan ikon, tidak hanya warna. */
 function Tenggat({ t, className = "" }: { t: Tugas; className?: string }) {
   if (!t.tenggat) return null;
@@ -84,22 +101,26 @@ export function InboxTugas() {
   ];
 
   const tanpaPembimbing = inbox.data?.berjalan_tanpa_pembimbing ?? 0;
+  const tanpaMentor = inbox.data?.penempatan_tanpa_mentor ?? 0;
 
   return (
     <Card aria-labelledby="judul-inbox">
       <CardHeader id="judul-inbox" judul="Selesaikan tugas yang menunggu Anda" deskripsi="Berkas yang menunggu tindakan Anda, yang paling lama menunggu di atas." />
       {tanpaPembimbing > 0 && (
-        <div className="flex flex-col gap-3 border-b border-border bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="flex items-start gap-2 text-sm text-text">
-            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
-            <span>
-              <strong>{tanpaPembimbing} berkas berjalan belum punya Dosen Pembimbing.</strong> Logbook dan laporannya tidak bisa divalidasi.
-            </span>
-          </p>
-          <Link to="/modul/berkas/pembimbing" className={kelasButton("outline", "w-full shrink-0 bg-card sm:w-auto")}>
-            Tunjuk pembimbing
-          </Link>
-        </div>
+        <Peringatan
+          judul={`${tanpaPembimbing} berkas berjalan belum punya Dosen Pembimbing.`}
+          penjelasan="Logbook dan laporannya tidak bisa divalidasi."
+          ke="/modul/berkas/pembimbing"
+          tombol="Tunjuk pembimbing"
+        />
+      )}
+      {tanpaMentor > 0 && (
+        <Peringatan
+          judul={`${tanpaMentor} mahasiswa belum punya Mentor aktif.`}
+          penjelasan="Logbook dan laporannya tidak bisa dikonfirmasi."
+          ke="/modul/mitra/tim-mentor"
+          tombol="Kelola Mentor"
+        />
       )}
       {inbox.isError ? (
         <div role="alert" className="px-4 py-6 text-sm sm:px-6">

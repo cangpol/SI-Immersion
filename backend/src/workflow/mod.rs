@@ -4,6 +4,7 @@
 //! Status tujuan dan pemilik aksi dibaca dari tabel `transisi_berkas`, tidak ditulis ulang di kode.
 
 pub mod aksi;
+pub mod mentor;
 pub mod notifikasi;
 pub mod pembimbing;
 pub mod prasyarat;

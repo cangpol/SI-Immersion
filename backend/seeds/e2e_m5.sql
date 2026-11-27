@@ -52,9 +52,9 @@ INSERT INTO pemetaan_sks_cpl (pemetaan_sks_id, cpl_id)
 SELECT ps.id, c.id FROM pemetaan_sks ps JOIN cpl c ON c.prodi_id = ps.prodi_id;
 
 -- Mitra A dan PKS-nya sudah aktif dari dev.sql. Dua lowongan dipublikasikan di program e2e.
-INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, mentor_id, status)
-SELECT pp.mitra_id, pg.id, v.judul, v.deskripsi, v.kompetensi, v.kuota, v.lokasi,
-       (SELECT id FROM pengguna WHERE email = 'mentor@mitra-a.contoh.test'), 'dipublikasikan'
+-- Mentor TIDAK diisi di sini: spek 05 menautkannya lewat layar PIC Mitra.
+INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, status)
+SELECT pp.mitra_id, pg.id, v.judul, v.deskripsi, v.kompetensi, v.kuota, v.lokasi, 'dipublikasikan'
 FROM (SELECT mitra_id FROM peran_pengguna WHERE peran = 'pic_mitra' LIMIT 1) pp, program pg,
      (VALUES ('Analis Data Junior', 'Menganalisis data penjualan dan membuat dasbor.', 'Python, SQL, visualisasi data', 2, 'Jakarta Selatan'),
              ('Pengembang Web', 'Membangun fitur aplikasi web internal.', 'TypeScript, React, basis data', 1, 'Bandung')) AS v(judul, deskripsi, kompetensi, kuota, lokasi);

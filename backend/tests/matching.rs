@@ -54,18 +54,50 @@ async fn lowongan(
     kompetensi: &str,
     status: &str,
 ) -> Uuid {
+    let mentor = mentor_mitra(pool, mitra).await;
     sqlx::query_scalar(
-        "INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, status)
-         VALUES ($1, $2, $3, 'Deskripsi pekerjaan', $4, 2, 'Jakarta', $5::status_lowongan) RETURNING id",
+        "INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, status, mentor_id)
+         VALUES ($1, $2, $3, 'Deskripsi pekerjaan', $4, 2, 'Jakarta', $5::status_lowongan, $6) RETURNING id",
     )
     .bind(mitra)
     .bind(program)
     .bind(judul)
     .bind(kompetensi)
     .bind(status)
+    .bind(mentor)
     .fetch_one(pool)
     .await
     .unwrap()
+}
+
+/// Satu Mentor aktif per mitra uji (dibuat sekali); penetapan penempatan mensyaratkan Mentor pada lowongannya.
+async fn mentor_mitra(pool: &PgPool, mitra: Uuid) -> Uuid {
+    let email = format!("mentor-{}@uji.test", mitra.simple());
+    let ada: Option<Uuid> = sqlx::query_scalar("SELECT id FROM pengguna WHERE email = $1")
+        .bind(&email)
+        .fetch_optional(pool)
+        .await
+        .unwrap();
+    match ada {
+        Some(id) => id,
+        None => {
+            let id = pengguna_dengan_sesi(
+                pool,
+                &email,
+                "mitra",
+                &[("mentor_mitra", None, Some(mitra))],
+            )
+            .await
+            .0;
+            // Nama tetap: nama tampil di LA, dan tes LA memeriksa tidak ada angka data akademik di isinya.
+            sqlx::query("UPDATE pengguna SET nama = 'Mentor Uji' WHERE id = $1")
+                .bind(id)
+                .execute(pool)
+                .await
+                .unwrap();
+            id
+        }
+    }
 }
 
 async fn dunia(pool: PgPool) -> Dunia {
@@ -1455,11 +1487,9 @@ async fn catatan_cpl_hanya_kaprodi_prodi_mahasiswa_saat_diterima_mitra(pool: PgP
 #[sqlx::test]
 async fn kepala_menetapkan_penempatan_dari_periode_dan_lowongan(pool: PgPool) {
     let d = dunia(pool).await;
-    let mentor = id_pengguna(&d.pool, "staf@uji.test").await;
-    sqlx::query("UPDATE lowongan SET mentor_id = $2 WHERE id = $1")
+    let mentor: Uuid = sqlx::query_scalar("SELECT mentor_id FROM lowongan WHERE id = $1")
         .bind(d.l_data)
-        .bind(mentor)
-        .execute(&d.pool)
+        .fetch_one(&d.pool)
         .await
         .unwrap();
     let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
@@ -1851,7 +1881,7 @@ async fn la_draf_dibuat_otomatis_dari_templat_tanpa_data_akademik(pool: PgPool) 
         "Jakarta",
         "CPL-1: Mampu menerapkan analisis data dan pemrograman",
         "MK-101 Praktik Industri (20 SKS)",
-        "akan ditetapkan mitra",
+        "Mentor Uji",
     ] {
         assert!(isi.contains(harus), "tidak memuat {harus:?}: {isi}");
     }
@@ -3139,4 +3169,55 @@ async fn la_menyalin_jadwal_kerja_lowongan_dan_amandemen_memakai_jadwal_terkini(
     let v2 = la_dari(&d.pool, b).await;
     assert_ne!(v1, v2);
     assert_eq!(dari_la(v2).await, Some(jadwal_baru));
+}
+
+#[sqlx::test]
+async fn penetapan_ditolak_409_bila_lowongan_belum_punya_mentor_aktif(pool: PgPool) {
+    let d = dunia(pool).await;
+    let b = diterima_mitra(&d, d.ani_id, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, b, true, None).await;
+    let mentor: Uuid = sqlx::query_scalar("SELECT mentor_id FROM lowongan WHERE id = $1")
+        .bind(d.l_data)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let jumlah_penempatan = "SELECT count(*) FROM penempatan";
+
+    // Tanpa Mentor sama sekali.
+    sqlx::query("UPDATE lowongan SET mentor_id = NULL WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 409, "{:?}", r.json());
+    let pesan = r.json()["pesan"].as_str().unwrap().to_string();
+    assert!(
+        pesan.contains("belum punya Mentor aktif") && pesan.contains("PIC mitra"),
+        "{pesan}"
+    );
+
+    // Mentor yang perannya sudah berakhir juga tidak dihitung.
+    sqlx::query("UPDATE lowongan SET mentor_id = $2 WHERE id = $1")
+        .bind(d.l_data)
+        .bind(mentor)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE peran_pengguna SET berlaku_mulai = now() - interval '2 days', berlaku_sampai = now() - interval '1 day' WHERE pengguna_id = $1")
+        .bind(mentor)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(tetapkan(&d, &d.kepala, b).await.status, 409);
+    assert_eq!(hitung(&d.pool, jumlah_penempatan).await, 0);
+    assert_eq!(status_berkas(&d.pool, b).await, "diterima_mitra");
+
+    sqlx::query("UPDATE peran_pengguna SET berlaku_sampai = NULL WHERE pengguna_id = $1")
+        .bind(mentor)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    let r = tetapkan(&d, &d.kepala, b).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
 }

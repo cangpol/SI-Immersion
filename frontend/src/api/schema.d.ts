@@ -1015,6 +1015,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lowongan/{id}/mentor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `tautkan_mentor`: menetapkan Mentor sebuah lowongan. */
+        post: operations["tautkan_mentor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lowongan/{id}/titik": {
         parameters: {
             query?: never;
@@ -1216,6 +1233,41 @@ export interface paths {
         put?: never;
         /** PIC Mitra membuat lowongan Draf untuk mitranya sendiri. Ditolak 422 bila PKS mitra tidak berlaku. */
         post: operations["buat_lowongan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}/mentor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tim Mentor organisasi Anda beserta penempatan yang berjalan. */
+        get: operations["tim_mentor"];
+        put?: never;
+        /** PIC mengundang Mentor. Memakai email akun sendiri berarti PIC merangkap Mentor (tanpa kata sandi baru). */
+        post: operations["undang_mentor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mitra/{id}/mentor/{mentor_id}/aksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Menonaktifkan atau mengaktifkan kembali seorang Mentor. */
+        post: operations["aksi_akun_mentor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1996,6 +2048,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/penempatan/mentor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `tunjuk_mentor` atau `ganti_mentor` pada penempatan aktif. Semua berhasil, atau tidak ada yang berubah. */
+        post: operations["aksi_mentor_penempatan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/periode": {
         parameters: {
             query?: never;
@@ -2393,6 +2462,8 @@ export interface components {
          */
         Aksi: "ajukan" | "verifikasi" | "kembalikan" | "setujui_eligibilitas" | "tolak" | "tetapkan_gate" | "coret_gate" | "terima_kandidat" | "tetapkan_penempatan" | "tandatangani_la" | "buka_intervensi" | "tutup_intervensi" | "selesaikan" | "rekognisi" | "tutup" | "pindah_tempat" | "mundur" | "batalkan" | "kedaluwarsa";
         /** @enum {string} */
+        AksiAkunMentor: "nonaktifkan_mentor" | "aktifkan_mentor";
+        /** @enum {string} */
         AksiInstrumen: "buka";
         /** @enum {string} */
         AksiIzin: "setujui" | "tolak";
@@ -2410,6 +2481,8 @@ export interface components {
         AksiLogbook: "ajukan" | "konfirmasi" | "validasi" | "kembalikan";
         /** @enum {string} */
         AksiLowongan: "ajukan" | "publikasikan" | "kembalikan" | "tutup";
+        /** @enum {string} */
+        AksiMentorPenempatan: "tunjuk_mentor" | "ganti_mentor";
         /** @enum {string} */
         AksiMitra: "verifikasi" | "aktifkan";
         /** @enum {string} */
@@ -2455,6 +2528,29 @@ export interface components {
             nilai_formatif_min: number;
             /** Format: uuid */
             periode_id: string;
+        };
+        AnggotaMentor: {
+            /** @description Boleh dipilih dan sedang berwenang. */
+            aktif: boolean;
+            /** @description Akun Anda sendiri (PIC yang merangkap Mentor). */
+            akun_sendiri: boolean;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            jabatan?: string | null;
+            /** Format: int64 */
+            jumlah_lowongan: number;
+            /**
+             * Format: int64
+             * @description Mahasiswa dengan penempatan berjalan yang dipegangnya.
+             */
+            jumlah_mahasiswa: number;
+            nama: string;
+            /**
+             * Format: int64
+             * @description Logbook, laporan, absen di luar titik, dan izin yang menunggu tindakannya.
+             */
+            tugas_menunggu: number;
         };
         AntreanPemeriksa: {
             /** Format: int32 */
@@ -2627,6 +2723,11 @@ export interface components {
         BodyAksi: {
             aksi: components["schemas"]["Aksi"];
             /** @description Wajib untuk aksi yang menolak/mengembalikan/membatalkan. */
+            alasan?: string | null;
+        };
+        BodyAksiAkunMentor: {
+            aksi: components["schemas"]["AksiAkunMentor"];
+            /** @description Wajib untuk `nonaktifkan_mentor`. */
             alasan?: string | null;
         };
         BodyAksiInstrumen: {
@@ -2890,6 +2991,15 @@ export interface components {
              */
             versi?: number | null;
         };
+        BodyMentorPenempatan: {
+            aksi: components["schemas"]["AksiMentorPenempatan"];
+            /** @description Wajib untuk `ganti_mentor`. */
+            alasan?: string | null;
+            /** Format: uuid */
+            mentor_id: string;
+            /** @description 1 sampai 50 penempatan. */
+            penempatan_ids: string[];
+        };
         BodyNilai: {
             catatan?: string | null;
             /** @description Nama komponen persis seperti di rubrik. */
@@ -3003,6 +3113,12 @@ export interface components {
              */
             setuju_lokasi?: boolean | null;
         };
+        BodyTautkanMentor: {
+            /** @description Wajib bila lowongan sudah punya Mentor. */
+            alasan?: string | null;
+            /** Format: uuid */
+            mentor_id: string;
+        };
         BodyTitik: {
             /**
              * Format: double
@@ -3036,6 +3152,12 @@ export interface components {
             nama: string;
             pic_email: string;
             pic_nama: string;
+        };
+        BodyUndangMentor: {
+            email: string;
+            jabatan: string;
+            /** @description Diabaikan bila emailnya akun Anda sendiri. */
+            nama: string;
         };
         BodyWhatsapp: {
             /** @description Nomor format internasional, mis. `+6281234567890`. Kosong (null) menghapus nomor dan persetujuannya. */
@@ -3317,6 +3439,8 @@ export interface components {
             aksi_tersedia: string[];
             /** @description Alasan pengembalian terakhir dari Staf Biro (hanya bila lowongan dikembalikan ke Draf). */
             alasan_pengembalian?: string | null;
+            /** @description Boleh menautkan atau mengganti Mentor (PIC mitra ini, status apa pun). */
+            boleh_tautkan_mentor: boolean;
             /** @description Boleh menambah atau mengubah isi dan titik (PIC mitra ini, status Draf). */
             boleh_ubah: boolean;
             deskripsi?: string | null;
@@ -3332,6 +3456,11 @@ export interface components {
             /** Format: int32 */
             kuota: number;
             lokasi?: string | null;
+            /** @description Nama Mentor lowongan; kosong bila belum ditautkan. */
+            mentor?: string | null;
+            mentor_aktif: boolean;
+            /** Format: uuid */
+            mentor_id?: string | null;
             mitra: string;
             /** Format: uuid */
             mitra_id: string;
@@ -3509,6 +3638,11 @@ export interface components {
             berjalan_tanpa_pembimbing: number;
             /** Format: int64 */
             halaman: number;
+            /**
+             * Format: int64
+             * @description Peringatan bagi PIC Mitra: penempatan berjalan di organisasinya tanpa Mentor aktif. 0 bagi peran lain.
+             */
+            penempatan_tanpa_mentor: number;
             /** @description Rincian seluruh tugas per status, untuk ringkasan di Beranda. */
             per_status: components["schemas"]["JumlahPerStatus"][];
             /**
@@ -3570,6 +3704,10 @@ export interface components {
             sudah_pulang: boolean;
             tanggal: string;
         };
+        HasilAksiAkunMentor: {
+            /** @description Hanya terisi bila `aktifkan_mentor` menghidupkan akun yang dimatikan; tampil SEKALI. */
+            kata_sandi_sementara?: string | null;
+        };
         HasilAmandemen: {
             /** Format: uuid */
             la_id: string;
@@ -3607,6 +3745,10 @@ export interface components {
             nama_asli: string;
             /** Format: int32 */
             ukuran_byte: number;
+        };
+        HasilMentorPenempatan: {
+            jumlah: number;
+            mentor: string;
         };
         HasilPembimbing: {
             /** @description Nama pembimbing yang ditunjuk. */
@@ -3662,6 +3804,12 @@ export interface components {
             /** @description Hanya tampil SEKALI di respons ini; tidak disimpan dan tidak dicatat. Serahkan ke PIC lewat jalur aman. */
             kata_sandi_sementara: string;
             mitra: components["schemas"]["DetailMitra"];
+        };
+        HasilUndangMentor: {
+            /** @description Hanya tampil SEKALI. Kosong bila Anda menambahkan peran Mentor ke akun Anda sendiri. */
+            kata_sandi_sementara?: string | null;
+            /** Format: uuid */
+            mentor_id: string;
         };
         IndikatorGate: {
             /** @description `eligibility` atau `placement`. */
@@ -4208,6 +4356,19 @@ export interface components {
             mahasiswa: components["schemas"]["ProfilMahasiswa"];
             /** @description Program yang sedang membuka pendaftaran. */
             program_tersedia: components["schemas"]["ProgramPendaftaran"][];
+        };
+        PenempatanMentor: {
+            /** Format: uuid */
+            id: string;
+            lowongan: string;
+            mahasiswa: string;
+            mentor?: string | null;
+            /** Format: uuid */
+            mentor_id?: string | null;
+            /** @description Belum punya Mentor, atau Mentornya sudah nonaktif. */
+            perlu_mentor: boolean;
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
         };
         /** @enum {string} */
         PenetapGate: "rektor" | "wr_akademik";
@@ -4879,6 +5040,12 @@ export interface components {
             nama: string;
             /** @description Tautan bertanda tangan; hanya berlaku sebentar dan tidak perlu disimpan. */
             url: string;
+        };
+        TimMentor: {
+            /** @description Aktif lebih dulu. */
+            mentor: components["schemas"]["AnggotaMentor"][];
+            /** @description Penempatan yang masih memerlukan Mentor; yang perlu Mentor baru lebih dulu. */
+            penempatan: components["schemas"]["PenempatanMentor"][];
         };
         TindakanDto: {
             /** @description Aksi yang boleh Anda lakukan sekarang: `mulai`, `selesaikan`, `tolak`. */
@@ -7990,6 +8157,66 @@ export interface operations {
             };
         };
     };
+    tautkan_mentor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID lowongan */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyTautkanMentor"];
+            };
+        };
+        responses: {
+            /** @description Mentor ditautkan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bukan PIC mitra lowongan ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Mentor yang sama */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong saat mengganti, atau Mentor tidak aktif */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     tambah_titik_absen: {
         parameters: {
             query?: never;
@@ -8711,6 +8938,162 @@ export interface operations {
                 };
             };
             /** @description Isian tidak valid atau PKS mitra tidak berlaku */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    tim_mentor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID mitra */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimMentor"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan PIC mitra ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    undang_mentor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID mitra */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyUndangMentor"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilUndangMentor"];
+                };
+            };
+            /** @description Bukan PIC mitra ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Email sudah dipakai, atau sudah ada di Tim Mentor */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    aksi_akun_mentor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID mitra */
+                id: string;
+                /** @description ID akun Mentor */
+                mentor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyAksiAkunMentor"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilAksiAkunMentor"];
+                };
+            };
+            /** @description Bukan PIC mitra ini */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan anggota Tim Mentor */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Status Mentor tidak sesuai aksi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11419,6 +11802,64 @@ export interface operations {
             };
             /** @description Bukan mahasiswa, atau akun belum tertaut ke SIAKAD */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    aksi_mentor_penempatan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyMentorPenempatan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilMentorPenempatan"];
+                };
+            };
+            /** @description Bukan PIC mitra penempatan itu */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Penempatan tidak berjalan, atau aksi tidak sesuai */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong, pilihan tidak sah, atau Mentor tidak aktif */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
