@@ -2,28 +2,13 @@
 -- database sekali pakai `immersion_e2e`; JANGAN dipakai di database lain.
 --
 -- Tambahan presensi di bagian bawah: jadwal kerja dan titik absen lowongan e2e.
--- Dua trigger di bawah hanya menutup celah yang memang belum punya modul, supaya alur logbook dan laporan bisa diuji
--- dari antarmuka tanpa menyentuh kode aplikasi:
---   1. Belum ada fitur (di aplikasi) yang menunjuk Dosen Pembimbing pada berkas, padahal Dosen memvalidasi logbook dan
---      menerima laporan. Di database e2e, berkas baru otomatis dibimbing Dosen Pembimbing Contoh.
---   2. Penempatan dimulai pada GREATEST(tanggal buka periode, hari ini) dan periode seed baru dibuka tahun depan,
---      sehingga belum ada minggu logbook. Di database e2e, penempatan baru diperlakukan sudah berjalan 14 hari
---      (waktu server tidak dipalsukan; hanya tanggal mulai penempatan yang digeser).
+-- Trigger di bawah hanya menggeser tanggal, supaya alur logbook dan laporan bisa diuji dari antarmuka tanpa menyentuh
+-- kode aplikasi: penempatan dimulai pada GREATEST(tanggal buka periode, hari ini) dan periode seed baru dibuka tahun
+-- depan, sehingga belum ada minggu logbook. Di database e2e, penempatan baru diperlakukan sudah berjalan 14 hari
+-- (waktu server tidak dipalsukan; hanya tanggal mulai penempatan yang digeser).
+-- Dosen Pembimbing TIDAK diisi di sini: spek 07 menunjuknya lewat layar Kaprodi.
 -- Aturan Skema program e2e juga diberi satu jenis laporan dua mingguan.
 BEGIN;
-
-CREATE FUNCTION e2e_tunjuk_pembimbing() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-    IF NEW.dosen_pembimbing_id IS NULL THEN
-        NEW.dosen_pembimbing_id := (
-            SELECT d.id FROM dosen d JOIN pengguna p ON p.id = d.pengguna_id
-            WHERE p.email = 'dosen@contoh.upitra.test'
-        );
-    END IF;
-    RETURN NEW;
-END $$;
-CREATE TRIGGER e2e_tunjuk_pembimbing BEFORE INSERT ON berkas_immersion
-    FOR EACH ROW EXECUTE FUNCTION e2e_tunjuk_pembimbing();
 
 CREATE FUNCTION e2e_penempatan_sudah_berjalan() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(*) FROM logbook WHERE berkas_id = $1 AND status = 'dikonfirmasi_mentor')\n                + (SELECT count(*) FROM laporan WHERE berkas_id = $1 AND status = 'diperiksa_mentor') AS \"tugas!\",\n                  (SELECT count(*) FROM peringatan_tercatat WHERE berkas_id = $1 AND selesai_pada IS NULL) AS \"peringatan!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tugas!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "peringatan!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "e6e5038542279714c065a22a7ac0e0bef0535e50cd607e43595c2906783c8e3a"
+}

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 import { HalamanBerkasSaya, HalamanDetailBerkas } from "../features/berkas/HalamanBerkas";
+import { HalamanPembimbing } from "../features/berkas/HalamanPembimbing";
 import { HalamanMasuk } from "../features/auth/HalamanMasuk";
 import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanGate } from "../features/gate/HalamanGate";
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
     children: [
       { path: "/", element: <HalamanBeranda /> },
       { path: "/modul/berkas", element: <HalamanBerkasSaya /> },
+      { path: "/modul/berkas/pembimbing", element: <HalamanPembimbing /> },
       { path: "/modul/berkas/:id", element: <HalamanDetailBerkas /> },
       { path: "/modul/program", element: <HalamanProgram /> },
       { path: "/modul/program/aturan/:id", element: <HalamanAturan /> },

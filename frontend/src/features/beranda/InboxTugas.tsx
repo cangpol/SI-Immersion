@@ -1,8 +1,8 @@
-import { Inbox } from "lucide-react";
+import { Inbox, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useInbox } from "../../api/kueri";
 import type { components } from "../../api/schema";
-import { Button } from "../../components/ui/Button";
+import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
@@ -59,9 +59,24 @@ export function InboxTugas() {
     },
   ];
 
+  const tanpaPembimbing = inbox.data?.berjalan_tanpa_pembimbing ?? 0;
+
   return (
     <Card aria-labelledby="judul-inbox">
       <CardHeader id="judul-inbox" judul="Selesaikan tugas yang menunggu Anda" deskripsi="Berkas yang menunggu tindakan Anda, yang paling lama menunggu di atas." />
+      {tanpaPembimbing > 0 && (
+        <div className="flex flex-col gap-3 border-b border-border bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="flex items-start gap-2 text-sm text-text">
+            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+            <span>
+              <strong>{tanpaPembimbing} berkas berjalan belum punya Dosen Pembimbing.</strong> Logbook dan laporannya tidak bisa divalidasi.
+            </span>
+          </p>
+          <Link to="/modul/berkas/pembimbing" className={kelasButton("outline", "w-full shrink-0 bg-card sm:w-auto")}>
+            Tunjuk pembimbing
+          </Link>
+        </div>
+      )}
       {inbox.isError ? (
         <div role="alert" className="px-4 py-6 text-sm sm:px-6">
           <p className="font-semibold text-danger">Inbox belum dapat dimuat.</p>

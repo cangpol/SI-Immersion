@@ -1,7 +1,8 @@
 // Mengisi tahap Pelaksanaan untuk mhs1 (Berjalan) lewat API: logbook mingguan di berbagai status dan satu laporan progres.
 // Prasyarat: lanjut_matching_dummy.mjs dan dev_dummy_pelaksanaan.sql sudah dijalankan.
 // Jalankan:  node backend/seeds/lanjut_pelaksanaan_dummy.mjs
-// Hasil: semua minggu logbook sejak penempatan tervalidasi, kecuali tiga terakhir (dikonfirmasi Mentor, diajukan, draf);
+// Hasil: Kaprodi menunjuk Dosen Pembimbing (lewat API) untuk berkas Berjalan di prodinya yang belum punya; semua
+// minggu logbook sejak penempatan tervalidasi, kecuali tiga terakhir (dikonfirmasi Mentor, diajukan, draf);
 // laporan berkala diterima Dosen kecuali dua slot terakhir.
 // Aman diulang: minggu yang sudah punya isian dan slot laporan yang sudah terisi dilewati.
 import { AKUN, PDF, mhs, panggil, pastikan } from "./klien_dev.mjs";
@@ -14,6 +15,18 @@ const saya = await jalan(mhs(1), "GET", "/api/pendaftaran/saya");
 const b = saya.berkas_id;
 const status = (await jalan(mhs(1), "GET", `/api/berkas/${b}`)).status;
 if (status !== "berjalan") throw new Error(`mhs1 berstatus ${status}, bukan berjalan. Jalankan lanjut_matching_dummy.mjs dulu.`);
+
+// Dosen Pembimbing ditunjuk Kaprodi lewat satu-satunya jalurnya; tanpa ini logbook tidak bisa divalidasi.
+const penunjukan = await jalan(AKUN.kaprodiTI, "GET", "/api/pembimbing?daftar=tanpa&ukuran=50");
+const sasaran = penunjukan.berkas.filter((x) => x.status === "berjalan").map((x) => x.id);
+if (sasaran.length > 0) {
+  const dosen = penunjukan.dosen.find((x) => x.nama === "Dosen Pembimbing Contoh");
+  if (!dosen) throw new Error("Dosen Pembimbing Contoh tidak ada di daftar pilihan Kaprodi TI. Periksa seed dev.sql.");
+  await jalan(AKUN.kaprodiTI, "POST", "/api/pembimbing", {
+    json: { aksi: "tunjuk_pembimbing", berkas_ids: sasaran, dosen_id: dosen.id },
+  });
+  console.log(`Pembimbing ditunjuk untuk ${sasaran.length} berkas`);
+}
 
 const URAIAN = [
   "Menyiapkan lingkungan kerja dan mempelajari alur data penjualan.",

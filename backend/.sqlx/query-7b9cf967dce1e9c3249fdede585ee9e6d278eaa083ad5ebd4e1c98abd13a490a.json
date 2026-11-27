@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.status AS \"status: StatusBerkas\", m.nama AS mahasiswa, m.nim, m.prodi_id,\n                  pr.nama AS prodi, d.nama AS \"pembimbing?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           WHERE m.prodi_id = ANY($1) AND b.status::text = ANY($2)\n             AND (b.dosen_pembimbing_id IS NULL) = $3\n             AND ($4::text IS NULL OR m.nama ILIKE $4 OR m.nim ILIKE $4)\n           ORDER BY (b.status IN ('berjalan', 'intervensi')) DESC, b.status_sejak, b.id\n           LIMIT $5 OFFSET $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "status: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "prodi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "pembimbing?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7b9cf967dce1e9c3249fdede585ee9e6d278eaa083ad5ebd4e1c98abd13a490a"
+}

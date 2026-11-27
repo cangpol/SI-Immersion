@@ -237,3 +237,25 @@ describe("Keluar", () => {
     expect(window.localStorage.getItem("pelaksanaan:draf:b1:2026-11-16")).toBeNull();
   });
 });
+
+describe("peringatan pembimbing di Inbox", () => {
+  it("menampilkan jumlah berkas berjalan tanpa pembimbing beserta tautan penunjukan", async () => {
+    pasangServer({
+      "GET /api/saya": () => Response.json(KAPRODI),
+      "GET /api/inbox": () => Response.json({ ...inbox([]), berjalan_tanpa_pembimbing: 2 }),
+    });
+    tampil();
+    expect(await screen.findByText("2 berkas berjalan belum punya Dosen Pembimbing.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tunjuk pembimbing" })).toHaveAttribute("href", "/modul/berkas/pembimbing");
+  });
+
+  it("tidak tampil bila semua sudah punya pembimbing", async () => {
+    pasangServer({
+      "GET /api/saya": () => Response.json(KAPRODI),
+      "GET /api/inbox": () => Response.json({ ...inbox([]), berjalan_tanpa_pembimbing: 0 }),
+    });
+    tampil();
+    await screen.findByText("Tidak ada tugas yang menunggu Anda");
+    expect(screen.queryByRole("link", { name: "Tunjuk pembimbing" })).not.toBeInTheDocument();
+  });
+});

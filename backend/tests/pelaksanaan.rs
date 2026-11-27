@@ -3906,3 +3906,93 @@ async fn jam_logbook_dihitung_dari_presensi_tervalidasi_saja(pool: PgPool) {
     .unwrap();
     assert_eq!(lihat(&d, &d.mhs, &senin).await.json()["jam"], 20.5);
 }
+
+/// Pembimbing diganti lewat aksi Kaprodi (bukan SQL): logbook yang sudah dikonfirmasi Mentor dan laporan yang sudah
+/// diperiksa Mentor pindah ke antrean dosen baru, dosen lama kehilangan akses, dan umur tugas tidak direset.
+#[sqlx::test]
+async fn antrean_logbook_dan_laporan_ikut_pindah_saat_pembimbing_diganti(pool: PgPool) {
+    let d = dunia(pool).await;
+    let (logbook, m) = diajukan(&d).await;
+    assert_eq!(
+        aksi(&d, &d.mentor, &logbook, "konfirmasi").await.status,
+        200
+    );
+    let laporan = laporan_diunggah(&d).await;
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &laporan, "periksa", None)
+            .await
+            .status,
+        200
+    );
+    sqlx::query(
+        "UPDATE logbook SET status_sejak = now() - interval '9 days' WHERE id = $1::text::uuid",
+    )
+    .bind(&logbook)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 2);
+
+    let (baru_pengguna, dosen_baru) = pengguna_dengan_sesi(
+        &d.pool,
+        "dosen.baru@uji.test",
+        "kampus",
+        &[("dosen_pembimbing", Some(d.prodi), None)],
+    )
+    .await;
+    let baru: Uuid = sqlx::query_scalar(
+        "INSERT INTO dosen (nidn, nama, prodi_id, pengguna_id) VALUES ('D9', 'Dosen Baru', $1, $2) RETURNING id",
+    )
+    .bind(d.prodi)
+    .bind(baru_pengguna)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(antrean(&d, &dosen_baru).await.json()["total"], 0);
+
+    let r = panggil(
+        &d.pool,
+        "POST",
+        "/api/pembimbing",
+        &d.kaprodi,
+        Some(json!({ "aksi": "ganti_pembimbing", "berkas_ids": [d.berkas], "dosen_id": baru, "alasan": "Dosen lama cuti" })),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.json());
+
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0);
+    let a = antrean(&d, &dosen_baru).await.json();
+    assert_eq!(a["total"], 2);
+    // Terlama lebih dulu; umurnya dihitung sejak masuk status, bukan sejak dosen diganti.
+    assert_eq!(a["tugas"][0]["id"], logbook.as_str());
+    assert_eq!(a["tugas"][0]["umur_hari"], 9);
+    let pesan: String = sqlx::query_scalar(
+        "SELECT pesan FROM antrean_notifikasi WHERE jenis = 'pembimbing_ditunjuk' AND penerima_pengguna_id = $1",
+    )
+    .bind(baru_pengguna)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert!(pesan.contains("2 logbook atau laporan menunggu"), "{pesan}");
+
+    // Dosen lama tidak berwenang lagi; dosen baru menyelesaikan keduanya.
+    assert_eq!(aksi(&d, &d.dosen, &logbook, "validasi").await.status, 403);
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &laporan, "terima", None)
+            .await
+            .status,
+        403
+    );
+    assert_eq!(lihat(&d, &d.dosen, &m).await.status, 403);
+    assert_eq!(
+        aksi(&d, &dosen_baru, &logbook, "validasi").await.status,
+        200
+    );
+    assert_eq!(
+        aksi_laporan(&d, &dosen_baru, &laporan, "terima", None)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(antrean(&d, &dosen_baru).await.json()["total"], 0);
+}

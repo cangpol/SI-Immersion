@@ -1944,6 +1944,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pembimbing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Berkas di prodi Anda yang pembimbingnya dapat ditunjuk atau diganti, beserta dosen pilihan dan beban bimbingannya. */
+        get: operations["pembimbing_daftar"];
+        put?: never;
+        /** Menunjuk atau mengganti Dosen Pembimbing. Semua berkas berhasil, atau tidak ada yang berubah. */
+        post: operations["pembimbing_aksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pendaftaran": {
         parameters: {
             query?: never;
@@ -2397,6 +2415,8 @@ export interface components {
         /** @enum {string} */
         AksiPaket: "ajukan" | "rekomendasikan" | "kembalikan" | "tetapkan";
         /** @enum {string} */
+        AksiPembimbing: "tunjuk_pembimbing" | "ganti_pembimbing";
+        /** @enum {string} */
         AksiPenilaian: "tetapkan";
         /** @enum {string} */
         AksiPks: "tandatangani" | "berlakukan";
@@ -2570,6 +2590,19 @@ export interface components {
             status_kini: string;
             /** @description Status berkas saat paket disusun. */
             status_saat_disusun: string;
+        };
+        BerkasPembimbing: {
+            /** Format: uuid */
+            id: string;
+            mahasiswa: string;
+            nim: string;
+            /** @description Nama pembimbing saat ini (kosong bila belum ditunjuk). */
+            pembimbing?: string | null;
+            prodi: string;
+            /** Format: uuid */
+            prodi_id: string;
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
         };
         BerkasTertahan: {
             /** Format: int64 */
@@ -2876,6 +2909,16 @@ export interface components {
             /** @description Paket susulan hanya dapat disusun setelah paket utama jenis gate dan periode yang sama ditetapkan. */
             susulan?: boolean;
         };
+        /** @description Isi permintaan aksi pembimbing. Sengaja tanpa field status. */
+        BodyPembimbing: {
+            aksi: components["schemas"]["AksiPembimbing"];
+            /** @description Wajib untuk `ganti_pembimbing`. */
+            alasan?: string | null;
+            /** @description 1 sampai 50 berkas. */
+            berkas_ids: string[];
+            /** Format: uuid */
+            dosen_id: string;
+        };
         BodyPeriode: {
             /**
              * Format: double
@@ -3101,6 +3144,8 @@ export interface components {
         DaftarPaket: {
             paket: components["schemas"]["RingkasanPaket"][];
         };
+        /** @enum {string} */
+        DaftarPembimbing: "tanpa" | "ada";
         DaftarPresensi: {
             /** Format: uuid */
             berkas_id: string;
@@ -3415,6 +3460,22 @@ export interface components {
             /** Format: int32 */
             versi?: number | null;
         };
+        DosenPilihan: {
+            /**
+             * Format: int64
+             * @description Jumlah berkas yang sedang ia bimbing (Eligible sampai Berjalan, termasuk Intervensi), lintas prodi.
+             */
+            bimbingan_aktif: number;
+            /** Format: uuid */
+            id: string;
+            nama: string;
+            nidn: string;
+            /**
+             * Format: uuid
+             * @description Prodi tempat peran Dosen Pembimbingnya berlaku; hanya boleh dipilih untuk mahasiswa prodi ini.
+             */
+            prodi_id: string;
+        };
         EvaluasiDto: {
             /** @description `simpan` dan `tetapkan`, hanya untuk LPM selama belum ditetapkan. */
             aksi_tersedia: string[];
@@ -3435,6 +3496,12 @@ export interface components {
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         HalamanInbox: {
+            /**
+             * Format: int64
+             * @description Peringatan bagi Kaprodi: berkas Berjalan atau Intervensi di prodinya yang belum punya Dosen Pembimbing
+             *     (logbook dan laporannya tidak bisa divalidasi). 0 bagi peran lain; tidak ikut pencarian dan paginasi.
+             */
+            berjalan_tanpa_pembimbing: number;
             /** Format: int64 */
             halaman: number;
             /** @description Rincian seluruh tugas per status, untuk ringkasan di Beranda. */
@@ -3470,6 +3537,17 @@ export interface components {
             /** Format: int64 */
             halaman: number;
             mitra: components["schemas"]["RingkasanMitra"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            ukuran: number;
+        };
+        HalamanPembimbing: {
+            berkas: components["schemas"]["BerkasPembimbing"][];
+            /** @description Semua dosen yang boleh dipilih di prodi yang Anda pimpin. */
+            dosen: components["schemas"]["DosenPilihan"][];
+            /** Format: int64 */
+            halaman: number;
             /** Format: int64 */
             total: number;
             /** Format: int64 */
@@ -3524,6 +3602,12 @@ export interface components {
             nama_asli: string;
             /** Format: int32 */
             ukuran_byte: number;
+        };
+        HasilPembimbing: {
+            /** @description Nama pembimbing yang ditunjuk. */
+            dosen: string;
+            /** @description Jumlah berkas yang berubah. */
+            jumlah: number;
         };
         HasilPenempatan: {
             /** Format: uuid */
@@ -11104,6 +11188,120 @@ export interface operations {
             };
             /** @description Penyimpanan berkas belum tersedia */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pembimbing_daftar: {
+        parameters: {
+            query?: {
+                /** @description Mulai dari 1. */
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 20). */
+                ukuran?: number;
+                /** @description Cari nama atau NIM mahasiswa. */
+                cari?: string;
+                /** @description Bawaan `tanpa`. */
+                daftar?: components["schemas"]["DaftarPembimbing"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanPembimbing"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Kaprodi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pembimbing_aksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyPembimbing"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilPembimbing"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Kaprodi, atau ada berkas di luar prodi Anda */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Status berkas atau keberadaan pembimbing tidak sesuai aksi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong, pilihan berkas tidak sah, atau dosen tidak memenuhi syarat */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

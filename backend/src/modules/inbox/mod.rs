@@ -21,6 +21,7 @@ use crate::{
         Pengguna,
     },
     error::GalatApi,
+    modules::berkas::pembimbing::jumlah_berjalan_tanpa_pembimbing,
     workflow::{self, AksiTersedia, StatusBerkas},
 };
 
@@ -74,6 +75,9 @@ pub struct HalamanInbox {
     pub ukuran: i64,
     /// Rincian seluruh tugas per status, untuk ringkasan di Beranda.
     pub per_status: Vec<JumlahPerStatus>,
+    /// Peringatan bagi Kaprodi: berkas Berjalan atau Intervensi di prodinya yang belum punya Dosen Pembimbing
+    /// (logbook dan laporannya tidak bisa divalidasi). 0 bagi peran lain; tidak ikut pencarian dan paginasi.
+    pub berjalan_tanpa_pembimbing: i64,
 }
 
 struct Kandidat {
@@ -113,6 +117,8 @@ pub async fn inbox(
     let halaman = q.halaman.unwrap_or(1).max(1);
     let ukuran = q.ukuran.unwrap_or(UKURAN_BAWAAN).clamp(1, UKURAN_MAKS);
 
+    let berjalan_tanpa_pembimbing = jumlah_berjalan_tanpa_pembimbing(&status.db, &pengguna).await?;
+
     let transisi = workflow::transisi_biasa_per_status(&status.db).await?;
     // Status yang menunggu aksi salah satu peran pengguna (penyaring kasar; keputusan akhir di bawah).
     let status_relevan: Vec<String> = transisi
@@ -132,6 +138,7 @@ pub async fn inbox(
             halaman: halaman as i64,
             ukuran: ukuran as i64,
             per_status: vec![],
+            berjalan_tanpa_pembimbing,
         }));
     }
 
@@ -260,5 +267,6 @@ pub async fn inbox(
         halaman: halaman as i64,
         ukuran: ukuran as i64,
         per_status,
+        berjalan_tanpa_pembimbing,
     }))
 }

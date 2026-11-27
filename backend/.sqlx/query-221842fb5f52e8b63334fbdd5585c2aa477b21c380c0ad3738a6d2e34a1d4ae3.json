@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT d.id, d.nama, d.nidn, pp.prodi_id AS \"prodi_id!\",\n                  (SELECT count(*) FROM berkas_immersion b\n                    WHERE b.dosen_pembimbing_id = d.id AND b.status::text = ANY($2)) AS \"bimbingan_aktif!\"\n           FROM dosen d\n           JOIN pengguna p ON p.id = d.pengguna_id\n           JOIN peran_pengguna pp ON pp.pengguna_id = p.id AND pp.peran = 'dosen_pembimbing'\n                AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())\n           WHERE d.aktif AND p.aktif AND pp.prodi_id = ANY($1)\n           ORDER BY d.nama, d.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nidn",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "prodi_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "bimbingan_aktif!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "221842fb5f52e8b63334fbdd5585c2aa477b21c380c0ad3738a6d2e34a1d4ae3"
+}

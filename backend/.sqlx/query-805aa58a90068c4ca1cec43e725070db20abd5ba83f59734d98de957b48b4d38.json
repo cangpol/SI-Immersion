@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.status AS \"status: StatusBerkas\", b.dosen_pembimbing_id AS dosen_lama_id,\n                  d.nama AS \"dosen_lama?\", d.pengguna_id AS \"dosen_lama_pengguna_id?\",\n                  m.nama AS mahasiswa, m.nim, m.prodi_id, m.pengguna_id AS mahasiswa_pengguna_id\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           WHERE b.id = ANY($1)\n           ORDER BY m.nama, b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "status: StatusBerkas",
+        "type_info": {
+          "Custom": {
+            "name": "status_berkas",
+            "kind": {
+              "Enum": [
+                "draf",
+                "diajukan",
+                "terverifikasi",
+                "eligible",
+                "matching",
+                "diterima_mitra",
+                "ditempatkan",
+                "la_lengkap",
+                "berjalan",
+                "intervensi",
+                "selesai",
+                "dinilai",
+                "direkognisi",
+                "ditutup",
+                "tidak_lolos",
+                "kedaluwarsa",
+                "mengundurkan_diri",
+                "dibatalkan"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "dosen_lama_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "dosen_lama?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "dosen_lama_pengguna_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "mahasiswa",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "prodi_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "mahasiswa_pengguna_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "805aa58a90068c4ca1cec43e725070db20abd5ba83f59734d98de957b48b4d38"
+}

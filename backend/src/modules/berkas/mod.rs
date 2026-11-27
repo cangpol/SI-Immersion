@@ -3,6 +3,7 @@
 
 pub mod detail;
 pub mod dokumen;
+pub mod pembimbing;
 pub mod pendaftaran;
 
 use axum::{
@@ -29,6 +30,10 @@ pub fn rute() -> Router<Status> {
         .route("/api/berkas/{id}/isian", put(pendaftaran::simpan_isian))
         .route("/api/pendaftaran/saya", get(pendaftaran::saya))
         .route("/api/pendaftaran", post(pendaftaran::daftar))
+        .route(
+            "/api/pembimbing",
+            get(pembimbing::daftar).post(pembimbing::jalankan),
+        )
         .merge(dokumen::rute())
 }
 

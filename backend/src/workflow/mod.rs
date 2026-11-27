@@ -5,6 +5,7 @@
 
 pub mod aksi;
 pub mod notifikasi;
+pub mod pembimbing;
 pub mod prasyarat;
 pub mod status;
 

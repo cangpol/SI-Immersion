@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE berkas_immersion SET dosen_pembimbing_id = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6980027b60311fb31dce58b5fcbe6a89141b6329b0cdb6bbfc5960dff5cb21e0"
+}

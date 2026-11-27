@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.nama, p.id AS pengguna_id, array_agg(pp.prodi_id) AS \"prodi!: Vec<Uuid>\"\n           FROM dosen d\n           JOIN pengguna p ON p.id = d.pengguna_id\n           JOIN peran_pengguna pp ON pp.pengguna_id = p.id AND pp.peran = 'dosen_pembimbing'\n                AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())\n           WHERE d.id = $1 AND d.aktif AND p.aktif AND pp.prodi_id IS NOT NULL\n           GROUP BY d.id, p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "pengguna_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "prodi!: Vec<Uuid>",
+        "type_info": "UuidArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7cc36cb835495c1ab935f80e6082217fd188ab30aed850c8d4307ecafd8c1df1"
+}
