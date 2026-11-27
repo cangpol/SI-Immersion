@@ -310,3 +310,77 @@ Bug: <jelaskan yang terjadi dan yang seharusnya>. Langkah mengulang: <langkah>. 
 ```
 Halaman <nama halaman> terasa ramai. Rapikan sesuai CLAUDE.md bagian Desain: satu tombol primary per kartu, judul berupa kalimat tindakan, empty state yang jelas, mobile-first. Jangan ubah perilaku atau API.
 ```
+
+## Tahap perbaikan setelah review (27 Nov 2026)
+
+Jalankan setelah Prompt 8a, berurutan. Laporan review: https://claude.ai/artifact/WpDYRPbUQFrRZCTYiesZWx
+
+### Prompt R1: penunjukan Dosen Pembimbing
+
+```
+Review menemukan dosen_pembimbing_id tidak pernah diisi lewat aplikasi, sehingga logbook dan laporan tidak bisa divalidasi. Baca bagian "Peran dan hak akses" (Kaprodi menunjuk pembimbing) dan RACI di docs/spesifikasi.md.
+
+Buat rencana dulu dan tunggu persetujuan saya. Lalu:
+- aksi `tunjuk_pembimbing` dan `ganti_pembimbing` (alasan wajib) hanya untuk Kaprodi prodi mahasiswa itu, untuk berkas berstatus eligible sampai berjalan. Satu endpoint, tercatat di jejak_audit dan riwayat.
+- dosen yang dipilih harus berperan dosen_pembimbing aktif; tampilkan jumlah bimbingan aktif tiap dosen.
+- layar Kaprodi "Penunjukan Pembimbing": daftar berkas tanpa pembimbing, pilih dosen, boleh memilih beberapa berkas sekaligus (tiap berkas tetap tercatat sendiri).
+- saat pembimbing diganti, antrean logbook dan laporan yang menunggu Dosen pindah ke dosen baru.
+- tampilkan peringatan di Inbox Kaprodi untuk berkas Berjalan tanpa pembimbing.
+- hapus trigger pengisi pembimbing di backend/seeds/e2e_m6.sql; e2e harus menunjuk pembimbing lewat layar.
+
+Selesai bila: tes 403 untuk Kaprodi prodi lain dan peran lain, tes ganti pembimbing memindahkan antrean, e2e logbook lulus tanpa trigger seed.
+```
+
+### Prompt R2: kelola Mentor oleh PIC Mitra
+
+```
+Review menemukan akun Mentor Mitra tidak bisa dibuat dan lowongan.mentor_id/penempatan.mentor_id tidak pernah diisi lewat aplikasi. Baca subbagian "Approval logbook mingguan" (ganti Mentor) dan modul Mitra di docs/spesifikasi.md.
+
+Buat rencana dulu dan tunggu persetujuan saya. Lalu:
+- PIC Mitra mengundang Mentor (email, nama, jabatan) dengan alur yang sama seperti undangan PIC (kata sandi Argon2id + OTP), peran mentor_mitra dengan cakupan mitra_id.
+- PIC menautkan Mentor ke lowongan dan mengganti Mentor pada penempatan aktif (alasan wajib); antrean logbook, laporan, dan presensi yang menunggu Mentor pindah ke Mentor baru.
+- PIC menonaktifkan Mentor; Mentor nonaktif tidak bisa login dan tidak bisa dipilih.
+- penetapan penempatan ditolak (409, pesan jelas) bila lowongan belum punya Mentor.
+- layar "Tim Mentor" untuk PIC Mitra.
+
+Selesai bila: tes PIC mitra lain ditolak 403, tes ganti Mentor memindahkan antrean, e2e dari undangan Mentor sampai konfirmasi logbook lulus.
+```
+
+### Prompt R3: Pengguna dan Peran, akun mahasiswa otomatis
+
+```
+Review menemukan pengguna kampus hanya bisa didaftarkan lewat SQL. Baca "Peran dan hak akses" di docs/spesifikasi.md dan backend/src/auth/oidc.rs.
+
+Buat rencana dulu dan tunggu persetujuan saya. Lalu:
+- login SSO pertama: bila NIM atau email dari klaim cocok dengan mahasiswa_siakad berstatus aktif, buat pengguna dan peran mahasiswa otomatis. Selain itu tetap ditolak dengan pesan yang ada.
+- layar Biro IT "Pengguna dan Peran": cari pengguna, beri atau cabut peran dengan cakupan (prodi, fakultas, mitra) dan masa berlaku, impor CSV dosen dan pejabat dengan pratinjau baris yang ditolak. Pemberi peran tidak boleh memberi peran kepada dirinya sendiri.
+- semua perubahan tercatat di jejak_audit.
+- layar "Sinkron SIAKAD" untuk BAA atau Biro IT: unggah CSV lewat trait SiakadSource yang sudah ada, pratinjau, waktu sinkron terakhir.
+
+Selesai bila: tes login SSO mahasiswa baru dari cermin SIAKAD, tes mahasiswa nonaktif ditolak, tes hanya biro_it yang bisa mengubah peran, tes tidak bisa memberi peran ke diri sendiri.
+```
+
+### Prompt R4: pengerasan keamanan
+
+```
+Review keamanan menemukan batas laju per IP terlalu ketat untuk Wi-Fi kampus (banyak pengguna satu IP) dan penguncian akun mitra bisa disalahgunakan.
+
+Buat rencana dulu dan tunggu persetujuan saya. Lalu:
+- batas laju login per kombinasi akun/email + IP, dengan batas per IP yang lebih longgar dan bisa diatur lewat env; daftar CIDR kampus opsional (env) yang memakai batas lebih tinggi.
+- penguncian mitra diganti jeda bertahap per akun + IP (mis. 1, 5, 15 menit), bukan kunci akun penuh untuk semua IP.
+- draf logbook di localStorage kedaluwarsa setelah 7 hari.
+- tambahkan `npm audit --omit=dev --audit-level=high` di CI.
+
+Selesai bila: tes 50 login berbeda dari satu IP dalam satu menit berhasil, tes 6 tebakan salah untuk satu akun tetap ditahan, CI hijau.
+```
+
+### Prompt R5: kedaluwarsa berkas dan Tolak oleh Staf Biro
+
+```
+Lewati bagian yang sudah dikerjakan Prompt 8a. Baca "Approval pendaftaran (syarat 80 SKS)" di docs/spesifikasi.md.
+
+- job harian: berkas draf hasil pengembalian yang melewati 5 hari kerja, atau saat pendaftaran periode ditutup, dipindahkan ke kedaluwarsa lewat workflow::jalankan_aksi sebagai sistem, dengan notifikasi ke mahasiswa.
+- tambahkan transisi diajukan -> tidak_lolos aksi `tolak` untuk staf_biro_immersion (alasan wajib) lewat migrasi baru.
+
+Selesai bila: tes job memakai waktu server, tes berkas yang sudah diajukan ulang tidak ikut kedaluwarsa, tes Tolak Staf Biro wajib alasan.
+```

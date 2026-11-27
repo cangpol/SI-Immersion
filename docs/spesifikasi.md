@@ -1,6 +1,6 @@
 # Spesifikasi Aplikasi Immersion UPITRA
 
-Versi 17 November 2026
+Versi 17 November 2026. Sumber: dokumen Claude "Spesifikasi Aplikasi Immersion UPITRA". Dokumen ini adalah bahan rujukan untuk Claude Code, bukan program yang dijalankan.
 
 ## Ringkasan dan prinsip satu jalur
 
@@ -30,6 +30,8 @@ Tujuh aturan "satu jalur" berikut mengikat seluruh desain. Setiap fitur yang mel
 | Tahap 7, asesmen | rubrik, komponen dan bobot nilai, pemetaan ke mata kuliah 40 SKS | bobot nilai mitra lebih besar di Internship, nilai produk usaha di Entrepreneurship |
 
 Aturan Skema dikunci per periode begitu Gate Program Readiness lolos. Perubahan di tengah periode hanya berlaku untuk periode berikutnya, sehingga satu angkatan tidak pernah punya dua versi aturan. Mahasiswa memilih satu skema saat mendaftar. Pindah skema setelah Gate Eligibility hanya lewat pengunduran diri dari berkas lama dan pendaftaran ulang di periode berikutnya, bukan lewat jalur khusus.
+
+**Syarat dasar semua skema: minimal 80 SKS lulus.** Mahasiswa hanya bisa mendaftar Immersion bila SKS lulusnya di SIAKAD sudah 80 atau lebih. Angka ini parameter universitas yang ditetapkan WR Akademik per periode dan dikunci bersama Aturan Skema setelah Gate Program Readiness. Aturan Skema boleh menambah syarat yang lebih ketat (misalnya IPK minimum atau mata kuliah prasyarat), tetapi tidak boleh menurunkan batas 80 SKS. Rincian pemeriksaan dan alur persetujuannya ada di bagian [Workflow persetujuan dan 4 gate](#workflow-persetujuan-dan-4-gate).
 
 ## Peran dan hak akses
 
@@ -66,7 +68,7 @@ Aplikasi terdiri dari 13 modul. Setiap tahap di slide dilayani tepat satu modul 
 | M1 | Kurikulum dan Kebijakan | 1 Strategic Input | Prodi (isi), Biro Immersion (koordinasi) | daftar CPL per prodi, pemetaan 40 SKS ke mata kuliah, dokumen kebijakan akademik, rekap kapasitas mitra dari M3, arah pengembangan program | katalog CPL dan mata kuliah yang bisa dikonversi |
 | M2 | Desain Program dan Aturan Skema | 2 Program Design | Biro Immersion | membuat Program per skema per periode, kuota, Aturan Skema (syarat, dokumen, templat LA, jenis laporan, rubrik, bobot), standar operasional, capacity planning dari kuota mitra | Program berstatus Siap Gate |
 | M3 | Mitra dan Kerja Sama | lintas tahap 1, 4, 8 | Biro Kerja Sama | registrasi dan verifikasi mitra, MoU/PKS dan tanggal kedaluwarsa, lowongan atau proyek per skema dan kuota, titik absen (koordinat dan radius), akun PIC dan mentor, riwayat penilaian mitra | daftar tempat aktif untuk matching |
-| M4 | Pendaftaran dan Kesiapan | 3 Student Readiness | Biro Immersion | halaman sosialisasi dan jadwal, profil mahasiswa (data SIAKAD terkunci + minat, CV, portofolio), pilih satu skema, cek eligibilitas otomatis dari Aturan Skema, verifikasi kelengkapan, validasi akademik Kaprodi, catatan Kemahasiswaan | Berkas berstatus Eligible |
+| M4 | Pendaftaran dan Kesiapan | 3 Student Readiness | Biro Immersion | halaman sosialisasi dan jadwal, profil mahasiswa (data SIAKAD terkunci + minat, CV, portofolio), pilih satu skema, cek eligibilitas otomatis (minimal 80 SKS lulus dari SIAKAD, lalu syarat Aturan Skema), verifikasi kelengkapan, validasi akademik Kaprodi, catatan Kemahasiswaan | Berkas berstatus Eligible |
 | M5 | Matching dan Penempatan | 4 Matching & Placement | Biro Immersion | preferensi mahasiswa (maks. 3 pilihan), rekomendasi kecocokan minat-proyek-CPL, shortlist ke mitra, wawancara dan keputusan mitra, penetapan penempatan, LA digital tiga pihak, KRS paket oleh BAA, status biaya dari Keuangan | Berkas berstatus LA Ditandatangani |
 | M6 | Pelaksanaan | 5 Immersion Execution | Biro Immersion | kalender kegiatan, logbook mingguan, presensi foto berlokasi, laporan sesuai skema, unggah luaran, catatan bimbingan, pengumuman per program | logbook dan laporan tervalidasi |
 | M7 | Monitoring dan Intervensi | 6 Monitoring & Intervention | Biro Immersion | jadwal dan berita acara kunjungan, progress report mitra, peringatan dini otomatis (logbook telat, nilai formatif rendah, presensi), tiket kasus dengan satu penanggung jawab, evaluasi formatif | Berkas berstatus Pelaksanaan Selesai |
@@ -107,7 +109,7 @@ Berkas Immersion hanya punya satu urutan status. Setiap tombol hanya muncul untu
 Diagram state machine Berkas Immersion (versi teks):
 
 ```
-Tahap 3   draf -> diajukan -> terverifikasi -> eligible
+Tahap 3   draf -> [cek otomatis: aktif, SKS lulus >= 80, syarat skema] -> diajukan -> terverifikasi -> eligible
           (diajukan/terverifikasi -> draf bila "dikembalikan untuk revisi")
           [Gate Eligibility, diputuskan pimpinan]
 Tahap 4   matching -> diterima_mitra -> ditempatkan -> la_lengkap
@@ -133,7 +135,7 @@ Revisi selalu kembali ke Draf dan masuk lagi lewat urutan yang sama. Intervensi 
 | PKS/MoU | Draf → Ditandatangani → Berlaku → Kedaluwarsa | Diperpanjang (versi baru, alur yang sama) |
 | Lowongan atau Proyek | Draf → Diajukan → Dipublikasikan → Penuh → Ditutup | Dikembalikan ke Draf |
 | Learning Agreement | Draf (otomatis dari penempatan) → TTD Mahasiswa → TTD Mitra → TTD Kaprodi = Berlaku | Amandemen: versi baru lewat urutan tanda tangan yang sama, versi lama diarsip |
-| Logbook | Belum Diisi → Diisi → Dikonfirmasi Mentor → Divalidasi Pembimbing | Dikembalikan ke Diisi; Terlambat (penanda, bukan status) |
+| Logbook | Belum Diisi → Draf → Diajukan → Dikonfirmasi Mentor → Divalidasi Pembimbing; Dikembalikan → Draf | Dikembalikan ke Diisi; Terlambat (penanda, bukan status) |
 | Laporan | Belum Diunggah → Diunggah → Diperiksa Mentor → Diterima Pembimbing | Dikembalikan ke Diunggah |
 | Kasus | Dibuka → Ditriase (penanggung jawab ditetapkan) → Ditangani → Selesai → Ditutup | Eskalasi ke atasan penanggung jawab, kasus tetap satu |
 | Penilaian | Dibuka → Komponen Terisi → Ditetapkan Kaprodi → Terposting | Koreksi Nilai: diajukan Kaprodi, diputus BAA |
@@ -151,7 +153,7 @@ Setiap persetujuan berjalan berurutan dalam satu rantai: pengaju, pemeriksa, sat
 | Pemetaan CPL dan 40 SKS | Kaprodi | Biro Immersion (kelengkapan) | WR Akademik (pengesahan desain akademik) | 10 hari kerja |
 | Program dan Aturan Skema | Biro Immersion | Kaprodi terkait (catatan) | masuk Gate Program Readiness | sesuai jadwal gate |
 | Registrasi mitra dan PKS | PIC Mitra | Staf Biro Kerja Sama | Kepala Biro Kerja Sama | 10 hari kerja |
-| Pendaftaran mahasiswa | Mahasiswa | Staf Biro Immersion (kelengkapan dan cek otomatis) | Kaprodi (validasi akademik) | 5 hari kerja |
+| Pendaftaran mahasiswa | Mahasiswa | sistem (cek otomatis 80 SKS dan syarat skema), lalu Staf Biro Immersion (kelengkapan) | Kaprodi (validasi akademik) | 5 hari kerja |
 | Penerimaan kandidat | Biro Immersion (shortlist) | Mentor Mitra (wawancara) | PIC Mitra | 7 hari kerja |
 | Penetapan penempatan | Staf Biro Immersion | Kaprodi (kesesuaian CPL) | Kepala Biro Immersion | 3 hari kerja |
 | Learning Agreement | sistem (dari penempatan) | mahasiswa, PIC Mitra, Kaprodi menandatangani berurutan | Kaprodi (tanda tangan terakhir) | 5 hari kerja |
@@ -162,6 +164,42 @@ Setiap persetujuan berjalan berurutan dalam satu rantai: pengaju, pemeriksa, sat
 | Rekognisi 40 SKS | Kaprodi (dari nilai final) | Keuangan (status lunas, otomatis) | BAA (posting ke SIAKAD) | 5 hari kerja |
 
 Tenggat di atas adalah usulan awal yang perlu disepakati unit masing-masing.
+
+### Approval pendaftaran (syarat 80 SKS)
+
+Pendaftaran punya satu urutan saja: cek otomatis oleh sistem, lalu Staf Biro Immersion, lalu Kaprodi, lalu Gate Eligibility per angkatan. Tidak ada jalan pintas, tidak ada pendaftaran lewat Admin, dan tidak ada orang yang bisa mengabaikan syarat 80 SKS.
+
+| Langkah | Pelaku | Yang dilakukan | Pilihan aksi | Status berkas setelahnya | Tenggat |
+| --- | --- | --- | --- | --- | --- |
+| 1. Isi formulir | Mahasiswa | Memilih satu skema dan Program, mengisi minat, mengunggah dokumen wajib skema. Data SIAKAD (SKS lulus, IPK, semester, status aktif) tampil terkunci, tidak bisa diketik. Panel syarat menunjukkan tiap syarat dengan tanda terpenuhi atau belum. | Simpan, Ajukan | Draf | selama pendaftaran dibuka |
+| 2. Cek otomatis | Sistem | Saat Ajukan ditekan, server memeriksa: status aktif, SKS lulus minimal 80, syarat tambahan Aturan Skema, dokumen wajib lengkap, belum punya berkas di periode ini. Nilai SKS dan IPK saat itu disimpan sebagai snapshot di berkas. | lolos atau ditolak otomatis | Diajukan (bila lolos); tetap Draf (bila gagal) | seketika |
+| 3. Verifikasi kelengkapan | Staf Biro Immersion | Memeriksa keaslian dan kesesuaian dokumen, bukan menilai akademik. | Verifikasi, Kembalikan, Tolak | Terverifikasi | 3 hari kerja |
+| 4. Validasi akademik | Kaprodi mahasiswa | Memeriksa kecocokan skema dengan prodi, mata kuliah prasyarat, dan rencana pemetaan 40 SKS. | Setujui, Kembalikan, Tolak | Eligible | 2 hari kerja |
+| 5. Gate Eligibility | Rektor dan WR Akademik | Memutuskan daftar Eligible satu angkatan sekaligus, bukan per orang. | Tetapkan paket | Matching | sesuai jadwal gate |
+
+**Bila SKS belum 80.** Tombol Ajukan nonaktif dan pesan menjelaskan posisi mahasiswa, misalnya: "SKS lulus Anda 74 dari minimal 80. Anda bisa mendaftar setelah nilai semester ini masuk SIAKAD." Formulir tetap bisa disimpan sebagai Draf. Bila angka di SIAKAD salah, mahasiswa melapor ke BAA, BAA memperbaiki di SIAKAD, dan aplikasi membaca angka baru pada sinkronisasi berikutnya. Staf Biro maupun Kaprodi tidak bisa mengubah atau mengabaikan angka SKS di aplikasi.
+
+**Pemeriksaan ulang.** Sistem memeriksa ulang status aktif dan SKS saat Kaprodi menyetujui dan saat paket Gate Eligibility disusun. Mahasiswa yang berubah status (cuti, nonaktif) otomatis ditandai dan masuk Inbox Staf Biro Immersion sebagai kasus.
+
+**Kembalikan (revisi).** Wajib menyebut alasan dan bagian yang perlu diperbaiki. Berkas kembali ke Draf di tangan mahasiswa dengan catatan itu. Setelah diperbaiki, Ajukan ulang selalu menempuh urutan yang sama dari langkah 2, siapa pun yang mengembalikan. Tenggat revisi 5 hari kerja atau sampai pendaftaran ditutup, mana yang lebih dulu; lewat tenggat, berkas menjadi Kedaluwarsa.
+
+**Tolak.** Wajib menyebut alasan, dan hanya untuk alasan yang tidak bisa diperbaiki (misalnya dokumen palsu atau prodi tidak membuka skema itu). Berkas menjadi Tidak Lolos untuk periode ini. Mahasiswa bisa mendaftar lagi di periode berikutnya dengan berkas baru.
+
+### Approval logbook mingguan
+
+Logbook diisi per minggu kegiatan (Senin sampai Minggu) di halaman mahasiswa, satu entri per minggu per berkas. Mahasiswa boleh mencatat kegiatan harian sepanjang minggu sebagai Draf, lalu mengajukannya sekali di akhir minggu. Jam kerja terisi otomatis dari presensi, sehingga mahasiswa tidak mengetik jam dua kali.
+
+| Langkah | Pelaku | Yang dilakukan | Pilihan aksi | Status logbook setelahnya | Tenggat |
+| --- | --- | --- | --- | --- | --- |
+| 1. Isi dan ajukan | Mahasiswa | Uraian kegiatan per hari, CPL yang dilatih, kendala, refleksi singkat, lampiran bukti bila ada. | Simpan, Ajukan | Diajukan | Senin 23.59 WIB minggu berikutnya (pengingat Senin 12.00 WIB) |
+| 2. Konfirmasi kegiatan | Mentor Mitra | Memastikan kegiatan dan jam benar terjadi di tempat kerja. | Konfirmasi, Kembalikan | Dikonfirmasi Mentor | 7 hari |
+| 3. Validasi akademik | Dosen Pembimbing | Menilai relevansi kegiatan dengan CPL dan kualitas refleksi, memberi komentar. | Validasi, Kembalikan | Divalidasi Pembimbing (terkunci) | 7 hari |
+
+**Kembalikan (revisi).** Mentor atau Dosen Pembimbing wajib menulis alasan. Logbook kembali ke Draf di tangan mahasiswa; setelah diperbaiki, Ajukan ulang selalu mulai lagi dari Mentor Mitra. Logbook tidak punya aksi Tolak, karena kegiatan satu minggu selalu bisa diperbaiki, bukan dibuang.
+
+**Bila pemeriksa terlambat.** Lewat 7 hari, pengingat dikirim ke pemeriksa. Lewat 10 hari untuk Mentor, PIC Mitra mendapat notifikasi; lewat 14 hari, kasus terbuka otomatis di Inbox Staf Biro Immersion. Tidak ada persetujuan otomatis, dan tidak ada orang lain yang bisa mengonfirmasi atas nama Mentor. Bila Mentor berganti, PIC Mitra menunjuk Mentor baru di modul Mitra dan antrean logbook pindah ke Mentor baru.
+
+**Bila mahasiswa terlambat.** Minggu yang belum diajukan setelah tenggat ditandai Terlambat tetapi tetap bisa diisi. Dua logbook terlambat memicu peringatan dini ke Dosen Pembimbing. Logbook yang sudah Divalidasi Pembimbing terkunci dan menjadi bahan laporan berkala dan asesmen; jumlah minggu tervalidasi minimum (dari Aturan Skema) menjadi salah satu syarat Gate Completion.
 
 ### Empat gate
 
@@ -340,6 +378,7 @@ Tahap 1 di MVP cukup berupa pemetaan 40 SKS yang diisi Kaprodi di modul Program;
 - [ ] Apa syarat eligibilitas, dokumen wajib, jenis laporan, dan bobot nilai resmi untuk tiap skema?
 - [x] Apakah ada biaya program yang ditagihkan ke mahasiswa atau dibayarkan ke mitra?
 - [ ] Dibangun sendiri oleh Biro IT, oleh vendor, atau di atas platform yang sudah dimiliki kampus?
+- [ ] Apakah 80 SKS dihitung dari SKS lulus saja, atau SKS lulus ditambah SKS yang sedang diambil semester ini? Spesifikasi saat ini memakai SKS lulus saja.
 
 ## Perbandingan dengan website Immersion yang ada
 
@@ -384,3 +423,79 @@ Website di folder `D:\NEW WEBSITE\Website Biro IT\Immersion` (React + Vite, back
 4. Hubungkan keputusan gate ke daftar berkas, dengan tanggal dari server dan penanda tangan dari akun yang login.
 5. Tutup jalur ganda nomor 1, 3, 4, 5, 6, dan 8 di atas, lalu hapus halaman lama.
 6. Tambah presensi foto berlokasi memakai koordinat mitra yang sudah ada, lalu konfirmasi Mentor Mitra di logbook.
+
+## Analisis aplikasi Immersion lama (SIMP)
+
+SIMP adalah aplikasi untuk program Immersion versi lama. Aplikasi di `D:\NEW WEBSITE\simp` adalah aplikasi PHP CodeIgniter 3 dengan MySQL, berjalan di cPanel dengan PHP 7.3. Jejak kodenya menunjukkan aplikasi ini diadaptasi dari sistem PKL/prakerin kampus lain: sinkron pegawai masih memanggil server kepegawaian Politala, dan ada koneksi lama ke database bernama prakerin. Aplikasi ini **menjalankan proses magang tradisional satu skema** (pengajuan, pembimbing, logbook, seminar, nilai), belum model Immersion 8 tahap. Selain itu ada beberapa celah keamanan serius yang sebaiknya ditutup sekarang, sebelum aplikasi baru siap. Dicek pada 17 November 2026 dari kode sumber saja; aplikasi yang berjalan di server tidak diuji.
+
+### Celah keamanan
+
+Rincian celah keamanan SIMP sengaja tidak disimpan di repo ini. Rinciannya ada di dokumen Claude "Spesifikasi Aplikasi Immersion UPITRA" yang hanya bisa dibuka pemilik. Pelajarannya untuk sistem baru sudah tercantum di bagian Keamanan pada CLAUDE.md.
+
+### Cakupan proses dibanding 8 tahap
+
+| Tahap | Di SIMP | Status |
+| --- | --- | --- |
+| 1 Strategic Input, 2 Program Design | tidak ada; tidak ada konsep skema, CPL, atau 40 SKS | Belum |
+| Gate (4) | tidak ada | Belum |
+| 3 Student Readiness | pengajuan magang dan kelengkapan berkas, tanpa cek eligibilitas | Sebagian |
+| 4 Matching & Placement | mahasiswa memilih perusahaan, admin menerima atau menolak pengajuan, cetak surat tugas dan surat pengajuan | Sebagian |
+| 5 Immersion Execution | logbook berupa unggah berkas, konsultasi bimbingan dengan dosen | Sebagian |
+| 6 Monitoring | monev dengan kuesioner untuk pemonev dan koordinator | Sebagian |
+| 7 Assessment | pendaftaran dan verifikasi seminar, jadwal, penguji, penilaian, revisi, pemberkasan, penilaian perusahaan | Sudah (untuk model magang lama) |
+| 8 Outcome | kuesioner dan rekap; tidak ada tracer atau PPEPP | Sebagian |
+
+Yang bisa dipertahankan sebagai ide di aplikasi baru: peta perusahaan (modul SIG dengan koordinat), alur seminar dan penguji yang sudah matang, serta cetak surat otomatis.
+
+### Jalur ganda di SIMP
+
+1. **Tiga pintu login**: login utama, login monev, dan login SIG, masing-masing dengan cara cek kata sandi berbeda.
+2. **Dua halaman tahun akademik** (`Tahun_akademik` dan `Thn_akademik`) dengan rute masing-masing.
+3. **Dua versi kuesioner koordinator** ditambah folder `backup/` berisi controller lama yang masih ikut ter-deploy.
+4. **Penilaian di beberapa tempat**: penilaian perusahaan ada di controller Magang, Perusahaan, dan Sidang.
+5. **Pengajuan diproses dari dua controller** (`Magang` dan `Mahasiswa` sama-sama punya fungsi terima/tolak pengajuan).
+6. **Skrip perbaikan** dan file sisa di folder utama situs.
+
+### Bahan pertimbangan untuk sistem baru
+
+Dari cara SIMP menjalankan program Immersion lama, ada pola yang terbukti dipakai dan layak dibawa, ada yang perlu diubah karena modelnya berbeda, dan ada yang sebaiknya ditinggalkan. Semua butir di bawah dibaca dari kode SIMP; seberapa sering tiap fitur benar-benar dipakai belum dicek di database produksi.
+
+| Fitur atau pola di SIMP | Cara kerjanya di SIMP | Keputusan | Bentuknya di sistem baru |
+| --- | --- | --- | --- |
+| Alur seminar | pendaftaran, verifikasi berkas (terima/tolak), penjadwalan (tanggal, waktu, ruang, penguji), penilaian, revisi, pemberkasan, rekap akhir | **Pertahankan** | menjadi bagian Tahap 7, sebagai komponen asesmen yang bisa diaktifkan per skema lewat Aturan Skema |
+| Riwayat revisi nilai dan judul | tabel `tb_history_seminar_penilaian`, `tb_history_judul`, `tb_history_pemilihan` | **Pertahankan** | diperluas menjadi `riwayat_status` dan `jejak_audit` untuk semua entitas |
+| Penjadwalan seminar otomatis | ada modul algoritma genetika (`GA/GAGenerator`) | **Pertimbangkan** | cek apakah benar dipakai; bila ya, jadikan fitur bantu di modul Asesmen, bukan modul terpisah |
+| Komponen nilai | nilai perusahaan, pembimbing, dan penguji disimpan sebagai detail per komponen | **Pertahankan idenya** | komponen dan bobot dibaca dari rubrik Aturan Skema, tidak tetap di kode |
+| Usulan perusahaan baru oleh mahasiswa | perusahaan usulan masuk tabel sementara, admin memasukkan ke daftar resmi (whitelist) | **Ubah** | mahasiswa mengusulkan mitra lewat formulir, Biro Kerja Sama memverifikasi di modul Mitra; mitra baru wajib punya PKS sebelum lowongan dibuka |
+| Pengajuan berkelompok per perusahaan | pengajuan diterima atau ditolak sekaligus untuk semua mahasiswa di satu perusahaan | **Ubah** | keputusan per mahasiswa (per Berkas), tetapi layar Biro tetap bisa memproses banyak berkas sekaligus |
+| Surat otomatis | surat tugas dan surat pengajuan dibangkitkan dari templat, dengan data tanda tangan pejabat | **Pertahankan** | templat surat per skema, ditandatangani elektronik; nama penanda tangan dari akun, tidak dari isian bebas |
+| Peta perusahaan | modul SIG dengan koordinat perusahaan | **Pertahankan** | peta mitra di modul Mitra, koordinatnya sekaligus dipakai sebagai titik absen |
+| Logbook | satu berkas logbook per mahasiswa diunggah lalu disetujui atau diminta unggah ulang oleh dosen | **Ubah** | logbook mingguan berisi kegiatan dan jam, dikonfirmasi mentor mitra lalu divalidasi dosen; unggahan hanya sebagai bukti |
+| Konsultasi bimbingan | catatan konsultasi termasuk bimbingan tatap muka | **Pertahankan** | catatan bimbingan di modul Pelaksanaan, terhubung ke Berkas |
+| Kelengkapan berkas | unggah berkas dengan status pending, diterima, atau unggah ulang | **Pertahankan idenya** | daftar dokumen wajib diambil dari Aturan Skema, status per dokumen |
+| Monev dan kuesioner | login dan kuesioner terpisah untuk pemonev dan koordinator, dua versi kuesioner | **Ubah** | satu modul Monitoring dengan formulir kunjungan; survei di modul Outcome; satu pintu login |
+| Notifikasi | tabel notifikasi di dalam aplikasi | **Perluas** | Inbox tugas dengan tenggat, ditambah email dan WhatsApp |
+| Level pengguna | admin, koordinator prodi, akademik, dosen, mahasiswa, pembimbing lapangan, pemonev, prakerin; satu akun bisa banyak level | **Pertahankan idenya** | peran + cakupan (prodi, mitra) sesuai matriks RACI; pembimbing lapangan menjadi Mentor Mitra dengan akun sendiri |
+| Tahun akademik | semua data diikat ke `id_tahun_akademik` | **Ubah** | diikat ke Periode Immersion (1 tahun, 2 semester) yang punya tanggal tiap tahap |
+| Sinkron pegawai | menarik data dari server kepegawaian kampus lain lewat kunci teks | **Tinggalkan** | sinkron dari sistem kepegawaian UPITRA lewat API resmi, satu arah, terjadwal |
+| Blog, berita, slideshow | CMS kecil di dalam aplikasi | **Tinggalkan** | pengumuman cukup di halaman Program; berita kampus tetap di situs resmi |
+
+**Pelajaran utamanya:**
+
+1. **SIMP dibangun untuk PKL satu skema**, sehingga konsep skema, CPL, 40 SKS, dan gate harus dirancang dari awal, tidak bisa ditempel ke struktur lama.
+2. **Status disimpan sebagai teks bebas** (misalnya `kirim`, `terima`, `pending`, `reupload`, `approve`, `setuju`) yang tersebar di banyak controller. Ini yang membuat alur sulit dilacak; sistem baru memakai satu mesin status per entitas.
+3. **Logika yang sama ada di beberapa controller** (penilaian di tiga tempat, terima/tolak pengajuan di dua tempat, tiga halaman login). Sistem baru membagi kode per modul dengan satu pemilik.
+4. **Unit di luar Biro (Kaprodi, BAA, Keuangan, pimpinan) belum ikut di aplikasi.** Keputusan mereka kemungkinan masih lewat surat atau pesan, dan ini yang ditarik masuk oleh matriks RACI di sistem baru.
+5. **Mitra belum punya akun penuh.** Pembimbing lapangan baru ada sebagai level; penilaian perusahaan diinput oleh pihak kampus. Di sistem baru mentor mitra mengisi sendiri.
+
+**Perlu dicek di database SIMP sebelum memutuskan:** berapa mahasiswa dan perusahaan per tahun akademik, apakah penjadwalan otomatis benar dipakai, berapa pengajuan yang ditolak dan alasannya, dan kolom penilaian mana yang selalu terisi. Angka ini membantu menentukan kuota, komponen nilai, dan prioritas fitur di sistem baru.
+
+### Data yang layak dipindahkan
+
+**Keputusan (17 Nov 2026): data SIMP tidak dimigrasikan.** Sistem baru dimulai dengan data bersih dari SIAKAD, kepegawaian, dan modul Mitra. Dump `simp_db.sql` hanya dipakai sebagai bahan analisis (jumlah peserta, perusahaan, pola penilaian) dan disimpan sebagai arsip.
+
+### Rekomendasi
+
+1. **Minggu ini:** tutup temuan 1 sampai 6 di server yang sedang berjalan. Perubahannya kecil dan tidak mengubah alur pengguna.
+2. **Sampai aplikasi baru siap:** bila SIMP masih dipakai untuk mahasiswa program lama yang belum selesai, biarkan berjalan tanpa fitur baru; bila tidak, jadikan hanya-baca sekarang.
+3. **Setelah aplikasi baru lolos uji:** arsipkan database dan berkas SIMP, jadikan SIMP hanya-baca selama satu semester untuk rujukan, lalu matikan. Dengan begitu tidak ada dua aplikasi yang aktif bersamaan.
