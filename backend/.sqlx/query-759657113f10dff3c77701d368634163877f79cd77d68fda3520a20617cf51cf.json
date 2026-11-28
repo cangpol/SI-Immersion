@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE pengguna SET kata_sandi_hash = $2, wajib_ganti_sandi = false WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "759657113f10dff3c77701d368634163877f79cd77d68fda3520a20617cf51cf"
+}

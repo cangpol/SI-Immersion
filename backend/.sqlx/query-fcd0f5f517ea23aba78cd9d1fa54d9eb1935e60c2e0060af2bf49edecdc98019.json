@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE otp_login SET percobaan = percobaan + 1\n         WHERE id = $1 AND terpakai_pada IS NULL AND kedaluwarsa_pada > now() AND percobaan < $2\n         RETURNING kode_hash, percobaan",
+  "query": "UPDATE otp_login SET percobaan = percobaan + 1\n         WHERE id = $1 AND tujuan = $2 AND terpakai_pada IS NULL AND kedaluwarsa_pada > now() AND percobaan < $3\n         RETURNING kode_hash, percobaan",
   "describe": {
     "columns": [
       {
@@ -17,6 +17,7 @@
     "parameters": {
       "Left": [
         "Uuid",
+        "Text",
         "Int2"
       ]
     },
@@ -25,5 +26,5 @@
       false
     ]
   },
-  "hash": "933aa3c5dc43aef3cc400b752cfd4664b36bb9224694d8593013ada7e3ab9c7b"
+  "hash": "fcd0f5f517ea23aba78cd9d1fa54d9eb1935e60c2e0060af2bf49edecdc98019"
 }

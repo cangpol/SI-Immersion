@@ -3,7 +3,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { klien } from "../../api/klien";
 import { useSaya } from "../../api/kueri";
@@ -12,6 +12,8 @@ import { FormField } from "../../components/ui/FormField";
 import { Input } from "../../components/ui/Input";
 import { cn } from "../../lib/cn";
 import { GalatPermintaan, pesanGalat } from "../../lib/galat";
+import { KerangkaMasuk } from "./KerangkaMasuk";
+import { wajibGantiSandi } from "./sandi";
 
 const skemaMitra = z.object({
   email: z.string().trim().min(1, "Isi email akun mitra Anda.").email("Email belum benar. Contoh: nama@perusahaan.co.id"),
@@ -90,6 +92,9 @@ function FormMitra() {
       <Button type="submit" memproses={masuk.isPending}>
         Lanjut
       </Button>
+      <Link to="/lupa-sandi" className={kelasButton("ghost")}>
+        Lupa kata sandi?
+      </Link>
     </form>
   );
 }
@@ -157,48 +162,36 @@ export function HalamanMasuk() {
   const kodeGalat = params.get("galat");
 
   if (saya.data) return <Navigate to="/" replace />;
+  if (wajibGantiSandi(saya.error)) return <Navigate to="/ganti-sandi" replace />;
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <img src="/logo.png" alt="Logo IMMERSION Universitas Pignatelli Triputra" width={72} height={72} className="size-[72px]" />
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-wide text-navy">IMMERSION</h1>
-            <p className="text-sm font-semibold text-text-muted">Universitas Pignatelli Triputra</p>
-          </div>
-          <p className="text-text-muted">Masuk untuk melihat tugas dan berkas Immersion Anda.</p>
-        </div>
-
-        <div className="rounded-kartu border border-border bg-card p-5 shadow-kartu sm:p-6">
-          {kodeGalat && (
-            <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
-              Masuk dengan SSO belum berhasil (kode: {kodeGalat}). Coba lagi; bila berulang, hubungi Biro IT.
-            </p>
-          )}
-          <Tabs.Root defaultValue="sso">
-            <Tabs.List aria-label="Cara masuk" className="mb-5 flex gap-1 rounded-xl bg-surface p-1">
-              <Tabs.Trigger value="sso" className={cn(KELAS_TAB)}>
-                SSO Kampus
-              </Tabs.Trigger>
-              <Tabs.Trigger value="mitra" className={cn(KELAS_TAB)}>
-                Akun Mitra
-              </Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content value="sso" className="flex flex-col gap-3">
-              <p className="text-sm text-text-muted">Gunakan akun SSO kampus Anda (mahasiswa, dosen, dan staf).</p>
-              {/* Navigasi penuh (bukan fetch): alur OIDC dimulai dan diakhiri server dengan pengalihan. */}
-              <a href="/api/auth/oidc/masuk" className={kelasButton("primary")}>
-                Masuk dengan SSO Kampus
-              </a>
-            </Tabs.Content>
-            <Tabs.Content value="mitra">
-              <FormMitra />
-            </Tabs.Content>
-          </Tabs.Root>
-          {import.meta.env.DEV && <MasukPengembangan />}
-        </div>
-      </div>
-    </div>
+    <KerangkaMasuk pengantar="Masuk untuk melihat tugas dan berkas Immersion Anda.">
+      {kodeGalat && (
+        <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
+          Masuk dengan SSO belum berhasil (kode: {kodeGalat}). Coba lagi; bila berulang, hubungi Biro IT.
+        </p>
+      )}
+      <Tabs.Root defaultValue={params.get("cara") === "mitra" ? "mitra" : "sso"}>
+        <Tabs.List aria-label="Cara masuk" className="mb-5 flex gap-1 rounded-xl bg-surface p-1">
+          <Tabs.Trigger value="sso" className={cn(KELAS_TAB)}>
+            SSO Kampus
+          </Tabs.Trigger>
+          <Tabs.Trigger value="mitra" className={cn(KELAS_TAB)}>
+            Akun Mitra
+          </Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="sso" className="flex flex-col gap-3">
+          <p className="text-sm text-text-muted">Gunakan akun SSO kampus Anda (mahasiswa, dosen, dan staf).</p>
+          {/* Navigasi penuh (bukan fetch): alur OIDC dimulai dan diakhiri server dengan pengalihan. */}
+          <a href="/api/auth/oidc/masuk" className={kelasButton("primary")}>
+            Masuk dengan SSO Kampus
+          </a>
+        </Tabs.Content>
+        <Tabs.Content value="mitra">
+          <FormMitra />
+        </Tabs.Content>
+      </Tabs.Root>
+      {import.meta.env.DEV && <MasukPengembangan />}
+    </KerangkaMasuk>
   );
 }

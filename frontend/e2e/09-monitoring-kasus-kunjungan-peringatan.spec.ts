@@ -196,7 +196,7 @@ test("Monitoring: kasus sampai ditutup, progress report, peringatan dini, kunjun
 
   // --- Nomor WhatsApp: hanya dengan persetujuan, ditampilkan tersamar, dan dapat dihapus
   await m.goto("/");
-  await m.getByRole("link", { name: "Pengaturan notifikasi" }).click();
+  await m.getByRole("link", { name: "Pengaturan", exact: true }).click();
   await expect(m.getByRole("heading", { name: "Pengaturan" })).toBeVisible();
   await m.getByLabel("Nomor WhatsApp").fill("+6281234567890");
   await m.getByRole("button", { name: "Simpan nomor" }).click();

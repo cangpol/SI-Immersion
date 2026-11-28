@@ -10,6 +10,7 @@ pub mod mitra;
 pub mod oidc;
 pub mod pengguna;
 pub mod peran;
+pub mod sandi;
 pub mod saya;
 pub mod sesi;
 
@@ -32,6 +33,9 @@ pub fn rute(konfig: &Konfigurasi) -> Router<Status> {
         .route("/api/auth/oidc/callback", get(oidc::callback))
         .route("/api/auth/mitra/masuk", post(mitra::masuk))
         .route("/api/auth/mitra/otp", post(mitra::verifikasi_otp))
+        .route(middleware::PATH_GANTI_SANDI, post(sandi::ganti))
+        .route("/api/auth/mitra/lupa-sandi", post(sandi::lupa))
+        .route("/api/auth/mitra/reset-sandi", post(sandi::reset))
         .route("/api/auth/dev/masuk", post(dev::masuk_dev));
     dengan_batas_jaringan(
         auth,
@@ -40,7 +44,7 @@ pub fn rute(konfig: &Konfigurasi) -> Router<Status> {
         &konfig.jaringan_kampus,
         konfig.percaya_proxy,
     )
-    .route("/api/auth/keluar", post(saya::keluar))
+    .route(middleware::PATH_KELUAR, post(saya::keluar))
     .route("/api/saya", get(saya::saya))
     .route(
         "/api/saya/whatsapp",

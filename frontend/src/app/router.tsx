@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 import { HalamanBerkasSaya, HalamanDetailBerkas } from "../features/berkas/HalamanBerkas";
 import { HalamanPembimbing } from "../features/berkas/HalamanPembimbing";
+import { HalamanGantiSandi } from "../features/auth/HalamanGantiSandi";
+import { HalamanLupaSandi } from "../features/auth/HalamanLupaSandi";
 import { HalamanMasuk } from "../features/auth/HalamanMasuk";
 import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanGate } from "../features/gate/HalamanGate";
@@ -48,6 +50,8 @@ function AlihkanKeLogin() {
 
 export const router = createBrowserRouter([
   { path: "/login", element: <HalamanMasuk /> },
+  { path: "/lupa-sandi", element: <HalamanLupaSandi /> },
+  { path: "/ganti-sandi", element: <HalamanGantiSandi /> },
   // Alamat lama (dan tujuan pengalihan galat SSO dari server) tetap berfungsi, termasuk parameter ?galat=.
   { path: "/masuk", element: <AlihkanKeLogin /> },
   { path: "/kesehatan", element: <HalamanKesehatan /> },

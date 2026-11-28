@@ -408,7 +408,8 @@ pub async fn undang(
     .fetch_one(&mut *tx)
     .await?;
     let pic_id = sqlx::query_scalar!(
-        "INSERT INTO pengguna (tipe, nama, email, kata_sandi_hash) VALUES ('mitra', $1, $2, $3) RETURNING id",
+        "INSERT INTO pengguna (tipe, nama, email, kata_sandi_hash, wajib_ganti_sandi)
+         VALUES ('mitra', $1, $2, $3, true) RETURNING id",
         pic_nama,
         pic_email,
         hash

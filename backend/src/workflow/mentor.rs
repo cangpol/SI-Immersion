@@ -672,7 +672,7 @@ pub async fn aktifkan(
             ));
         }
         sqlx::query!(
-            "UPDATE pengguna SET aktif = true, kata_sandi_hash = $2 WHERE id = $1",
+            "UPDATE pengguna SET aktif = true, kata_sandi_hash = $2, wajib_ganti_sandi = true WHERE id = $1",
             mentor_id,
             hash_sandi_baru
         )

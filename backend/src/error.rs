@@ -37,6 +37,8 @@ pub enum GalatApi {
         detik: u64,
     },
     CsrfTidakValid,
+    /// Akun masih memakai kata sandi sementara; hanya ganti kata sandi dan keluar yang diizinkan.
+    WajibGantiSandi,
     Dilarang(String),
     TidakDitemukan(String),
     /// Data pernah ada tetapi sudah dihapus dengan sengaja (mis. foto presensi setelah masa simpan).
@@ -64,7 +66,9 @@ impl GalatApi {
         match self {
             Self::PermintaanTidakValid(_) => StatusCode::BAD_REQUEST,
             Self::BelumMasuk | Self::KredensialSalah | Self::OtpSalah => StatusCode::UNAUTHORIZED,
-            Self::Dilarang(_) | Self::CsrfTidakValid => StatusCode::FORBIDDEN,
+            Self::Dilarang(_) | Self::CsrfTidakValid | Self::WajibGantiSandi => {
+                StatusCode::FORBIDDEN
+            }
             Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
             Self::SudahDihapus(_) => StatusCode::GONE,
             Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
@@ -98,6 +102,7 @@ impl GalatApi {
             Self::OtpTerlaluSering { .. } => "otp_terlalu_sering",
             Self::BatasAkun { .. } => "terlalu_banyak_permintaan",
             Self::CsrfTidakValid => "csrf_tidak_valid",
+            Self::WajibGantiSandi => "wajib_ganti_sandi",
             Self::Dilarang(_) => "dilarang",
             Self::TidakDitemukan(_) => "tidak_ditemukan",
             Self::SudahDihapus(_) => "sudah_dihapus",
@@ -134,6 +139,7 @@ impl GalatApi {
             Self::OtpTerlaluSering { detik } => format!("Kode untuk akun ini sudah terlalu sering diminta. Pakai kode terakhir di email Anda, atau coba lagi dalam {} menit.", detik.div_ceil(60)),
             Self::BatasAkun { detik } => format!("Terlalu banyak percobaan masuk untuk akun ini. Tunggu {detik} detik lalu coba lagi."),
             Self::CsrfTidakValid => "Token CSRF tidak ada atau tidak cocok. Muat ulang halaman lalu ulangi aksinya.".into(),
+            Self::WajibGantiSandi => "Anda masih memakai kata sandi sementara. Ganti dulu kata sandinya sebelum memakai portal.".into(),
             Self::MetodeTidakDiizinkan => {
                 "Metode HTTP ini tidak tersedia untuk alamat tersebut. Periksa dokumentasi API di /api/docs/openapi.json.".into()
             }

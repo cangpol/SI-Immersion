@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT CEIL(EXTRACT(EPOCH FROM (dibuat_pada + interval '1 hour' - now())))::bigint AS \"detik!\"\n           FROM otp_login\n           WHERE pengguna_id = $1 AND tujuan = $2 AND dibuat_pada > now() - interval '1 hour'\n           ORDER BY dibuat_pada DESC\n           OFFSET $3 LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "detik!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c5ba00a30a605d5d35351e53a81e73a645cf576a269a2a007da8b924aec3e23a"
+}

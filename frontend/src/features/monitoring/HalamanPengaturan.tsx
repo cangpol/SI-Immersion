@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useSaya } from "../../api/kueri";
 import { useAturWhatsapp, useWhatsapp } from "../../api/monitoring";
-import { Button } from "../../components/ui/Button";
+import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { FormField } from "../../components/ui/FormField";
 import { Input } from "../../components/ui/Input";
@@ -10,7 +12,7 @@ import { pesanGalat } from "../../lib/galat";
 const FORMAT_NOMOR = /^\+[1-9][0-9]{7,14}$/;
 
 /**
- * Pengaturan notifikasi milik sendiri. Nomor WhatsApp opsional dan hanya dipakai untuk pemberitahuan (pengingat logbook
+ * Pengaturan milik sendiri: kata sandi (akun mitra) dan notifikasi. Nomor WhatsApp opsional dan hanya dipakai untuk pemberitahuan (pengingat logbook
  * dan sejenisnya), tidak pernah untuk tindakan. Tersimpan hanya bila Anda menyetujui (UU 27/2022); dapat dihapus kapan saja.
  */
 export function HalamanPengaturan() {
@@ -19,6 +21,7 @@ export function HalamanPengaturan() {
   const { tampilkan } = useToast();
   const [nomor, setNomor] = useState("");
   const [setuju, setSetuju] = useState(false);
+  const mitra = useSaya().data?.tipe === "mitra";
   const [galat, setGalat] = useState<{ nomor?: string; setuju?: string }>({});
 
   const simpan = () => {
@@ -43,6 +46,16 @@ export function HalamanPengaturan() {
     <div>
       <h1 className="mb-1 text-2xl font-extrabold text-navy">Pengaturan</h1>
       <p className="mb-4 text-sm text-text-muted">Cara portal memberi tahu Anda. Pemberitahuan tidak pernah meminta kata sandi, kode, atau persetujuan.</p>
+      {mitra && (
+        <Card className="mb-4">
+          <CardHeader judul="Kata sandi" deskripsi="Dipakai untuk masuk sebagai akun mitra, bersama kode yang dikirim ke email Anda." />
+          <CardBody>
+            <Link to="/ganti-sandi" className={kelasButton("outline", "w-full sm:w-auto")}>
+              Ganti kata sandi
+            </Link>
+          </CardBody>
+        </Card>
+      )}
       <Card>
         <CardHeader judul="Nomor WhatsApp" deskripsi="Opsional. Tanpa nomor, pemberitahuan tetap sampai lewat email dan terlihat di aplikasi." />
         <CardBody className="flex flex-col gap-4">

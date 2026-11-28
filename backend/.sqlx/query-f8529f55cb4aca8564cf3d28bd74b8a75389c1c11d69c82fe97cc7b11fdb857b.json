@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO pengguna (tipe, nama, email, kata_sandi_hash) VALUES ('mitra', $1, $2, $3) RETURNING id",
+  "query": "INSERT INTO pengguna (tipe, nama, email, kata_sandi_hash, wajib_ganti_sandi)\n         VALUES ('mitra', $1, $2, $3, true) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -20,5 +20,5 @@
       false
     ]
   },
-  "hash": "245b2305ea43894be887d34446fa49981fb3f5631b7a02393e0016f43468ccf5"
+  "hash": "f8529f55cb4aca8564cf3d28bd74b8a75389c1c11d69c82fe97cc7b11fdb857b"
 }

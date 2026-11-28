@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kata_sandi_hash FROM pengguna WHERE id = $1 AND aktif FOR NO KEY UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kata_sandi_hash",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "7e529f0f4f069dcb110522f27b4e74cf6fe106291a1165e1d6d29bf3a3ccaa78"
+}

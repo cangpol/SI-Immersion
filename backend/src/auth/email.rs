@@ -26,6 +26,16 @@ pub trait PengirimEmail: Send + Sync {
                 .await
         })
     }
+
+    fn kirim_otp_reset<'a>(&'a self, ke: &'a str, kode: &'a str) -> HasilKirim<'a> {
+        Box::pin(async move {
+            let isi = format!(
+                "Kode untuk mengatur ulang kata sandi Portal Immersion UPITRA Anda: {kode}\n\nKode berlaku sebentar dan hanya untuk Anda. Jangan berikan kode ini kepada siapa pun, termasuk pihak yang mengaku dari kampus. Bila Anda tidak meminta reset, abaikan email ini; kata sandi Anda tidak berubah."
+            );
+            self.kirim_pesan(ke, "Reset kata sandi Portal Immersion UPITRA", &isi)
+                .await
+        })
+    }
 }
 
 /// HANYA untuk development: kode OTP ditulis ke log. Tidak pernah dipasang saat APP_ENV=production.
@@ -46,6 +56,13 @@ impl PengirimEmail for EmailLog {
     fn kirim_otp<'a>(&'a self, ke: &'a str, kode: &'a str) -> HasilKirim<'a> {
         Box::pin(async move {
             tracing::warn!(penerima = %ke, kode = %kode, "[DEV] email OTP tidak dikirim, hanya dicatat");
+            Ok(())
+        })
+    }
+
+    fn kirim_otp_reset<'a>(&'a self, ke: &'a str, kode: &'a str) -> HasilKirim<'a> {
+        Box::pin(async move {
+            tracing::warn!(penerima = %ke, kode = %kode, "[DEV] email reset kata sandi tidak dikirim, hanya dicatat");
             Ok(())
         })
     }

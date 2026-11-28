@@ -103,6 +103,11 @@ sed -i "s/^VERSI=.*/VERSI=<tag-lama>/" deploy/.env.prod
 immersion up -d --no-build
 ```
 
+**Rilis kata sandi mitra** (migrasi `20261129000001`): semua akun mitra yang sudah punya kata sandi akan **dipaksa
+menggantinya** pada pemakaian berikutnya, juga yang sesinya sedang terbuka. Beri tahu PIC Mitra sebelum memperbarui,
+dan pastikan SMTP berfungsi (login dan lupa kata sandi bergantung padanya). Bila kode di-rollback ke versi sebelum
+migrasi ini, login mitra tetap jalan, tetapi akun yang diundang selama rollback tidak ditandai wajib ganti.
+
 Rollback kode **tidak membalik migrasi basis data**. Migrasi proyek ini bersifat menambah (tabel dan kolom baru), jadi
 versi lama umumnya tetap berjalan di atas skema baru. Bila sebuah migrasi merusak data, pulihkan dari cadangan
 (bagian 7) sebelum migrasi itu.
@@ -233,6 +238,9 @@ SQL
 ```
 
 Catat siapa yang melepasnya dan alasannya; langkah SQL tidak masuk `jejak_audit`.
+
+Mitra yang **lupa kata sandi** tidak memerlukan SQL: pakai "Lupa kata sandi?" di tab Akun Mitra. Reset yang berhasil
+juga melepas jedanya.
 
 | Gejala | Sebab dan perbaikan |
 | --- | --- |

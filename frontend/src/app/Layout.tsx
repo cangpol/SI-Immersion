@@ -1,14 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, LogOut, Menu, Settings, X } from "lucide-react";
 import { useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { klien } from "../api/klien";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useSaya } from "../api/kueri";
 import { Button, kelasButton } from "../components/ui/Button";
 import { cn } from "../lib/cn";
 import { HalamanDepan } from "../features/depan/HalamanDepan";
-import { hapusSemuaDraf } from "../features/pelaksanaan/drafLokal";
+import { wajibGantiSandi } from "../features/auth/sandi";
+import { useKeluar } from "../features/auth/useKeluar";
 import { LABEL_PERAN } from "../lib/peran";
 import { BERANDA, itemMenu, type ItemMenu } from "./menu";
 
@@ -41,21 +40,9 @@ function TautanMenu({ item, gaya }: { item: ItemMenu; gaya: "samping" | "bawah" 
 /** Kerangka halaman setelah masuk: sidebar navy (desktop), bottom navigation (mahasiswa di HP), header nama + peran. */
 export function Layout() {
   const saya = useSaya();
-  const klienKueri = useQueryClient();
-  const navigasi = useNavigate();
   const lokasi = useLocation();
   const [drawer, setDrawer] = useState(false);
-
-  const keluar = useMutation({
-    mutationFn: async () => {
-      await klien.POST("/api/auth/keluar");
-    },
-    onSettled: () => {
-      hapusSemuaDraf();
-      klienKueri.clear();
-      navigasi("/login", { replace: true });
-    },
-  });
+  const keluar = useKeluar();
 
   if (saya.isPending) {
     return (
@@ -65,6 +52,8 @@ export function Layout() {
       </div>
     );
   }
+  // Akun dengan kata sandi sementara: server menolak semua hal lain, jadi langsung ke layar ganti kata sandi.
+  if (wajibGantiSandi(saya.error)) return <Navigate to="/ganti-sandi" replace />;
   if (saya.isError) {
     return (
       <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
@@ -148,7 +137,7 @@ export function Layout() {
             <p className="truncate text-sm font-bold text-text">{pengguna.nama}</p>
             <p className="truncate text-xs text-text-muted">{peran}</p>
           </div>
-          <Link to="/pengaturan" aria-label="Pengaturan notifikasi" className={kelasButton("ghost", "shrink-0 px-2.5 sm:px-4")}>
+          <Link to="/pengaturan" aria-label="Pengaturan" className={kelasButton("ghost", "shrink-0 px-2.5 sm:px-4")}>
             <Settings className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Pengaturan</span>
           </Link>

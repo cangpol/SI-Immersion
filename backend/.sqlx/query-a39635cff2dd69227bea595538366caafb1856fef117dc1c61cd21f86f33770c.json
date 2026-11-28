@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.email, p.kata_sandi_hash AS \"kata_sandi_hash!\",\n                  EXISTS (SELECT 1 FROM otp_login o\n                          WHERE o.id = $2 AND o.pengguna_id = p.id AND o.tujuan = 'reset') AS \"kodenya!\"\n           FROM pengguna p\n           WHERE lower(p.email) = lower($1) AND p.tipe = 'mitra' AND p.aktif AND p.kata_sandi_hash IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kata_sandi_hash!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "kodenya!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "a39635cff2dd69227bea595538366caafb1856fef117dc1c61cd21f86f33770c"
+}

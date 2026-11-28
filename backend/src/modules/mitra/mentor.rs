@@ -257,13 +257,13 @@ pub async fn undang(
         // Indeks unik pada lower(email) menjaga dua undangan bersamaan: yang kedua mendapat 409.
         Some(hash) => {
             sqlx::query_scalar!(
-                "INSERT INTO pengguna (tipe, nama, email, kata_sandi_hash, jabatan)
-                 VALUES ('mitra', $1, $2, $3, $4) RETURNING id",
-                nama,
-                email,
-                hash,
-                jabatan
-            )
+            "INSERT INTO pengguna (tipe, nama, email, kata_sandi_hash, jabatan, wajib_ganti_sandi)
+                 VALUES ('mitra', $1, $2, $3, $4, true) RETURNING id",
+            nama,
+            email,
+            hash,
+            jabatan
+        )
             .fetch_one(&mut *tx)
             .await?
         }

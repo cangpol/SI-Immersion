@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id AS sesi_id, s.csrf_hash,\n                  p.id AS pengguna_id, p.nama, p.email, p.tipe AS \"tipe: TipeAkun\"\n           FROM sesi s\n           JOIN pengguna p ON p.id = s.pengguna_id\n           WHERE s.token_hash = $1\n             AND s.dicabut_pada IS NULL\n             AND s.kedaluwarsa_pada > now()\n             AND p.aktif",
+  "query": "SELECT s.id AS sesi_id, s.csrf_hash,\n                  p.id AS pengguna_id, p.nama, p.email, p.tipe AS \"tipe: TipeAkun\", p.wajib_ganti_sandi\n           FROM sesi s\n           JOIN pengguna p ON p.id = s.pengguna_id\n           WHERE s.token_hash = $1\n             AND s.dicabut_pada IS NULL\n             AND s.kedaluwarsa_pada > now()\n             AND p.aktif",
   "describe": {
     "columns": [
       {
@@ -42,6 +42,11 @@
             }
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "wajib_ganti_sandi",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -55,8 +60,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "920f3d516badd8372a7aad78da64b4c489100ba10d14cb47603d94ecb843d9e0"
+  "hash": "6f43d04840b05a74130cecdc275a94956fdbe481bc33eda1ce7c9adee966e2e0"
 }

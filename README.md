@@ -46,7 +46,7 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 
 ## Autentikasi dan otorisasi
 
-- Login: SSO kampus (OIDC, `/api/auth/oidc/masuk`), akun mitra (kata sandi Argon2id + OTP email, jeda bertahap per akun + IP), dan login pengembangan (`POST /api/auth/dev/masuk {"email": ...}`, hanya `APP_ENV=development`; akun contoh ada di `backend/seeds/dev.sql`).
+- Login: SSO kampus (OIDC, `/api/auth/oidc/masuk`), akun mitra (kata sandi Argon2id + OTP email, jeda bertahap per akun + IP; lihat "Kata sandi akun mitra"), dan login pengembangan (`POST /api/auth/dev/masuk {"email": ...}`, hanya `APP_ENV=development`; akun contoh ada di `backend/seeds/dev.sql`).
 - Sesi: cookie `sesi` (HttpOnly, Secure, SameSite=Lax, 8 jam) dan cookie `csrf` (terbaca JS). Request selain GET wajib mengirim isi cookie `csrf` sebagai header `X-CSRF-Token`.
 - Handler memakai extractor `Pengguna`, lalu `wajib_peran(...)` dan `wajib_dalam_cakupan(...)`. Aturan siapa boleh melihat berkas mana hanya ada di `backend/src/auth/cakupan.rs`.
 - Email OTP: di development kode ditulis ke log backend; di production belum ada pengirim email (login mitra menjawab 503) sampai SMTP dikonfigurasi.
@@ -62,9 +62,17 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 
 - `JARINGAN_KAMPUS`: daftar CIDR dipisah koma, berisi alamat IP yang **dilihat server** (biasanya IP publik NAT kampus). Prefiks minimal /8 (IPv4) atau /32 (IPv6). IPv6 dihitung per /64. Satu login mitra memakai 2 permintaan; `/api/auth/keluar` tidak ikut batas rute masuk. Batas laju disimpan di memori, jadi berlaku per instance backend.
 - **Jeda bertahap** (`auth/jeda.rs`, tabel `percobaan_masuk`, tidak ada lagi kunci akun untuk semua IP): kesalahan kata sandi atau OTP ke-1 sampai ke-4 tidak ditahan; ke-5 ditahan 1 menit, ke-6 5 menit, ke-7 dan seterusnya 15 menit (429 `percobaan_ditahan` + `Retry-After`). Reset setelah login lengkap atau 24 jam tanpa percobaan. Percobaan dihitung sebelum diperiksa, sehingga tebakan serentak tidak lolos. Email tak terdaftar diperlakukan sama, dan yang disimpan hanya hash email.
-- Satu OTP paling banyak ditebak 5 kali (dihitung atomik); satu akun paling banyak menerima **10 OTP per jam** (429 `otp_terlalu_sering`).
-- **Risiko yang diketahui:** penyerang dengan banyak IP mendapat percobaan baru dari tiap IP. Kata sandi sementara 16 karakter acak membuat tebakan tidak praktis; bila nanti pengguna memilih kata sandi sendiri, aturannya harus kuat.
+- Satu OTP paling banyak ditebak 5 kali (dihitung atomik); satu akun paling banyak menerima **10 OTP login per jam** (429 `otp_terlalu_sering`) dan, terpisah, 10 kode reset per jam.
+- **Risiko yang diketahui:** penyerang dengan banyak IP mendapat percobaan baru dari tiap IP. Pengguna memilih kata sandi sendiri dengan syarat hanya minimal 12 karakter (tanpa daftar kata sandi umum), jadi `123456789012` masih diterima. OTP email tetap menahan login dengan tebakan yang benar. Pelindung lintas IP (CAPTCHA) belum ada.
 - Unggah dan absen masih memakai batas per IP tersendiri (20 per menit untuk unggah); belum mengenal jaringan kampus.
+
+### Kata sandi akun mitra
+
+- **Kata sandi sementara wajib diganti.** Undangan PIC, undangan Mentor, dan aktifkan kembali memasang `pengguna.wajib_ganti_sandi`. Sesudah masuk, akun itu hanya boleh `POST /api/auth/mitra/sandi` dan keluar; rute lain, termasuk `/api/saya`, menjawab 403 `wajib_ganti_sandi` (diperiksa di satu tempat, `auth/middleware.rs`). Migrasi menandai semua kata sandi mitra yang sudah ada, karena sebelumnya tidak ada cara menggantinya.
+- **Ganti** (`auth/sandi.rs`, layar `/ganti-sandi`, tautan di Pengaturan): 12 sampai 128 karakter, bukan kata sandi lama, bukan email. Sesi lain dan semua OTP dicabut. Salah mengetik kata sandi lama ikut jeda bertahap.
+- **Lupa kata sandi** (layar `/lupa-sandi`): `POST /api/auth/mitra/lupa-sandi` selalu menjawab 202 berisi `tantangan_id` (acak untuk email tak terdaftar), dan kode dibuat serta dikirim **sesudah** menjawab supaya lama jawaban tidak membocorkan keberadaan akun. Akibatnya kegagalan kirim hanya tercatat di log (kodenya dihapus, jadi tidak memakan jatah). `POST /api/auth/mitra/reset-sandi` mencabut semua sesi dan OTP serta melepas jeda akun itu; sesudahnya pengguna masuk seperti biasa.
+- Kode reset dan OTP login tidak saling berlaku (`otp_login.tujuan`), jatahnya terpisah, dan permintaan reset tidak membatalkan OTP login maupun kode reset sebelumnya. Dengan begitu orang yang hanya tahu email seseorang tidak bisa menggagalkan loginnya. Ia masih bisa menghabiskan jatah reset, sehingga reset akun itu tertahan paling lama sekitar satu jam.
+- Audit: `ganti_sandi`, `ganti_sandi_gagal`, `minta_reset_sandi`, `otp_reset_dikirim`, `otp_dibatasi`, `reset_sandi`, `reset_sandi_gagal`, `percobaan_ditahan`. Tanpa kata sandi, kode, atau email.
 
 ### Akun mahasiswa otomatis (login SSO pertama)
 
@@ -117,7 +125,7 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 ### Tim Mentor (PIC Mitra)
 
 - Layar `/modul/mitra/tim-mentor` dan kartu "Mentor lowongan" di detail lowongan; semuanya hanya untuk PIC mitra itu (403 bagi peran lain dan PIC mitra lain). PIC tidak melihat NIM atau data akademik.
-- **Undangan** (`POST /api/mitra/{id}/mentor`) sama dengan undangan PIC: kata sandi sementara tampil sekali, Argon2id, masuk dengan OTP email. Memakai email akun sendiri menambahkan peran Mentor ke akun PIC. **Belum ada fitur ganti atau reset kata sandi**, jadi PIC mengetahui kata sandi awal Mentor; pelindungnya OTP ke email Mentor. Selesaikan ini sebelum dipakai mitra sungguhan.
+- **Undangan** (`POST /api/mitra/{id}/mentor`) sama dengan undangan PIC: kata sandi sementara tampil sekali, Argon2id, masuk dengan OTP email. Memakai email akun sendiri menambahkan peran Mentor ke akun PIC (tanpa kata sandi baru). PIC mengetahui kata sandi sementara itu, karena itu Mentor wajib menggantinya saat pertama masuk (lihat "Kata sandi akun mitra").
 - **Aksi** (`workflow/mentor.rs`, tercatat di `riwayat_status` dan `jejak_audit`): `tautkan_mentor` (`POST /api/lowongan/{id}/mentor`, status apa pun, alasan wajib bila mengganti); `tunjuk_mentor` dan `ganti_mentor` (alasan wajib) pada 1 sampai 50 penempatan aktif dalam satu transaksi (`POST /api/penempatan/mentor`); `nonaktifkan_mentor` (alasan wajib) dan `aktifkan_mentor` (`POST /api/mitra/{id}/mentor/{mentor_id}/aksi`).
 - **Nonaktif** berlaku seketika: peran Mentor berakhir dan tautan lowongan dilepas; bila akunnya tidak punya peran lain, akun dimatikan dan sesi serta OTP-nya dibatalkan. Penempatannya tidak diubah, ditandai "perlu Mentor baru" di Tim Mentor dan di Inbox PIC. Aktif kembali memberi kata sandi sementara baru bila akunnya sempat dimatikan.
 - "Mentor aktif" didefinisikan sekali di fungsi basis data `mentor_aktif(orang, mitra)`. **Penetapan penempatan ditolak 409** bila lowongannya belum punya Mentor aktif.

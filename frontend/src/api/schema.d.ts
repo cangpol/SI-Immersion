@@ -270,6 +270,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/mitra/lupa-sandi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Meminta kode reset. Jawabannya sama untuk email terdaftar maupun tidak. */
+        post: operations["lupa_sandi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/mitra/masuk": {
         parameters: {
             query?: never;
@@ -298,6 +315,43 @@ export interface paths {
         put?: never;
         /** Langkah 2: kode OTP. Bila benar, sesi dibuat. */
         post: operations["verifikasi_otp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/mitra/reset-sandi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Memasang kata sandi baru dengan kode dari email. Semua sesi dan OTP akun itu dicabut; pengguna lalu masuk seperti
+         *     biasa (kata sandi baru dan OTP).
+         */
+        post: operations["reset_sandi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/mitra/sandi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mengganti kata sandi akun mitra yang sedang masuk. Sesi lain dicabut; sesi ini tetap. */
+        post: operations["ganti_sandi"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3798,6 +3852,11 @@ export interface components {
         };
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
+        GantiSandi: {
+            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email. */
+            sandi_baru: string;
+            sandi_lama: string;
+        };
         HalamanInbox: {
             /**
              * Format: int64
@@ -4488,6 +4547,9 @@ export interface components {
              */
             urutan_pilihan?: number | null;
         };
+        LupaSandi: {
+            email: string;
+        };
         MahasiswaBimbingan: {
             /** Format: uuid */
             berkas_id: string;
@@ -4953,6 +5015,18 @@ export interface components {
             nim: string;
             prodi: string;
         };
+        ResetSandi: {
+            email: string;
+            /** @description 6 digit dari email */
+            kode: string;
+            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email. */
+            sandi_baru: string;
+            /**
+             * Format: uuid
+             * @description Dari jawaban /api/auth/mitra/lupa-sandi.
+             */
+            tantangan_id: string;
+        };
         RingkasTindakan: {
             /** Format: int64 */
             dikerjakan: number;
@@ -5334,6 +5408,15 @@ export interface components {
             /** @description Selalu `otp`: langkah berikutnya adalah mengirim kode ke /api/auth/mitra/otp. */
             langkah: string;
             /** Format: uuid */
+            tantangan_id: string;
+        };
+        TantanganReset: {
+            /** Format: int32 */
+            berlaku_detik: number;
+            /**
+             * Format: uuid
+             * @description Dikirim kembali bersama kode. Terisi juga untuk email yang tidak terdaftar, agar jawabannya sama.
+             */
             tantangan_id: string;
         };
         TautanUnduh: {
@@ -6265,6 +6348,48 @@ export interface operations {
             };
         };
     };
+    lupa_sandi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LupaSandi"];
+            };
+        };
+        responses: {
+            /** @description Bila email terdaftar, kode dikirim ke email itu */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TantanganReset"];
+                };
+            };
+            /** @description Terlalu sering (lihat Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pengiriman email belum dikonfigurasi */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     masuk: {
         parameters: {
             query?: never;
@@ -6337,6 +6462,122 @@ export interface operations {
             };
             /** @description Kode salah atau kedaluwarsa */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Ditahan karena percobaan gagal atau terlalu sering (lihat Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    reset_sandi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetSandi"];
+            };
+        };
+        responses: {
+            /** @description Kata sandi diganti */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kode salah atau kedaluwarsa */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kata sandi baru tidak memenuhi aturan */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Ditahan karena percobaan gagal atau terlalu sering (lihat Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    ganti_sandi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GantiSandi"];
+            };
+        };
+        responses: {
+            /** @description Kata sandi diganti */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan akun mitra berkata sandi */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kata sandi baru saja diubah lewat jalur lain */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Kata sandi lama salah, atau kata sandi baru tidak memenuhi aturan */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

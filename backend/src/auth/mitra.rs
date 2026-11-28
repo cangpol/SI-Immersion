@@ -1,6 +1,7 @@
 //! Login akun mitra: email + kata sandi (Argon2id) lalu OTP email. Percobaan gagal ditahan bertahap per akun + IP
 //! (`auth::jeda`), login dibatasi per akun + IP per menit, satu OTP hanya boleh ditebak lima kali, dan satu akun
-//! paling banyak menerima sepuluh OTP per jam.
+//! paling banyak menerima sepuluh OTP per jam untuk tiap tujuan. Aturan OTP di sini juga dipakai reset kata sandi
+//! (`auth::sandi`).
 
 use std::sync::OnceLock;
 
@@ -28,10 +29,27 @@ use crate::{
 };
 
 const MAKS_PERCOBAAN_OTP: i32 = 5;
-/// Paling banyak OTP per akun dalam satu jam. Hanya tercapai oleh pemegang kata sandi yang benar; membatasi tebakan
-/// OTP (paling banyak 50 per jam, dari berapa pun IP) dan pengiriman email berulang.
+/// Paling banyak OTP per akun dalam satu jam, per tujuan. Membatasi tebakan OTP (paling banyak 50 per jam, dari berapa
+/// pun IP) dan pengiriman email berulang. Jatah login dan reset TERPISAH: siapa pun yang tahu email bisa meminta kode
+/// reset, dan itu tidak boleh menghabiskan jatah login pemiliknya.
 const MAKS_OTP_PER_JAM: i64 = 10;
-const MASA_OTP_DETIK: u32 = 10 * 60;
+pub(super) const MASA_OTP_DETIK: u32 = 10 * 60;
+
+/// Keperluan sebuah OTP. OTP satu tujuan tidak pernah berlaku untuk tujuan lain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Tujuan {
+    Masuk,
+    Reset,
+}
+
+impl Tujuan {
+    fn sebagai_str(self) -> &'static str {
+        match self {
+            Self::Masuk => "masuk",
+            Self::Reset => "reset",
+        }
+    }
+}
 
 /// Hash kata sandi untuk disimpan di `pengguna.kata_sandi_hash` (Argon2id, parameter bawaan OWASP-sesuai crate).
 pub fn hash_kata_sandi(kata_sandi: &str) -> Result<String, argon2::password_hash::Error> {
@@ -47,7 +65,7 @@ fn hash_tiruan() -> &'static str {
     H.get_or_init(|| hash_kata_sandi("tiruan-agar-waktu-seragam").expect("hash tiruan"))
 }
 
-async fn kata_sandi_cocok(hash: String, kata_sandi: String) -> bool {
+pub(super) async fn kata_sandi_cocok(hash: String, kata_sandi: String) -> bool {
     // Argon2 sengaja berat: jalankan di thread blocking agar tidak menahan runtime.
     tokio::task::spawn_blocking(move || {
         PasswordHash::new(&hash)
@@ -69,30 +87,146 @@ fn hash_otp(tantangan_id: Uuid, kode: &str) -> [u8; 32] {
     h.finalize().into()
 }
 
-/// Batas login per akun + IP per menit, sebelum kata sandi atau OTP diperiksa.
-fn batasi_akun(status: &Status, kunci: Kunci) -> Result<(), GalatApi> {
+/// Batas per akun + IP per menit, sebelum kata sandi atau OTP diperiksa.
+pub(super) fn batasi_akun(status: &Status, kunci: Kunci) -> Result<(), GalatApi> {
     status
         .batas_akun
         .periksa(&(kunci.email_hash, kunci.ip))
         .map_err(|detik| GalatApi::BatasAkun { detik })
 }
 
-/// Mencatat percobaan gagal di jejak audit, berikut jeda yang dipasangnya.
-async fn catat_gagal(
+/// Mengunci baris akun aktif sampai transaksi selesai dan mengembalikan hash kata sandinya saat itu. Dipakai semua
+/// yang menerbitkan OTP atau mengganti kata sandi, supaya bergantian. `NO KEY UPDATE`: tidak bertabrakan dengan
+/// pemeriksaan kunci asing saat sesi dibuat, sehingga tidak saling menunggu dengan verifikasi OTP.
+pub(super) async fn kunci_akun(
+    tx: &mut PgConnection,
+    pengguna_id: Uuid,
+) -> Result<Option<String>, sqlx::Error> {
+    let hash = sqlx::query_scalar!(
+        "SELECT kata_sandi_hash FROM pengguna WHERE id = $1 AND aktif FOR NO KEY UPDATE",
+        pengguna_id
+    )
+    .fetch_optional(tx)
+    .await?;
+    Ok(hash.flatten())
+}
+
+/// Menyimpan OTP baru bila jatah per jam tujuan itu belum habis; pemanggil WAJIB sudah memanggil `kunci_akun`.
+/// `Ok(Err(detik))` = jatah habis, sudah dicatat di audit (pemanggil meng-commit). OTP login baru membatalkan OTP
+/// login lama. Kode reset lama TIDAK dibatalkan, supaya permintaan orang lain tidak menghanguskan kode pemiliknya.
+pub(super) async fn simpan_otp(
     tx: &mut PgConnection,
     konteks: &KonteksPermintaan,
+    pengguna_id: Uuid,
+    tujuan: Tujuan,
+    tantangan_id: Uuid,
+) -> Result<Result<String, u64>, sqlx::Error> {
+    let tunggu = sqlx::query_scalar!(
+        r#"SELECT CEIL(EXTRACT(EPOCH FROM (dibuat_pada + interval '1 hour' - now())))::bigint AS "detik!"
+           FROM otp_login
+           WHERE pengguna_id = $1 AND tujuan = $2 AND dibuat_pada > now() - interval '1 hour'
+           ORDER BY dibuat_pada DESC
+           OFFSET $3 LIMIT 1"#,
+        pengguna_id,
+        tujuan.sebagai_str(),
+        MAKS_OTP_PER_JAM - 1
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(detik) = tunggu {
+        catat_peristiwa_akun(
+            tx,
+            konteks,
+            "otp_dibatasi",
+            pengguna_id,
+            json!({ "tujuan": tujuan.sebagai_str() }),
+        )
+        .await?;
+        return Ok(Err(u64::try_from(detik).unwrap_or(0).max(1)));
+    }
+    if tujuan == Tujuan::Masuk {
+        sqlx::query!(
+            "UPDATE otp_login SET terpakai_pada = now()
+             WHERE pengguna_id = $1 AND tujuan = 'masuk' AND terpakai_pada IS NULL",
+            pengguna_id
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    let kode = format!("{:06}", rand::rng().random_range(0..1_000_000u32));
+    sqlx::query!(
+        "INSERT INTO otp_login (id, pengguna_id, tujuan, kode_hash) VALUES ($1, $2, $3, $4)",
+        tantangan_id,
+        pengguna_id,
+        tujuan.sebagai_str(),
+        &hash_otp(tantangan_id, &kode)[..]
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(Ok(kode))
+}
+
+/// Satu jatah tebakan atas sebuah OTP.
+pub(super) struct Jatah {
+    kode_hash: Vec<u8>,
+    /// Ini tebakan terakhir yang diizinkan.
+    pub(super) terakhir: bool,
+}
+
+impl Jatah {
+    pub(super) fn cocok(&self, tantangan_id: Uuid, kode: &str) -> bool {
+        sama_waktu_tetap(&hash_otp(tantangan_id, kode.trim()), &self.kode_hash)
+    }
+}
+
+/// Mengambil jatah tebakan secara atomik, sehingga tebakan serentak (dari IP mana pun) tetap paling banyak lima.
+/// Kosong bila OTP tidak ada, tujuannya lain, sudah dipakai, kedaluwarsa, atau jatahnya habis.
+pub(super) async fn ambil_jatah(
+    db: &sqlx::PgPool,
+    tantangan_id: Uuid,
+    tujuan: Tujuan,
+) -> Result<Option<Jatah>, sqlx::Error> {
+    let r = sqlx::query!(
+        "UPDATE otp_login SET percobaan = percobaan + 1
+         WHERE id = $1 AND tujuan = $2 AND terpakai_pada IS NULL AND kedaluwarsa_pada > now() AND percobaan < $3
+         RETURNING kode_hash, percobaan",
+        tantangan_id,
+        tujuan.sebagai_str(),
+        MAKS_PERCOBAAN_OTP as i16
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(r.map(|r| Jatah {
+        terakhir: i32::from(r.percobaan) >= MAKS_PERCOBAAN_OTP,
+        kode_hash: r.kode_hash,
+    }))
+}
+
+/// Menghanguskan sebuah OTP. `false` bila sudah dipakai: satu OTP hanya bisa dipakai sekali, juga bila dikirim dua
+/// kali serentak.
+pub(super) async fn pakai_otp(
+    tx: &mut PgConnection,
+    tantangan_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let r = sqlx::query!(
+        "UPDATE otp_login SET terpakai_pada = now() WHERE id = $1 AND terpakai_pada IS NULL",
+        tantangan_id
+    )
+    .execute(tx)
+    .await?;
+    Ok(r.rows_affected() == 1)
+}
+
+/// Mencatat percobaan gagal di jejak audit, berikut jeda yang dipasangnya.
+pub(super) async fn catat_gagal(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    aksi: &str,
     pengguna_id: Uuid,
     metode: &str,
     jeda_detik: Option<u64>,
 ) -> Result<(), sqlx::Error> {
-    catat_peristiwa_akun(
-        tx,
-        konteks,
-        "masuk_gagal",
-        pengguna_id,
-        json!({ "metode": metode }),
-    )
-    .await?;
+    catat_peristiwa_akun(tx, konteks, aksi, pengguna_id, json!({ "metode": metode })).await?;
     if let Some(detik) = jeda_detik {
         catat_peristiwa_akun(
             tx,
@@ -153,7 +287,7 @@ pub async fn masuk(
         .as_ref()
         .map(|a| a.kata_sandi_hash.clone())
         .unwrap_or_else(|| hash_tiruan().to_string());
-    let benar = kata_sandi_cocok(hash, b.kata_sandi).await;
+    let benar = kata_sandi_cocok(hash.clone(), b.kata_sandi).await;
 
     let Some(akun) = akun.filter(|_| benar) else {
         return Err(kegagalan_kata_sandi(&status, &konteks, &b.email, percobaan).await?);
@@ -161,47 +295,20 @@ pub async fn masuk(
     // Kata sandi benar belum berarti masuk: percobaan ini tidak dihitung, hitungan lama tetap sampai OTP benar.
     jeda::kembalikan(&status.db, kunci).await?;
 
-    // Terbitkan OTP baru; OTP lama yang belum dipakai dibatalkan.
     let tantangan_id = Uuid::new_v4();
-    let kode = format!("{:06}", rand::rng().random_range(0..1_000_000u32));
-
     let mut tx = status.db.begin().await?;
-    // Baris akun dikunci supaya permintaan serentak tidak melewati batas OTP per jam.
-    sqlx::query!("SELECT id FROM pengguna WHERE id = $1 FOR UPDATE", akun.id)
-        .fetch_one(&mut *tx)
-        .await?;
-    let tunggu = sqlx::query_scalar!(
-        r#"SELECT CEIL(EXTRACT(EPOCH FROM (dibuat_pada + interval '1 hour' - now())))::bigint AS "detik!"
-           FROM otp_login
-           WHERE pengguna_id = $1 AND dibuat_pada > now() - interval '1 hour'
-           ORDER BY dibuat_pada DESC
-           OFFSET $2 LIMIT 1"#,
-        akun.id,
-        MAKS_OTP_PER_JAM - 1
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-    if let Some(detik) = tunggu {
-        catat_peristiwa_akun(&mut tx, &konteks, "otp_dibatasi", akun.id, json!({})).await?;
-        tx.commit().await?;
-        return Err(GalatApi::OtpTerlaluSering {
-            detik: u64::try_from(detik).unwrap_or(0).max(1),
-        });
+    // Baris akun dikunci: batas OTP per jam tidak terlewati oleh permintaan serentak, dan kata sandi yang diganti
+    // selagi diperiksa tidak menghasilkan OTP.
+    if kunci_akun(&mut tx, akun.id).await? != Some(hash) {
+        return Err(GalatApi::KredensialSalah);
     }
-    sqlx::query!(
-        "UPDATE otp_login SET terpakai_pada = now() WHERE pengguna_id = $1 AND terpakai_pada IS NULL",
-        akun.id
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query!(
-        "INSERT INTO otp_login (id, pengguna_id, kode_hash) VALUES ($1, $2, $3)",
-        tantangan_id,
-        akun.id,
-        &hash_otp(tantangan_id, &kode)[..]
-    )
-    .execute(&mut *tx)
-    .await?;
+    let kode = match simpan_otp(&mut tx, &konteks, akun.id, Tujuan::Masuk, tantangan_id).await? {
+        Ok(kode) => kode,
+        Err(detik) => {
+            tx.commit().await?;
+            return Err(GalatApi::OtpTerlaluSering { detik });
+        }
+    };
     catat_peristiwa_akun(
         &mut tx,
         &konteks,
@@ -241,7 +348,15 @@ async fn kegagalan_kata_sandi(
     .await?;
     let mut tx = status.db.begin().await?;
     if let Some(id) = id {
-        catat_gagal(&mut tx, konteks, id, "kata_sandi", percobaan.jeda_detik).await?;
+        catat_gagal(
+            &mut tx,
+            konteks,
+            "masuk_gagal",
+            id,
+            "kata_sandi",
+            percobaan.jeda_detik,
+        )
+        .await?;
     }
     jeda::bersihkan(&mut *tx).await?;
     tx.commit().await?;
@@ -275,7 +390,7 @@ pub async fn verifikasi_otp(
                   (o.terpakai_pada IS NULL AND o.kedaluwarsa_pada > now()) AS "masih_berlaku!"
            FROM otp_login o
            JOIN pengguna p ON p.id = o.pengguna_id
-           WHERE o.id = $1 AND p.aktif AND p.tipe = 'mitra'"#,
+           WHERE o.id = $1 AND o.tujuan = 'masuk' AND p.aktif AND p.tipe = 'mitra'"#,
         b.tantangan_id
     )
     .fetch_optional(&status.db)
@@ -291,33 +406,21 @@ pub async fn verifikasi_otp(
     }
     let percobaan = jeda::pesan_tempat(&status.db, kunci).await?;
 
-    // Jatah tebakan OTP diambil secara atomik, sehingga tebakan serentak (dari IP mana pun) tetap paling banyak lima.
-    let jatah = sqlx::query!(
-        "UPDATE otp_login SET percobaan = percobaan + 1
-         WHERE id = $1 AND terpakai_pada IS NULL AND kedaluwarsa_pada > now() AND percobaan < $2
-         RETURNING kode_hash, percobaan",
-        b.tantangan_id,
-        MAKS_PERCOBAAN_OTP as i16
-    )
-    .fetch_optional(&status.db)
-    .await?
-    .ok_or(GalatApi::OtpSalah)?;
+    let jatah = ambil_jatah(&status.db, b.tantangan_id, Tujuan::Masuk)
+        .await?
+        .ok_or(GalatApi::OtpSalah)?;
 
-    let cocok = sama_waktu_tetap(&hash_otp(b.tantangan_id, b.kode.trim()), &jatah.kode_hash);
+    let cocok = jatah.cocok(b.tantangan_id, &b.kode);
     let mut tx = status.db.begin().await?;
 
     if !cocok {
-        if i32::from(jatah.percobaan) >= MAKS_PERCOBAAN_OTP {
-            sqlx::query!(
-                "UPDATE otp_login SET terpakai_pada = now() WHERE id = $1 AND terpakai_pada IS NULL",
-                b.tantangan_id
-            )
-            .execute(&mut *tx)
-            .await?;
+        if jatah.terakhir {
+            pakai_otp(&mut tx, b.tantangan_id).await?;
         }
         catat_gagal(
             &mut tx,
             &konteks,
+            "masuk_gagal",
             akun.pengguna_id,
             "otp",
             percobaan.jeda_detik,
@@ -331,14 +434,8 @@ pub async fn verifikasi_otp(
         });
     }
 
-    // Satu OTP hanya bisa dipakai sekali, juga bila dikirim dua kali serentak.
-    let dipakai = sqlx::query!(
-        "UPDATE otp_login SET terpakai_pada = now() WHERE id = $1 AND terpakai_pada IS NULL",
-        b.tantangan_id
-    )
-    .execute(&mut *tx)
-    .await?;
-    if dipakai.rows_affected() == 0 {
+    // Juga menolak bila kata sandi diganti (semua OTP dihanguskan) sejak jatah diambil.
+    if !pakai_otp(&mut tx, b.tantangan_id).await? {
         return Err(GalatApi::OtpSalah);
     }
     jeda::hapus(&mut *tx, kunci).await?;
