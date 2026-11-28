@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT nim, nama, prodi_id, semester, ipk::text AS \"ipk!\", sks_lulus, status_aktif\n           FROM mahasiswa_siakad WHERE nim = ANY($1)",
+  "query": "SELECT nim, nama, prodi_id, semester, ipk::text AS \"ipk!\", sks_lulus, status_aktif, email\n           FROM mahasiswa_siakad WHERE nim = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -37,6 +37,11 @@
         "ordinal": 6,
         "name": "status_aktif",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "email",
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -51,8 +56,9 @@
       false,
       null,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "05cb653349d6626455c327196c7bccf65fd6c624678f8b8fff0deaa15dc432d0"
+  "hash": "7c77e97658ef1fec6f48920d3e05728f4e14a1987dea8810b4716aa04fa94a76"
 }

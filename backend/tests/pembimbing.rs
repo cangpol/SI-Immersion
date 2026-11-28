@@ -541,3 +541,86 @@ async fn inbox_memperingatkan_kaprodi_tentang_berkas_berjalan_tanpa_pembimbing(p
     assert_eq!(jumlah(&d.kaprodi).await, 0);
     assert_eq!(jumlah(&d.kaprodi_lain).await, 1);
 }
+
+#[sqlx::test]
+async fn pembimbing_yang_perannya_dicabut_kembali_masuk_daftar_dan_peringatan_kaprodi(
+    pool: PgPool,
+) {
+    let d = dunia(pool).await;
+    let berjalan = berkas(&d, "N1", 0, "berjalan").await;
+    assert_eq!(tunjuk(&d, &[berjalan], d.dosen_a.0).await.status, 200);
+    let ambil = |daftar: &'static str| {
+        let pool = d.pool.clone();
+        let sesi = Sesi {
+            token: d.kaprodi.token.clone(),
+            csrf: d.kaprodi.csrf.clone(),
+        };
+        async move {
+            panggil(
+                &pool,
+                "GET",
+                &format!("/api/pembimbing?daftar={daftar}"),
+                &sesi,
+                None,
+            )
+            .await
+            .json()
+        }
+    };
+    assert_eq!(ambil("ada").await["total"], 1);
+    assert_eq!(ambil("tanpa").await["total"], 0);
+
+    // Biro IT mencabut peran Dosen Pembimbing lewat aksinya sendiri.
+    let (_, it) =
+        pengguna_dengan_sesi(&d.pool, "it@uji.test", "kampus", &[("biro_it", None, None)]).await;
+    let peran: Uuid = sqlx::query_scalar(
+        "SELECT id FROM peran_pengguna WHERE pengguna_id = $1 AND peran = 'dosen_pembimbing'",
+    )
+    .bind(d.dosen_a.1)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    let detail = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/pengguna/{}", d.dosen_a.1),
+        &it,
+        None,
+    )
+    .await
+    .json();
+    assert_eq!(detail["peran"][0]["bimbingan_terdampak"], 1);
+    let r = panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/pengguna/peran/{peran}/cabut"),
+        &it,
+        Some(json!({ "alasan": "Tugas belajar" })),
+    )
+    .await;
+    assert_eq!(r.status, 204);
+
+    let tanpa = ambil("tanpa").await;
+    assert_eq!(tanpa["total"], 1);
+    assert_eq!(tanpa["berkas"][0]["pembimbing"], "Ani Dosen");
+    assert_eq!(tanpa["berkas"][0]["pembimbing_nonaktif"], true);
+    assert_eq!(ambil("ada").await["total"], 0);
+    let inbox = panggil(&d.pool, "GET", "/api/inbox", &d.kaprodi, None).await;
+    assert_eq!(inbox.json()["berjalan_tanpa_pembimbing"], 1);
+
+    // Masih tercatat punya pembimbing, jadi aksinya ganti dengan alasan; tunjuk ditolak.
+    assert_eq!(tunjuk(&d, &[berjalan], d.dosen_b.0).await.status, 409);
+    assert_eq!(ganti(&d, &[berjalan], d.dosen_b.0, None).await.status, 422);
+    assert_eq!(
+        ganti(
+            &d,
+            &[berjalan],
+            d.dosen_b.0,
+            Some("Peran dosen lama dicabut")
+        )
+        .await
+        .status,
+        200
+    );
+    assert_eq!(ambil("tanpa").await["total"], 0);
+}

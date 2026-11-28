@@ -82,11 +82,11 @@ fn menu_peran(peran: Peran) -> &'static [&'static str] {
         BiroKerjaSama => &["mitra"],
         WrAkademik => &["program", "gate", "outcome", "laporan"],
         Rektor => &["gate", "outcome", "laporan"],
-        Baa => &["berkas", "asesmen", "keuangan", "laporan"],
+        Baa => &["berkas", "asesmen", "keuangan", "laporan", "siakad"],
         BiroKeuangan => &["keuangan", "laporan"],
         BiroKemahasiswaan => &["berkas", "monitoring"],
         Lpm => &["outcome", "laporan"],
-        BiroIt => &["laporan"],
+        BiroIt => &["laporan", "pengguna", "siakad"],
     }
 }
 

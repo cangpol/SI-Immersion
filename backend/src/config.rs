@@ -72,6 +72,8 @@ pub struct ConfigOidc {
     pub client_secret: String,
     /// URL callback backend, mis. https://portal.upitra.ac.id/api/auth/oidc/callback
     pub redirect_url: String,
+    /// Nama klaim ID token yang berisi NIM (`OIDC_KLAIM_NIM`). Kosong = akun mahasiswa hanya dicocokkan lewat email.
+    pub klaim_nim: Option<String>,
 }
 
 impl fmt::Debug for ConfigOidc {
@@ -81,6 +83,7 @@ impl fmt::Debug for ConfigOidc {
             .field("client_id", &self.client_id)
             .field("client_secret", &"***")
             .field("redirect_url", &self.redirect_url)
+            .field("klaim_nim", &self.klaim_nim)
             .finish()
     }
 }
@@ -382,6 +385,7 @@ impl Konfigurasi {
                 client_id: v.next().unwrap(),
                 client_secret: v.next().unwrap(),
                 redirect_url: v.next().unwrap(),
+                klaim_nim: nilai("OIDC_KLAIM_NIM"),
             })
         } else {
             if produksi || terisi > 0 {

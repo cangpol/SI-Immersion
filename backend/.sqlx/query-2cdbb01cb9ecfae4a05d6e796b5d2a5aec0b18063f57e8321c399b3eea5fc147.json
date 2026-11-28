@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kode, nama FROM prodi WHERE aktif ORDER BY nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2cdbb01cb9ecfae4a05d6e796b5d2a5aec0b18063f57e8321c399b3eea5fc147"
+}

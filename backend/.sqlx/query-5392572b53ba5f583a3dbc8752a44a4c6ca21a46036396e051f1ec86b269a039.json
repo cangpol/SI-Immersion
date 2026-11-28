@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, nim, nama, status_aktif, pengguna_id, lower(email) AS email\n         FROM mahasiswa_siakad\n         WHERE lower(email) = lower($1) OR lower(nim) = lower($2)\n         ORDER BY id\n         FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status_aktif",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "pengguna_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "email",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "5392572b53ba5f583a3dbc8752a44a4c6ca21a46036396e051f1ec86b269a039"
+}

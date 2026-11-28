@@ -18,6 +18,10 @@ import { HalamanDetailLowongan } from "../features/mitra/HalamanDetailLowongan";
 import { HalamanLowongan } from "../features/mitra/HalamanLowongan";
 import { HalamanMitra } from "../features/mitra/HalamanMitra";
 import { HalamanTimMentor } from "../features/mitra/HalamanTimMentor";
+import { HalamanDetailPengguna } from "../features/pengguna/HalamanDetailPengguna";
+import { HalamanImporPengguna } from "../features/pengguna/HalamanImporPengguna";
+import { HalamanPengguna } from "../features/pengguna/HalamanPengguna";
+import { HalamanSinkronSiakad } from "../features/siakad/HalamanSinkronSiakad";
 import { HalamanAturan } from "../features/program/HalamanAturan";
 import { HalamanProgram } from "../features/program/HalamanProgram";
 import { HalamanAsesmen } from "../features/asesmen/HalamanAsesmen";
@@ -61,6 +65,10 @@ export const router = createBrowserRouter([
       { path: "/modul/mitra/tim-mentor", element: <HalamanTimMentor /> },
       { path: "/modul/mitra/lowongan/:id", element: <HalamanDetailLowongan /> },
       { path: "/modul/mitra/:id", element: <HalamanDetailMitra /> },
+      { path: "/modul/pengguna", element: <HalamanPengguna /> },
+      { path: "/modul/pengguna/impor", element: <HalamanImporPengguna /> },
+      { path: "/modul/pengguna/:id", element: <HalamanDetailPengguna /> },
+      { path: "/modul/siakad", element: <HalamanSinkronSiakad /> },
       { path: "/modul/matching", element: <HalamanMatching /> },
       { path: "/modul/gate", element: <HalamanGate /> },
       { path: "/modul/gate/paket/:id", element: <HalamanPaketGate /> },

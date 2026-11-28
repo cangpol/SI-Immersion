@@ -57,6 +57,27 @@ Role basis data (`immersion_migrator`, `immersion_app`, `immersion_sinkron`) dib
 `postgres_data` pertama dibuat. Mengubah kata sandi di `.env.prod` sesudahnya tidak mengubah role yang sudah ada
 (lihat bagian Rotasi rahasia).
 
+### Akun Biro IT pertama (sekali saja)
+
+Pengguna dan peran dikelola di layar **Pengguna dan Peran**, tetapi akun Biro IT pertama harus dibuat lewat SQL karena
+belum ada yang bisa memberinya peran. Ganti nama dan email dengan email SSO petugasnya:
+
+```bash
+immersion exec -T postgres psql -U immersion_admin -d immersion -v ON_ERROR_STOP=1 \
+  -v nama="Nama Petugas" -v email="petugas@kampus.ac.id" <<'SQL'
+INSERT INTO pengguna (tipe, nama, email) VALUES ('kampus', :'nama', lower(:'email'));
+INSERT INTO peran_pengguna (pengguna_id, peran)
+SELECT id, 'biro_it' FROM pengguna WHERE lower(email) = lower(:'email');
+SQL
+```
+
+Saat petugas itu pertama kali masuk lewat SSO dengan email yang sama dan terverifikasi, akunnya tertaut otomatis.
+Langkah SQL ini tidak tercatat di `jejak_audit`, jadi catat siapa dan kapan menjalankannya. Segera beri peran Biro IT
+kepada **orang kedua** lewat layar (atau impor CSV): tidak seorang pun bisa mengubah perannya sendiri.
+
+Agar mahasiswa bisa masuk pertama kali, data SIAKAD harus memuat kolom `email`, atau `OIDC_KLAIM_NIM` diisi nama klaim
+NIM dari SSO.
+
 ## 4. Memperbarui versi
 
 ```bash
@@ -117,6 +138,9 @@ SIAKAD_EKSPOR_DIR=/ekspor/siakad
 
 Folder harus dapat dibaca pengguna uid 65532 (`chown -R 65532:65532 /srv/immersion/ekspor` untuk folder ekspor).
 Kosongkan variabel untuk mematikan fitur. `immersion up -d` menerapkan perubahan.
+
+Bila `SIAKAD_CSV_DIR` kosong, BAA atau Biro IT mengunggah CSV di layar **Sinkron SIAKAD** (maks. 5 MB). Bila terisi,
+unggahan lewat layar dimatikan agar hanya ada satu jalur masuk.
 
 ## 7. Cadangan dan pemulihan
 

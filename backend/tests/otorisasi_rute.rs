@@ -34,6 +34,14 @@ const TERBUKA_BAGI_PENGGUNA_MASUK: &[(&str, &str)] = &[
     ("GET", "/api/outcome/survei/tugas"),
 ];
 
+/// Layar milik Biro IT sendiri: hanya identitas dan peran (Pengguna dan Peran) serta ringkasan sinkron SIAKAD tanpa data
+/// per orang. Penolakan bagi peran lain diuji di pengguna.rs.
+const MILIK_BIRO_IT: &[(&str, &str)] = &[
+    ("GET", "/api/pengguna"),
+    ("GET", "/api/pengguna/pilihan"),
+    ("GET", "/api/siakad/sinkron"),
+];
+
 async fn daftar_rute(router: &axum::Router) -> Vec<(String, String)> {
     let r = kirim(router, minta("GET", "/api/docs/openapi.json", None, None)).await;
     assert_eq!(r.status, 200);
@@ -110,7 +118,11 @@ async fn akun_biro_it_tidak_mendapat_data_bisnis_dari_rute_mana_pun(pool: PgPool
         pengguna_dengan_sesi(&pool, "it@uji.test", "kampus", &[("biro_it", None, None)]).await;
     let mut pelanggaran = Vec::new();
     for (metode, path) in &rute {
-        if publik(path) || TERBUKA_BAGI_PENGGUNA_MASUK.contains(&(metode.as_str(), path.as_str())) {
+        let rute_ini = (metode.as_str(), path.as_str());
+        if publik(path)
+            || TERBUKA_BAGI_PENGGUNA_MASUK.contains(&rute_ini)
+            || MILIK_BIRO_IT.contains(&rute_ini)
+        {
             continue;
         }
         let r = kirim(

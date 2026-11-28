@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use sqlx::PgPool;
+use sqlx::{postgres::PgPoolOptions, PgPool};
 use tower_http::{
     catch_panic::CatchPanicLayer,
     cors::{AllowOrigin, CorsLayer},
@@ -58,11 +58,13 @@ use crate::{
         pelaksanaan::{
             self, antrean as antr, bukti as bukti_log, laporan as lapor, logbook as logb,
         },
+        pengguna::{self, impor as impor_pengguna},
         presensi::{self, absen as absn, geo as geografi, izin as izn, keputusan as kptsn},
         program::{
             self, aturan as aturan_skema, AturanDto, BodyKuota, BodyPeriode, BodyProgramBaru,
             PeriodeDto, ProgramDto, SkemaDto,
         },
+        siakad as sinkron,
     },
     workflow::{AksiTersedia, StatusBerkas},
 };
@@ -80,6 +82,9 @@ pub struct Status {
     pub oidc: Arc<OidcCache>,
     /// Kosong bila S3 belum dikonfigurasi: unggah dan unduh dokumen dijawab 503.
     pub penyimpanan: Option<crate::integrations::penyimpanan::Penyimpanan>,
+    /// Koneksi role `immersion_sinkron` (satu-satunya penulis cermin SIAKAD). Kosong bila belum dikonfigurasi:
+    /// unggah SIAKAD lewat layar dijawab 503.
+    pub db_sinkron: Option<PgPool>,
 }
 
 impl Status {
@@ -99,6 +104,17 @@ impl Status {
             (None, Lingkungan::Production) => Arc::new(EmailTidakDikonfigurasi),
         };
         let konfig_ekspor = konfig.siakad_ekspor_dir.clone();
+        // Koneksi malas: baru tersambung saat impor pertama.
+        let db_sinkron = konfig.database_url_sinkron.as_deref().and_then(|url| {
+            PgPoolOptions::new()
+                .max_connections(2)
+                .acquire_timeout(Duration::from_secs(3))
+                .connect_lazy(url)
+                .map_err(
+                    |e| tracing::error!(galat = %e, "DATABASE_URL_SINKRON tidak dapat dipakai"),
+                )
+                .ok()
+        });
         let penyimpanan = konfig.s3.as_ref().map(|c| {
             crate::integrations::penyimpanan::Penyimpanan::dari_config(c)
                 .expect("konfigurasi S3 sudah divalidasi")
@@ -116,7 +132,13 @@ impl Status {
             },
             oidc: Arc::new(OidcCache::default()),
             penyimpanan,
+            db_sinkron,
         }
+    }
+
+    pub fn dengan_db_sinkron(mut self, db: PgPool) -> Self {
+        self.db_sinkron = Some(db);
+        self
     }
 
     pub fn dengan_penyimpanan(
@@ -164,6 +186,14 @@ impl Status {
         auth::mitra::verifikasi_otp,
         auth::oidc::masuk,
         auth::oidc::callback,
+        pengguna::daftar,
+        pengguna::pilihan,
+        pengguna::lihat,
+        pengguna::beri_peran,
+        pengguna::cabut_peran,
+        impor_pengguna::impor,
+        sinkron::lihat,
+        sinkron::unggah,
         berkas::lihat,
         berkas::jalankan,
         berkas::pendaftaran::saya,
@@ -322,6 +352,27 @@ impl Status {
         auth::mitra::MasukMitra,
         auth::mitra::TantanganOtp,
         auth::mitra::VerifikasiOtp,
+        pengguna::ModeImpor,
+        pengguna::RingkasanPengguna,
+        pengguna::HalamanPengguna,
+        pengguna::PilihanPeran,
+        pengguna::PilihanProdi,
+        pengguna::PilihanPengguna,
+        pengguna::StatusPeran,
+        pengguna::PeranTercatat,
+        pengguna::DetailPengguna,
+        pengguna::BodyBeriPeran,
+        pengguna::BodyCabutPeran,
+        impor_pengguna::BarisDiterima,
+        impor_pengguna::HasilImporPengguna,
+        crate::workflow::peran::JenisCakupan,
+        crate::jobs::siakad::BarisDitolak,
+        crate::jobs::siakad::JenisPerubahan,
+        crate::jobs::siakad::PerubahanBaris,
+        crate::jobs::siakad::HasilImpor,
+        sinkron::ImporTerakhir,
+        sinkron::StatusSinkron,
+        sinkron::HasilSinkron,
         BodyAksi,
         RingkasanBerkas,
         berkas::detail::DetailPendaftaran,
@@ -626,6 +677,8 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(asesmen::rute())
         .merge(program::rute())
         .merge(mitra::rute())
+        .merge(pengguna::rute())
+        .merge(sinkron::rute())
         .route("/api/docs/openapi.json", get(openapi))
         .merge(tambahan)
         .layer(RequestBodyLimitLayer::new(konfig.maks_body_byte));
@@ -637,6 +690,7 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
         .merge(presensi::absen::rute_unggah(konfig.percaya_proxy))
         .merge(presensi::izin::rute_unggah(konfig.percaya_proxy))
         .merge(kjg::rute_unggah(konfig.percaya_proxy))
+        .merge(sinkron::rute_unggah(konfig.percaya_proxy))
         .fallback(tidak_ditemukan)
         .with_state(status.clone());
 

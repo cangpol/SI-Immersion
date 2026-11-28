@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO mahasiswa_siakad (nim, nama, prodi_id, semester, ipk, sks_lulus, status_aktif, email)\n             VALUES ($1, $2, $3, $4, $5::text::numeric, $6, $7, $8)\n             ON CONFLICT (nim) DO UPDATE SET\n                nama = EXCLUDED.nama, prodi_id = EXCLUDED.prodi_id, semester = EXCLUDED.semester,\n                ipk = EXCLUDED.ipk, sks_lulus = EXCLUDED.sks_lulus, status_aktif = EXCLUDED.status_aktif,\n                email = CASE WHEN $9 THEN EXCLUDED.email ELSE mahasiswa_siakad.email END,\n                disinkronkan_pada = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Int2",
+        "Text",
+        "Int2",
+        "Bool",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3eae69d331c2ac4afa9772d8c7094129dd1bbac2d105ff520dd136b4feb375a0"
+}

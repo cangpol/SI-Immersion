@@ -1247,6 +1247,7 @@ async fn sso_cocok_lewat_subjek(pool: PgPool) {
         "sub-1",
         Some("lain@contoh.test"),
         false,
+        None,
     )
     .await
     .unwrap();
@@ -1262,6 +1263,7 @@ async fn sso_menautkan_lewat_email_terverifikasi_sekali_saja(pool: PgPool) {
         "sub-baru",
         Some("K@Contoh.test"),
         true,
+        None,
     )
     .await
     .unwrap();
@@ -1284,7 +1286,7 @@ async fn sso_menautkan_lewat_email_terverifikasi_sekali_saja(pool: PgPool) {
 
     // Login berikutnya cocok lewat subjek; subjek lain dengan email yang sama TIDAK boleh mengambil alih
     assert_eq!(
-        cari_atau_tautkan(&pool, &konteks_uji(), "sub-baru", None, false)
+        cari_atau_tautkan(&pool, &konteks_uji(), "sub-baru", None, false, None)
             .await
             .unwrap(),
         u
@@ -1295,6 +1297,7 @@ async fn sso_menautkan_lewat_email_terverifikasi_sekali_saja(pool: PgPool) {
         "sub-penyerang",
         Some("k@contoh.test"),
         true,
+        None,
     )
     .await;
     assert!(matches!(ambil_alih, Err(GalatApi::Dilarang(_))));
@@ -1326,7 +1329,8 @@ async fn sso_menolak_email_tidak_terverifikasi_akun_tak_dikenal_nonaktif_dan_aku
         ("s4", Some("off@contoh.test"), true), // akun nonaktif
         ("s5", Some("pic@mitra.test"), true), // akun mitra tidak lewat SSO kampus
     ] {
-        let hasil = cari_atau_tautkan(&pool, &konteks_uji(), subjek, email, terverifikasi).await;
+        let hasil =
+            cari_atau_tautkan(&pool, &konteks_uji(), subjek, email, terverifikasi, None).await;
         assert!(
             matches!(hasil, Err(GalatApi::Dilarang(_))),
             "{subjek} seharusnya ditolak"

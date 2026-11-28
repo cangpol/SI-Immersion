@@ -114,6 +114,23 @@ describe("Penunjukan Pembimbing", () => {
     });
   });
 
+  it("pembimbing yang tidak lagi aktif diganti dengan alasan, dan tidak dicampur dengan berkas tanpa pembimbing", async () => {
+    server({
+      "GET /api/pembimbing": () =>
+        Response.json(
+          halaman([baris("1", "Ani Lestari"), { ...baris("4", "Dedi", "ti", "Dosen Lama"), pembimbing_nonaktif: true }]),
+        ),
+    });
+    tampilRute(RUTE, "/modul/berkas/pembimbing");
+    expect(await screen.findByText("Pembimbing: Dosen Lama (tidak lagi aktif)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Pilih semua di halaman ini" }));
+    expect(screen.getByText(/Proses terpisah/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Pilih Ani Lestari" }));
+    await userEvent.selectOptions(screen.getByLabelText("Dosen Pembimbing"), "d1");
+    await userEvent.click(screen.getByRole("button", { name: "Ganti pembimbing" }));
+    expect(within(screen.getByRole("dialog")).getByLabelText("Alasan penggantian")).toBeInTheDocument();
+  });
+
   it("empty state menunjukkan langkah berikutnya", async () => {
     server({ "GET /api/pembimbing": () => Response.json(halaman([])) });
     tampilRute(RUTE, "/modul/berkas/pembimbing");

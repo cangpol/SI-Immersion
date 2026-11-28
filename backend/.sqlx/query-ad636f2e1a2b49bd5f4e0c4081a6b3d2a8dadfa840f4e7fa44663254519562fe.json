@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tipe::text AS \"tipe!\", aktif FROM pengguna WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tipe!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "aktif",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "ad636f2e1a2b49bd5f4e0c4081a6b3d2a8dadfa840f4e7fa44663254519562fe"
+}

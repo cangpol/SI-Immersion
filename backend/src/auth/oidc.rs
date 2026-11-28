@@ -9,13 +9,17 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 use openidconnect::{
-    core::{CoreClient, CoreProviderMetadata, CoreResponseType},
-    reqwest, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl,
-    Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
+    core::{
+        CoreClient, CoreGenderClaim, CoreIdTokenVerifier, CoreJweContentEncryptionAlgorithm,
+        CoreJwsSigningAlgorithm, CoreProviderMetadata, CoreResponseType,
+    },
+    reqwest, AdditionalClaims, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret,
+    CsrfToken, IdToken, IssuerUrl, Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
+    TokenResponse,
 };
-use serde::Deserialize;
-use serde_json::json;
-use sqlx::{types::Uuid, PgPool};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use sqlx::{types::Uuid, PgConnection, PgPool};
 use tokio::sync::OnceCell;
 
 use super::{
@@ -203,8 +207,9 @@ async fn proses_callback(
         })?;
 
     let id_token = token.id_token().ok_or("sso_gagal")?;
+    let nonce = Nonce::new(tersimpan.nonce);
     let claims = id_token
-        .claims(&client.id_token_verifier(), &Nonce::new(tersimpan.nonce))
+        .claims(&client.id_token_verifier(), &nonce)
         .map_err(|e| {
             tracing::error!(error = %e, "verifikasi ID token gagal");
             "sso_gagal"
@@ -213,6 +218,15 @@ async fn proses_callback(
     let subjek = claims.subject().as_str().to_string();
     let email = claims.email().map(|e| e.as_str().to_string());
     let terverifikasi = claims.email_verified().unwrap_or(false);
+    // Klaim tambahan dibaca dari ID token yang sama, setelah diverifikasi ulang dengan verifier yang sama.
+    let nim = cfg.klaim_nim.as_deref().and_then(|nama| {
+        nim_dari_token(
+            &id_token.to_string(),
+            &client.id_token_verifier(),
+            &nonce,
+            nama,
+        )
+    });
 
     let pengguna_id = cari_atau_tautkan(
         &status.db,
@@ -220,6 +234,7 @@ async fn proses_callback(
         &subjek,
         email.as_deref(),
         terverifikasi,
+        nim.as_deref(),
     )
     .await
     .map_err(|e| {
@@ -238,23 +253,50 @@ async fn proses_callback(
     Ok(res)
 }
 
-/// Urutannya: (a) cocok dengan `sso_subjek`; (b) bila belum tertaut, cocok dengan email yang dinyatakan
-/// terverifikasi oleh IdP, lalu menautkannya; selain itu ditolak.
-/// oleh IdP, lalu menautkannya; selain itu ditolak.
+/// Semua klaim ID token di luar klaim standar; dipakai hanya untuk membaca NIM.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct KlaimTambahan {
+    #[serde(flatten)]
+    lain: Map<String, Value>,
+}
+
+impl AdditionalClaims for KlaimTambahan {}
+
+type TokenBerklaim = IdToken<
+    KlaimTambahan,
+    CoreGenderClaim,
+    CoreJweContentEncryptionAlgorithm,
+    CoreJwsSigningAlgorithm,
+>;
+
+/// NIM dari klaim bernama `nama_klaim` pada ID token. Tanda tangan, penerbit, audiens, masa berlaku, dan nonce
+/// diperiksa lagi sebelum klaim dibaca. `None` bila token tidak lolos, atau klaimnya tidak ada atau kosong.
+fn nim_dari_token(
+    token: &str,
+    verifier: &CoreIdTokenVerifier,
+    nonce: &Nonce,
+    nama_klaim: &str,
+) -> Option<String> {
+    let token: TokenBerklaim = token.parse().ok()?;
+    let klaim = token.claims(verifier, nonce).ok()?;
+    match klaim.additional_claims().lain.get(nama_klaim)? {
+        Value::String(s) => Some(s.trim().to_string()).filter(|s| !s.is_empty()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+/// Memetakan identitas SSO ke akun, dengan urutan: (a) `sso_subjek` yang sudah tertaut; (b) akun kampus dengan email
+/// yang diverifikasi IdP, lalu ditautkan; (c) mahasiswa aktif di cermin SIAKAD yang cocok lewat NIM atau email, akunnya
+/// dibuat otomatis. Selain itu ditolak dengan pesan yang sama; sebabnya hanya dicatat di log, tanpa data pribadi.
 pub async fn cari_atau_tautkan(
     db: &PgPool,
     konteks: &KonteksPermintaan,
     subjek: &str,
     email: Option<&str>,
     email_terverifikasi: bool,
+    nim: Option<&str>,
 ) -> Result<Uuid, GalatApi> {
-    let tak_terdaftar = || {
-        GalatApi::Dilarang(
-            "Akun SSO Anda belum terdaftar di portal ini. Hubungi Biro IT untuk didaftarkan."
-                .into(),
-        )
-    };
-
     let mut tx = db.begin().await?;
     if let Some(id) = sqlx::query_scalar!(
         "SELECT id FROM pengguna WHERE sso_subjek = $1 AND tipe = 'kampus' AND aktif",
@@ -266,26 +308,39 @@ pub async fn cari_atau_tautkan(
         return Ok(id);
     }
 
-    let email = match (email, email_terverifikasi) {
-        (Some(e), true) => e,
-        _ => return Err(tak_terdaftar()),
+    // Email wajib ada dan terverifikasi, juga untuk membuat akun lewat NIM: akun memerlukan email.
+    let email = match (email.map(str::trim), email_terverifikasi) {
+        (Some(e), true) if !e.is_empty() => e,
+        _ => {
+            return Err(tak_terdaftar(
+                "email SSO tidak ada atau belum terverifikasi",
+            ))
+        }
     };
 
     let akun = sqlx::query!(
-        "SELECT id, sso_subjek FROM pengguna
-         WHERE lower(email) = lower($1) AND tipe = 'kampus' AND aktif
-         FOR UPDATE",
+        r#"SELECT id, sso_subjek, (tipe = 'kampus' AND aktif) AS "bisa_sso!" FROM pengguna
+           WHERE lower(email) = lower($1)
+           FOR UPDATE"#,
         email
     )
     .fetch_optional(&mut *tx)
-    .await?
-    .ok_or_else(tak_terdaftar)?;
+    .await?;
 
+    let Some(akun) = akun else {
+        let id = daftarkan_mahasiswa(&mut tx, konteks, subjek, email, nim).await?;
+        tx.commit().await?;
+        return Ok(id);
+    };
+    if !akun.bisa_sso {
+        return Err(tak_terdaftar("email dipakai akun mitra atau akun nonaktif"));
+    }
     if akun.sso_subjek.is_some() {
         // Email ini sudah tertaut ke identitas SSO lain: jangan ambil alih.
-        return Err(tak_terdaftar());
+        return Err(tak_terdaftar("email sudah tertaut ke identitas SSO lain"));
     }
 
+    // Akun yang sudah ada hanya ditautkan; perannya tidak ditambah otomatis.
     sqlx::query!(
         "UPDATE pengguna SET sso_subjek = $2 WHERE id = $1",
         akun.id,
@@ -293,15 +348,9 @@ pub async fn cari_atau_tautkan(
     )
     .execute(&mut *tx)
     .await?;
-    let konteks = KonteksPermintaan {
-        pelaku: Some(Pelaku {
-            pengguna_id: akun.id,
-        }),
-        ..konteks.clone()
-    };
     audit::catat(
         &mut tx,
-        &konteks,
+        &sebagai(konteks, akun.id),
         Entri {
             aksi: "tautkan_sso",
             entitas: "pengguna",
@@ -315,4 +364,200 @@ pub async fn cari_atau_tautkan(
     .await?;
     tx.commit().await?;
     Ok(akun.id)
+}
+
+fn tak_terdaftar(sebab: &'static str) -> GalatApi {
+    tracing::warn!(sebab, "login SSO tidak dapat dipetakan");
+    GalatApi::Dilarang(
+        "Akun SSO Anda belum terdaftar di portal ini. Hubungi Biro IT untuk didaftarkan.".into(),
+    )
+}
+
+fn sebagai(konteks: &KonteksPermintaan, pengguna_id: Uuid) -> KonteksPermintaan {
+    KonteksPermintaan {
+        pelaku: Some(Pelaku { pengguna_id }),
+        ..konteks.clone()
+    }
+}
+
+/// Login SSO pertama seorang mahasiswa: buat akun, beri peran `mahasiswa`, dan tautkan ke baris SIAKAD-nya. Hanya bila
+/// NIM dan email menunjuk paling banyak SATU mahasiswa yang sama, aktif, dan belum punya akun.
+async fn daftarkan_mahasiswa(
+    tx: &mut PgConnection,
+    konteks: &KonteksPermintaan,
+    subjek: &str,
+    email: &str,
+    nim: Option<&str>,
+) -> Result<Uuid, GalatApi> {
+    let calon = sqlx::query!(
+        "SELECT id, nim, nama, status_aktif, pengguna_id, lower(email) AS email
+         FROM mahasiswa_siakad
+         WHERE lower(email) = lower($1) OR lower(nim) = lower($2)
+         ORDER BY id
+         FOR UPDATE",
+        email,
+        nim
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let m = match calon.as_slice() {
+        [m] => m,
+        [] => return Err(tak_terdaftar("tidak ada mahasiswa yang cocok")),
+        _ => {
+            return Err(tak_terdaftar(
+                "NIM dan email menunjuk lebih dari satu mahasiswa",
+            ))
+        }
+    };
+    // NIM dari SSO yang berbeda dengan NIM baris yang cocok lewat email berarti keduanya bukan orang yang sama.
+    if nim.is_some_and(|n| !n.eq_ignore_ascii_case(&m.nim)) {
+        return Err(tak_terdaftar("NIM dari SSO tidak cocok dengan data email"));
+    }
+    if !m.status_aktif {
+        return Err(tak_terdaftar("mahasiswa tidak berstatus aktif"));
+    }
+    if m.pengguna_id.is_some() {
+        return Err(tak_terdaftar("mahasiswa sudah punya akun"));
+    }
+
+    let id = sqlx::query_scalar!(
+        "INSERT INTO pengguna (tipe, nama, email, sso_subjek, email_terverifikasi_pada)
+         VALUES ('kampus', $1, lower($2), $3, now())
+         RETURNING id",
+        m.nama,
+        email,
+        subjek
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    let peran_id = sqlx::query_scalar!(
+        "INSERT INTO peran_pengguna (pengguna_id, peran) VALUES ($1, 'mahasiswa') RETURNING id",
+        id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE mahasiswa_siakad SET pengguna_id = $2 WHERE id = $1",
+        m.id,
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi)
+         VALUES ('peran_pengguna', $1, 'tidak_ada', 'berlaku', 'daftar_otomatis_sso')",
+        peran_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    let cocok = match (nim.is_some(), m.email.as_deref()) {
+        (true, Some(e)) if e.eq_ignore_ascii_case(email) => "nim_dan_email",
+        (true, _) => "nim",
+        _ => "email",
+    };
+    audit::catat(
+        tx,
+        &sebagai(konteks, id),
+        Entri {
+            aksi: "daftar_otomatis_sso",
+            entitas: "pengguna",
+            entitas_id: Some(id),
+            peran: None,
+            nilai_lama: None,
+            nilai_baru: Some(
+                json!({ "peran": "mahasiswa", "mahasiswa_siakad_id": m.id, "cocok": cocok }),
+            ),
+            alasan: None,
+        },
+    )
+    .await?;
+    Ok(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use openidconnect::{
+        core::{CoreHmacKey, CoreJsonWebKeySet},
+        Audience, IdTokenClaims, StandardClaims, SubjectIdentifier,
+    };
+
+    use super::*;
+
+    const KUNCI_UJI: &str = "kunci-uji-yang-cukup-panjang-untuk-hs256";
+
+    fn penerbit() -> IssuerUrl {
+        IssuerUrl::new("https://sso.contoh.test".into()).unwrap()
+    }
+
+    fn verifier() -> CoreIdTokenVerifier<'static> {
+        CoreIdTokenVerifier::new_confidential_client(
+            ClientId::new("portal".into()),
+            ClientSecret::new(KUNCI_UJI.into()),
+            penerbit(),
+            CoreJsonWebKeySet::new(vec![]),
+        )
+        .set_allowed_algs(vec![CoreJwsSigningAlgorithm::HmacSha256])
+    }
+
+    fn token(klaim: Value, nonce: &str, kunci: &str) -> String {
+        let klaim = IdTokenClaims::new(
+            penerbit(),
+            vec![Audience::new("portal".into())],
+            chrono::DateTime::from_timestamp(i32::MAX.into(), 0).unwrap(),
+            chrono::DateTime::from_timestamp(0, 0).unwrap(),
+            StandardClaims::new(SubjectIdentifier::new("sub-1".into())),
+            KlaimTambahan {
+                lain: klaim.as_object().unwrap().clone(),
+            },
+        )
+        .set_nonce(Some(Nonce::new(nonce.into())));
+        TokenBerklaim::new(
+            klaim,
+            &CoreHmacKey::new(kunci.as_bytes().to_vec()),
+            CoreJwsSigningAlgorithm::HmacSha256,
+            None,
+            None,
+        )
+        .unwrap()
+        .to_string()
+    }
+
+    #[test]
+    fn nim_dibaca_dari_klaim_yang_dikonfigurasi() {
+        let n = Nonce::new("n-1".into());
+        let baca = |klaim: Value, nama: &str| {
+            nim_dari_token(&token(klaim, "n-1", KUNCI_UJI), &verifier(), &n, nama)
+        };
+        assert_eq!(
+            baca(json!({ "nim": " 2201 " }), "nim").as_deref(),
+            Some("2201")
+        );
+        assert_eq!(
+            baca(json!({ "nomor_induk": 2202 }), "nomor_induk").as_deref(),
+            Some("2202")
+        );
+        // Nama klaim harus persis: tidak ada tebakan dari klaim lain.
+        assert_eq!(baca(json!({ "preferred_username": "2201" }), "nim"), None);
+        assert_eq!(baca(json!({ "nim": "" }), "nim"), None);
+        assert_eq!(baca(json!({ "nim": ["2201"] }), "nim"), None);
+    }
+
+    #[test]
+    fn nim_tidak_dibaca_dari_token_yang_tidak_lolos_verifikasi() {
+        let klaim = json!({ "nim": "2201" });
+        let palsu = token(
+            klaim.clone(),
+            "n-1",
+            "kunci-lain-yang-juga-cukup-panjang-hs256",
+        );
+        assert_eq!(
+            nim_dari_token(&palsu, &verifier(), &Nonce::new("n-1".into()), "nim"),
+            None
+        );
+        let sah = token(klaim, "n-1", KUNCI_UJI);
+        assert_eq!(
+            nim_dari_token(&sah, &verifier(), &Nonce::new("n-lain".into()), "nim"),
+            None
+        );
+    }
 }

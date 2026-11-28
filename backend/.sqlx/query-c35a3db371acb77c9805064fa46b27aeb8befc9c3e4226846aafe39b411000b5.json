@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, sso_subjek FROM pengguna\n         WHERE lower(email) = lower($1) AND tipe = 'kampus' AND aktif\n         FOR UPDATE",
+  "query": "SELECT id, sso_subjek, (tipe = 'kampus' AND aktif) AS \"bisa_sso!\" FROM pengguna\n           WHERE lower(email) = lower($1)\n           FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -12,6 +12,11 @@
         "ordinal": 1,
         "name": "sso_subjek",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "bisa_sso!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -21,8 +26,9 @@
     },
     "nullable": [
       false,
-      true
+      true,
+      null
     ]
   },
-  "hash": "f7230498c3def41de151df0f328dc837adb7d89e9b0a52830e7810611b0308ee"
+  "hash": "c35a3db371acb77c9805064fa46b27aeb8befc9c3e4226846aafe39b411000b5"
 }

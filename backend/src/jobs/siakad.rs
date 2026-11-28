@@ -6,7 +6,9 @@
 //! sama tidak mengubah apa pun selain `disinkronkan_pada`.
 //!
 //! Format CSV: baris pertama judul kolom `nim,nama,kode_prodi,semester,ipk,sks_lulus,status_aktif`
-//! (huruf besar-kecil bebas, urutan bebas, pemisah koma atau titik koma). IPK boleh `3,75` atau `3.75`;
+//! (huruf besar-kecil bebas, urutan bebas, pemisah koma atau titik koma), ditambah `email` yang opsional (hanya
+//! untuk mencocokkan login SSO pertama; bila kolomnya tidak ada, email yang tersimpan dipertahankan). IPK boleh
+//! `3,75` atau `3.75`;
 //! `status_aktif` boleh `true/false`, `1/0`, `aktif/nonaktif`. Mahasiswa yang tidak ada di berkas TIDAK
 //! dihapus (Berkas merujuknya); ubah `status_aktif` di SIAKAD bila ia tidak lagi aktif.
 
@@ -19,9 +21,14 @@ use std::{
 
 use serde::Serialize;
 use sqlx::{types::Uuid, PgPool};
+use utoipa::ToSchema;
+
+use crate::{auth::Peran, konteks::KonteksPermintaan};
 
 const MAKS_BYTE: u64 = 20 * 1024 * 1024;
 const MAKS_BARIS: usize = 100_000;
+/// Paling banyak baris perubahan yang dirinci di hasil; jumlah seluruhnya tetap ada di `dibuat` dan `diperbarui`.
+const MAKS_RINCIAN: usize = 100;
 const KOLOM: [&str; 7] = [
     "nim",
     "nama",
@@ -44,9 +51,11 @@ pub struct BarisSiakad {
     pub ipk: String,
     pub sks_lulus: i16,
     pub status_aktif: bool,
+    /// Huruf kecil; `None` bila kosong atau kolomnya tidak ada.
+    pub email: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct BarisDitolak {
     pub nomor: usize,
     pub alasan: String,
@@ -56,6 +65,8 @@ pub struct BarisDitolak {
 pub struct BacaanSiakad {
     /// Nama sumber untuk log dan audit (mis. nama berkas).
     pub sumber: String,
+    /// Sumber memuat kolom `email`. Bila tidak, email yang tersimpan tidak diubah.
+    pub ada_email: bool,
     pub baris: Vec<BarisSiakad>,
     pub ditolak: Vec<BarisDitolak>,
 }
@@ -167,8 +178,11 @@ pub fn urai_csv(sumber: &str, teks: &str) -> Result<BacaanSiakad, GalatImpor> {
         indeks("status_aktif"),
     );
 
+    let i_email = judul.iter().position(|h| h == "email");
+
     let mut hasil = BacaanSiakad {
         sumber: sumber.to_string(),
+        ada_email: i_email.is_some(),
         ..Default::default()
     };
     let mut terlihat: HashSet<String> = HashSet::new();
@@ -202,7 +216,23 @@ pub fn urai_csv(sumber: &str, teks: &str) -> Result<BacaanSiakad, GalatImpor> {
             &ambil(i_ipk),
             &ambil(i_sks),
             &ambil(i_aktif),
-        ) {
+        )
+        .and_then(|b| {
+            let email = i_email.map(ambil).unwrap_or_default().to_lowercase();
+            if email.is_empty() {
+                Ok(b)
+            } else if email.len() <= 254
+                && email.contains('@')
+                && !email.chars().any(char::is_whitespace)
+            {
+                Ok(BarisSiakad {
+                    email: Some(email),
+                    ..b
+                })
+            } else {
+                Err(format!("email \"{email}\" tidak sah"))
+            }
+        }) {
             Ok(b) if !terlihat.insert(b.nim.clone()) => hasil.ditolak.push(BarisDitolak {
                 nomor,
                 alasan: format!("NIM {} muncul lebih dari sekali di berkas ini", b.nim),
@@ -293,10 +323,28 @@ fn urai_baris(
         ipk: ipk_norm,
         sks_lulus: sks_n,
         status_aktif,
+        email: None,
     })
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum JenisPerubahan {
+    Baru,
+    Diperbarui,
+}
+
+/// Satu mahasiswa yang berubah. Sengaja hanya nama kolom, tanpa nilainya: pratinjau tidak menampilkan IPK atau SKS.
+#[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct PerubahanBaris {
+    pub nim: String,
+    pub nama: String,
+    pub jenis: JenisPerubahan,
+    /// Kolom yang berubah; kosong untuk mahasiswa baru.
+    pub kolom: Vec<String>,
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
 pub struct HasilImpor {
     /// Nama sumber yang dibaca; `None` bila belum ada berkas.
     pub sumber: Option<String>,
@@ -304,6 +352,8 @@ pub struct HasilImpor {
     pub diperbarui: u64,
     pub tetap: u64,
     pub ditolak: Vec<BarisDitolak>,
+    /// Paling banyak 100 perubahan pertama.
+    pub perubahan: Vec<PerubahanBaris>,
 }
 
 struct Ada {
@@ -313,11 +363,35 @@ struct Ada {
     ipk: String,
     sks_lulus: i16,
     status_aktif: bool,
+    email: Option<String>,
+}
+
+/// Siapa yang menjalankan impor. Job harian tidak punya pelaku; unggahan lewat layar mencatat orangnya.
+pub struct Pemicu {
+    pub konteks: KonteksPermintaan,
+    /// Terisi untuk unggahan lewat layar: impor selalu dicatat di audit, juga bila tidak ada yang berubah.
+    pub peran: Option<Peran>,
+    /// `false` = pratinjau: semua dijalankan lalu dibatalkan.
+    pub terapkan: bool,
+}
+
+/// Impor oleh job harian.
+pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpor, GalatImpor> {
+    let pemicu = Pemicu {
+        konteks: super::konteks_job("sinkron-siakad"),
+        peran: None,
+        terapkan: true,
+    };
+    impor_oleh(db, sumber, pemicu).await
 }
 
 /// Menerapkan satu bacaan ke `mahasiswa_siakad` dalam satu transaksi. Baris tak sah (termasuk kode prodi yang
 /// tidak dikenal) dilaporkan dan dilewati; baris sah tetap masuk. `pengguna_id` tidak pernah disentuh.
-pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpor, GalatImpor> {
+pub async fn impor_oleh<S: SiakadSource>(
+    db: &PgPool,
+    sumber: &S,
+    pemicu: Pemicu,
+) -> Result<HasilImpor, GalatImpor> {
     let Some(bacaan) = sumber.baca().await? else {
         return Ok(HasilImpor::default());
     };
@@ -341,7 +415,7 @@ pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpo
         .collect();
     let nims: Vec<String> = bacaan.baris.iter().map(|b| b.nim.clone()).collect();
     let ada: HashMap<String, Ada> = sqlx::query!(
-        r#"SELECT nim, nama, prodi_id, semester, ipk::text AS "ipk!", sks_lulus, status_aktif
+        r#"SELECT nim, nama, prodi_id, semester, ipk::text AS "ipk!", sks_lulus, status_aktif, email
            FROM mahasiswa_siakad WHERE nim = ANY($1)"#,
         &nims
     )
@@ -358,6 +432,7 @@ pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpo
                 ipk: r.ipk,
                 sks_lulus: r.sks_lulus,
                 status_aktif: r.status_aktif,
+                email: r.email,
             },
         )
     })
@@ -375,25 +450,37 @@ pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpo
             });
             continue;
         };
-        let sama = ada.get(&b.nim).is_some_and(|a| {
-            a.nama == b.nama
-                && a.prodi_id == prodi_id
-                && a.semester == b.semester
-                && a.ipk.parse::<f64>().ok() == b.ipk.parse::<f64>().ok()
-                && a.sks_lulus == b.sks_lulus
-                && a.status_aktif == b.status_aktif
+        let lama = ada.get(&b.nim);
+        let berubah: Vec<String> = lama.map_or_else(Vec::new, |a| {
+            [
+                ("nama", a.nama != b.nama),
+                ("prodi", a.prodi_id != prodi_id),
+                ("semester", a.semester != b.semester),
+                (
+                    "ipk",
+                    a.ipk.parse::<f64>().ok() != b.ipk.parse::<f64>().ok(),
+                ),
+                ("sks_lulus", a.sks_lulus != b.sks_lulus),
+                ("status_aktif", a.status_aktif != b.status_aktif),
+                ("email", bacaan.ada_email && a.email != b.email),
+            ]
+            .into_iter()
+            .filter(|(_, beda)| *beda)
+            .map(|(k, _)| k.to_string())
+            .collect()
         });
-        if sama {
+        if lama.is_some() && berubah.is_empty() {
             tak_berubah.push(b.nim.clone());
             hasil.tetap += 1;
             continue;
         }
         sqlx::query!(
-            "INSERT INTO mahasiswa_siakad (nim, nama, prodi_id, semester, ipk, sks_lulus, status_aktif)
-             VALUES ($1, $2, $3, $4, $5::text::numeric, $6, $7)
+            "INSERT INTO mahasiswa_siakad (nim, nama, prodi_id, semester, ipk, sks_lulus, status_aktif, email)
+             VALUES ($1, $2, $3, $4, $5::text::numeric, $6, $7, $8)
              ON CONFLICT (nim) DO UPDATE SET
                 nama = EXCLUDED.nama, prodi_id = EXCLUDED.prodi_id, semester = EXCLUDED.semester,
                 ipk = EXCLUDED.ipk, sks_lulus = EXCLUDED.sks_lulus, status_aktif = EXCLUDED.status_aktif,
+                email = CASE WHEN $9 THEN EXCLUDED.email ELSE mahasiswa_siakad.email END,
                 disinkronkan_pada = now()",
             b.nim,
             b.nama,
@@ -401,14 +488,26 @@ pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpo
             b.semester,
             b.ipk,
             b.sks_lulus,
-            b.status_aktif
+            b.status_aktif,
+            b.email,
+            bacaan.ada_email
         )
         .execute(&mut *tx)
         .await?;
-        if ada.contains_key(&b.nim) {
+        let jenis = if lama.is_some() {
             hasil.diperbarui += 1;
+            JenisPerubahan::Diperbarui
         } else {
             hasil.dibuat += 1;
+            JenisPerubahan::Baru
+        };
+        if hasil.perubahan.len() < MAKS_RINCIAN {
+            hasil.perubahan.push(PerubahanBaris {
+                nim: b.nim.clone(),
+                nama: b.nama.clone(),
+                jenis,
+                kolom: berubah,
+            });
         }
     }
     if !tak_berubah.is_empty() {
@@ -421,7 +520,11 @@ pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpo
     }
 
     hasil.ditolak.sort_by_key(|d| d.nomor);
-    if hasil.dibuat + hasil.diperbarui > 0 || !hasil.ditolak.is_empty() {
+    if !pemicu.terapkan {
+        tx.rollback().await?;
+        return Ok(hasil);
+    }
+    if pemicu.peran.is_some() || hasil.dibuat + hasil.diperbarui > 0 || !hasil.ditolak.is_empty() {
         let ringkas = serde_json::json!({
             "sumber": hasil.sumber,
             "dibuat": hasil.dibuat,
@@ -429,15 +532,14 @@ pub async fn impor<S: SiakadSource>(db: &PgPool, sumber: &S) -> Result<HasilImpo
             "tetap": hasil.tetap,
             "ditolak": hasil.ditolak.len(),
         });
-        let konteks = super::konteks_job("sinkron-siakad");
         crate::audit::catat(
             &mut tx,
-            &konteks,
+            &pemicu.konteks,
             crate::audit::Entri {
                 aksi: "sinkron_siakad",
                 entitas: "mahasiswa_siakad",
                 entitas_id: None,
-                peran: None,
+                peran: pemicu.peran,
                 nilai_lama: None,
                 nilai_baru: Some(ringkas),
                 alasan: None,

@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id,\n                  (berlaku_sampai IS NOT NULL AND berlaku_sampai <= now()) AS \"berakhir!\",\n                  (berlaku_sampai IS NOT DISTINCT FROM (($5::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')\n                   AND ($6::date IS NULL OR (berlaku_mulai AT TIME ZONE 'Asia/Jakarta')::date = $6)) AS \"sama!\",\n                  to_char((berlaku_sampai - interval '1 microsecond') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS sampai\n           FROM peran_pengguna\n           WHERE pengguna_id = $1 AND peran = $2::text::peran\n             AND prodi_id IS NOT DISTINCT FROM $3 AND fakultas IS NOT DISTINCT FROM $4 AND mitra_id IS NULL\n           FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "berakhir!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "sama!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "sampai",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "858dd822bd77e1ea02d7395a5404f190bb7332b7b7996310f9d6ab482a707de3"
+}

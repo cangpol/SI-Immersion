@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT fakultas FROM prodi WHERE aktif ORDER BY fakultas",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fakultas",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9534a9c46b91c5d5bb97cbd2e616083f347946c65d73e5a3bed8d08648669914"
+}

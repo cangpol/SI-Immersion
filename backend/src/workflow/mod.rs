@@ -7,6 +7,7 @@ pub mod aksi;
 pub mod mentor;
 pub mod notifikasi;
 pub mod pembimbing;
+pub mod peran;
 pub mod prasyarat;
 pub mod status;
 pub mod tenggat;

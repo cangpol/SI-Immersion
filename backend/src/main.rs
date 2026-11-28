@@ -104,14 +104,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         immersion_backend::jobs::jalankan_berkala(db.clone(), Duration::from_secs(3600));
 
         // Impor SIAKAD harian, hanya bila folder CSV dikonfigurasi. Memakai role immersion_sinkron, bukan role aplikasi.
-        if let (Some(folder), Some(url)) = (
-            konfig.siakad_csv_dir.clone(),
-            konfig.database_url_sinkron.as_deref(),
-        ) {
-            let db_sinkron = PgPoolOptions::new()
-                .max_connections(2)
-                .acquire_timeout(Duration::from_secs(3))
-                .connect_lazy(url)?;
+        if let (Some(folder), Some(db_sinkron)) =
+            (konfig.siakad_csv_dir.clone(), status.db_sinkron.clone())
+        {
             immersion_backend::jobs::siakad::jalankan_berkala(
                 db_sinkron,
                 immersion_backend::jobs::siakad::SumberCsv { folder },

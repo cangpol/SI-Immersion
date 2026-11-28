@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE peran_pengguna SET\n                    berlaku_mulai = COALESCE($2::date::timestamp AT TIME ZONE 'Asia/Jakarta', now()),\n                    berlaku_sampai = ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d683d3bd58b165f6538df82cb0e297eb8be772f0191fa6d4430b455f6b11689e"
+}

@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_char(a.waktu AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"waktu!\",\n                  a.nilai_baru, p.nama AS \"oleh?\"\n           FROM jejak_audit a LEFT JOIN pengguna p ON p.id = a.pelaku_id\n           WHERE a.aksi = 'sinkron_siakad'\n           ORDER BY a.id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "waktu!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "nilai_baru",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "oleh?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "30921717828fd41babe506e307e58bdca1aad5b4df51e4b841ec0ff91724ae43"
+}

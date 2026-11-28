@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE peran_pengguna SET berlaku_sampai = GREATEST(now(), berlaku_mulai + interval '1 microsecond')\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "006642ff13e649022afd87b92c014b690fdfcf186e1aa0b5c76b32a275045173"
+}

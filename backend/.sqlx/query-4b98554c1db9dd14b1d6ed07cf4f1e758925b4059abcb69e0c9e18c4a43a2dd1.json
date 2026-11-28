@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pp.id, pp.peran AS \"peran: Peran\",\n                  COALESCE(pr.nama, pp.fakultas, m.nama) AS cakupan,\n                  to_char(pp.berlaku_mulai AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS \"mulai!\",\n                  to_char((pp.berlaku_sampai - interval '1 microsecond') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS sampai,\n                  pp.berlaku_mulai > now() AS \"belum_mulai!\",\n                  (pp.berlaku_sampai IS NOT NULL AND pp.berlaku_sampai <= now()) AS \"berakhir!\",\n                  CASE WHEN pp.peran = 'dosen_pembimbing' THEN\n                      (SELECT count(*) FROM berkas_immersion b\n                         JOIN mahasiswa_siakad ms ON ms.id = b.mahasiswa_id\n                         JOIN dosen d ON d.id = b.dosen_pembimbing_id\n                       WHERE d.pengguna_id = pp.pengguna_id AND ms.prodi_id = pp.prodi_id AND b.status::text = ANY($2))\n                  END AS terdampak\n           FROM peran_pengguna pp\n           LEFT JOIN prodi pr ON pr.id = pp.prodi_id\n           LEFT JOIN mitra m ON m.id = pp.mitra_id\n           WHERE pp.pengguna_id = $1\n           ORDER BY (pp.berlaku_sampai IS NOT NULL AND pp.berlaku_sampai <= now()), pp.peran, pp.berlaku_mulai",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "peran: Peran",
+        "type_info": {
+          "Custom": {
+            "name": "peran",
+            "kind": {
+              "Enum": [
+                "mahasiswa",
+                "dosen_pembimbing",
+                "kaprodi",
+                "dekan",
+                "pic_mitra",
+                "mentor_mitra",
+                "staf_biro_immersion",
+                "kepala_biro_immersion",
+                "biro_kerja_sama",
+                "wr_akademik",
+                "rektor",
+                "baa",
+                "biro_keuangan",
+                "biro_kemahasiswaan",
+                "lpm",
+                "biro_it"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "cakupan",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "mulai!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "sampai",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "belum_mulai!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "berakhir!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "terdampak",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4b98554c1db9dd14b1d6ed07cf4f1e758925b4059abcb69e0c9e18c4a43a2dd1"
+}

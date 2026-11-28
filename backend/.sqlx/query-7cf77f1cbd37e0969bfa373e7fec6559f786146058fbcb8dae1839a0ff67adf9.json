@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi)\n         VALUES ('peran_pengguna', $1, 'tidak_ada', 'berlaku', 'daftar_otomatis_sso')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7cf77f1cbd37e0969bfa373e7fec6559f786146058fbcb8dae1839a0ff67adf9"
+}

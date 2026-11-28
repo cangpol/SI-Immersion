@@ -2065,6 +2065,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pengguna": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cari pengguna (hanya Biro IT). */
+        get: operations["pengguna_daftar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pengguna/impor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Impor CSV dosen dan pejabat: `mode=pratinjau` tidak menyimpan apa pun; `mode=terapkan` menyimpan baris yang lolos. */
+        post: operations["pengguna_impor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pengguna/peran/{id}/cabut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `cabut_peran`: mengakhiri satu peran dengan alasan (hanya Biro IT, bukan milik sendiri). */
+        post: operations["pengguna_cabut_peran"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pengguna/pilihan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pilihan peran dan cakupan untuk formulir beri peran (hanya Biro IT). */
+        get: operations["pengguna_pilihan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pengguna/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rincian satu pengguna beserta semua perannya, termasuk yang sudah berakhir (hanya Biro IT). */
+        get: operations["pengguna_lihat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pengguna/{id}/peran": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `beri_peran`: memberi satu peran dengan cakupan dan masa berlaku (hanya Biro IT, bukan untuk diri sendiri). */
+        post: operations["pengguna_beri_peran"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/periode": {
         parameters: {
             query?: never;
@@ -2399,6 +2501,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/siakad/sinkron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status sinkron SIAKAD (BAA atau Biro IT). Tanpa data akademik per orang. */
+        get: operations["siakad_status"];
+        put?: never;
+        /** Unggah CSV SIAKAD (BAA atau Biro IT): `mode=pratinjau` tidak menyimpan apa pun; `mode=terapkan` menyimpan. */
+        post: operations["siakad_unggah"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skema": {
         parameters: {
             query?: never;
@@ -2601,6 +2721,18 @@ export interface components {
             /** Format: int64 */
             tercapai: number;
         };
+        BarisDiterima: {
+            email: string;
+            /** @description Apa yang terjadi, mis. "Pengguna baru didaftarkan; peran ditambahkan". */
+            keterangan: string;
+            /** @description Nomor baris di berkas (1 = baris judul). */
+            nomor: number;
+            peran: string;
+        };
+        BarisDitolak: {
+            alasan: string;
+            nomor: number;
+        };
         BarisMitra: {
             /** Format: int64 */
             kandidat_diajukan: number;
@@ -2694,6 +2826,8 @@ export interface components {
             nim: string;
             /** @description Nama pembimbing saat ini (kosong bila belum ditunjuk). */
             pembimbing?: string | null;
+            /** @description Pembimbing tercatat tetapi tidak lagi aktif di prodi ini: pakai `ganti_pembimbing` (alasan wajib). */
+            pembimbing_nonaktif: boolean;
             prodi: string;
             /** Format: uuid */
             prodi_id: string;
@@ -2838,6 +2972,17 @@ export interface components {
              */
             nilai_formatif_min: number;
         };
+        /** @description Isi permintaan beri peran. Sengaja tanpa field status. */
+        BodyBeriPeran: {
+            /** @description `YYYY-MM-DD` (WIB); kosong = mulai sekarang. */
+            berlaku_mulai?: string | null;
+            /** @description `YYYY-MM-DD` (WIB), hari terakhir berlaku; kosong = tanpa batas. */
+            berlaku_sampai?: string | null;
+            fakultas?: string | null;
+            peran: components["schemas"]["Peran"];
+            /** Format: uuid */
+            prodi_id?: string | null;
+        };
         BodyBuatLowongan: {
             deskripsi?: string | null;
             /** @description Hari dan jam kerja WIB; kosongkan (null) bila belum ditetapkan. */
@@ -2878,6 +3023,9 @@ export interface components {
             jenis: components["schemas"]["JenisKasus"];
             judul: string;
             uraian: string;
+        };
+        BodyCabutPeran: {
+            alasan: string;
         };
         BodyCatatanCpl: {
             /** @description Wajib bila `sesuai` salah: jelaskan apa yang tidak sesuai. */
@@ -3518,6 +3666,22 @@ export interface components {
              */
             tenggat_revisi?: string | null;
         };
+        DetailPengguna: {
+            aktif: boolean;
+            /** @description Boleh diberi peran di layar ini (akun kampus aktif, bukan diri sendiri). */
+            boleh_diberi_peran: boolean;
+            /** @description Akun Anda sendiri: perannya tidak dapat Anda ubah. */
+            diri_sendiri: boolean;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            nama: string;
+            nidn?: string | null;
+            peran: components["schemas"]["PeranTercatat"][];
+            /** @description Sudah pernah masuk lewat SSO. */
+            tertaut_sso: boolean;
+            tipe: string;
+        };
         DetailPenilaian: {
             /** Format: uuid */
             berkas_id: string;
@@ -3692,6 +3856,15 @@ export interface components {
             /** Format: int64 */
             ukuran: number;
         };
+        HalamanPengguna: {
+            /** Format: int64 */
+            halaman: number;
+            pengguna: components["schemas"]["RingkasanPengguna"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            ukuran: number;
+        };
         /** @description Keadaan absen hari ini, dihitung server dengan aturan yang sama seperti saat absen. Hanya untuk mahasiswa pemilik. */
         HariIni: {
             /** @description Penjelasan mengapa belum bisa absen (cara memperbaikinya), bila ada. */
@@ -3714,6 +3887,25 @@ export interface components {
             status: string;
             /** Format: int32 */
             versi: number;
+        };
+        HasilImpor: {
+            /** Format: int64 */
+            dibuat: number;
+            /** Format: int64 */
+            diperbarui: number;
+            ditolak: components["schemas"]["BarisDitolak"][];
+            /** @description Paling banyak 100 perubahan pertama. */
+            perubahan: components["schemas"]["PerubahanBaris"][];
+            /** @description Nama sumber yang dibaca; `None` bila belum ada berkas. */
+            sumber?: string | null;
+            /** Format: int64 */
+            tetap: number;
+        };
+        HasilImporPengguna: {
+            /** @description `false` untuk pratinjau. */
+            diterapkan: boolean;
+            diterima: components["schemas"]["BarisDiterima"][];
+            ditolak: components["schemas"]["BarisDitolak"][];
         };
         HasilJawaban: {
             /** Format: uuid */
@@ -3771,6 +3963,11 @@ export interface components {
             tanggal_mulai: string;
             tanggal_selesai: string;
         };
+        HasilSinkron: {
+            /** @description `false` untuk pratinjau. */
+            diterapkan: boolean;
+            hasil: components["schemas"]["HasilImpor"];
+        };
         HasilSusun: {
             paket: components["schemas"]["DetailPaket"];
             tidak_layak: components["schemas"]["BerkasTidakLayak"][];
@@ -3810,6 +4007,21 @@ export interface components {
             kata_sandi_sementara?: string | null;
             /** Format: uuid */
             mentor_id: string;
+        };
+        ImporTerakhir: {
+            /** Format: int64 */
+            dibuat: number;
+            /** Format: int64 */
+            diperbarui: number;
+            /** Format: int64 */
+            ditolak: number;
+            /** @description Nama pengunggah; kosong untuk job otomatis. */
+            oleh?: string | null;
+            sumber?: string | null;
+            /** Format: int64 */
+            tetap: number;
+            /** @description Waktu UTC. */
+            waktu: string;
         };
         IndikatorGate: {
             /** @description `eligibility` atau `placement`. */
@@ -3933,6 +4145,11 @@ export interface components {
             status: string;
             tanggal: string;
         };
+        /**
+         * @description Cakupan yang wajib menyertai peran.
+         * @enum {string}
+         */
+        JenisCakupan: "tidak" | "prodi" | "fakultas";
         /** @enum {string} */
         JenisGate: "eligibility" | "placement";
         /** @enum {string} */
@@ -3947,6 +4164,8 @@ export interface components {
         JenisMitra: "industri" | "lembaga_riset" | "desa" | "inkubator";
         /** @enum {string} */
         JenisPeringatan: "logbook_telat" | "nilai_formatif_rendah" | "kehadiran_rendah";
+        /** @enum {string} */
+        JenisPerubahan: "baru" | "diperbarui";
         /** @enum {string} */
         JenisPresensi: "masuk" | "pulang";
         JumlahPerNama: {
@@ -4330,6 +4549,11 @@ export interface components {
             /** @description Lewat tenggat. Hanya penanda: logbook terlambat tetap bisa diisi. */
             terlambat: boolean;
         };
+        /**
+         * @description Pratinjau tidak menyimpan apa pun; terapkan menjalankan pemeriksaan yang sama lalu menyimpan.
+         * @enum {string}
+         */
+        ModeImpor: "pratinjau" | "terapkan";
         NilaiSemesterSaya: {
             huruf?: string | null;
             /**
@@ -4386,6 +4610,28 @@ export interface components {
         PeranBerlaku: {
             cakupan: components["schemas"]["Cakupan"];
             peran: components["schemas"]["Peran"];
+        };
+        PeranTercatat: {
+            /** @description Tanggal WIB. */
+            berlaku_mulai: string;
+            /** @description Hari terakhir berlaku (WIB); kosong = tanpa batas. */
+            berlaku_sampai?: string | null;
+            /**
+             * Format: int64
+             * @description Untuk Dosen Pembimbing: mahasiswa prodi ini yang masih dibimbing. Mencabut perannya membuat mereka tanpa
+             *     pembimbing aktif sampai Kaprodi menggantinya.
+             */
+            bimbingan_terdampak?: number | null;
+            boleh_dicabut: boolean;
+            /** @description Nama prodi, fakultas, atau mitra; kosong untuk peran tingkat universitas. */
+            cakupan?: string | null;
+            /** @description Diisi bila peran dikelola di tempat lain. */
+            dikelola_di?: string | null;
+            /** Format: uuid */
+            id: string;
+            label: string;
+            peran: components["schemas"]["Peran"];
+            status: components["schemas"]["StatusPeran"];
         };
         PeringatanDto: {
             /**
@@ -4444,6 +4690,14 @@ export interface components {
             urutan: number;
             wajib: boolean;
         };
+        /** @description Satu mahasiswa yang berubah. Sengaja hanya nama kolom, tanpa nilainya: pratinjau tidak menampilkan IPK atau SKS. */
+        PerubahanBaris: {
+            jenis: components["schemas"]["JenisPerubahan"];
+            /** @description Kolom yang berubah; kosong untuk mahasiswa baru. */
+            kolom: string[];
+            nama: string;
+            nim: string;
+        };
         PerubahanSkor: {
             komponen: string;
             /** Format: int32 */
@@ -4464,6 +4718,23 @@ export interface components {
             /** Format: uuid */
             id: string;
             kode: string;
+        };
+        PilihanPengguna: {
+            fakultas: string[];
+            /** @description Peran yang dapat diberikan di layar ini. */
+            peran: components["schemas"]["PilihanPeran"][];
+            prodi: components["schemas"]["PilihanProdi"][];
+        };
+        PilihanPeran: {
+            cakupan: components["schemas"]["JenisCakupan"];
+            label: string;
+            peran: components["schemas"]["Peran"];
+        };
+        PilihanProdi: {
+            /** Format: uuid */
+            id: string;
+            kode: string;
+            nama: string;
         };
         PksAkanBerakhir: {
             mitra: string;
@@ -4796,6 +5067,16 @@ export interface components {
             /** @description Paket susulan: berkas yang belum siap saat paket utama diputuskan. */
             susulan: boolean;
         };
+        RingkasanPengguna: {
+            aktif: boolean;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            nama: string;
+            /** @description Peran yang berlaku sekarang. */
+            peran: components["schemas"]["Peran"][];
+            tipe: string;
+        };
         RingkasanPenilaian: {
             /** Format: uuid */
             berkas_id: string;
@@ -4950,6 +5231,22 @@ export interface components {
         };
         /** @enum {string} */
         StatusLogbook: "belum_diisi" | "draf" | "diajukan" | "dikonfirmasi_mentor" | "divalidasi_pembimbing";
+        /** @enum {string} */
+        StatusPeran: "berlaku" | "akan_berlaku" | "berakhir";
+        StatusSinkron: {
+            /** @description Alasan unggahan tidak tersedia. */
+            alasan_tidak_bisa_unggah?: string | null;
+            boleh_unggah: boolean;
+            impor_terakhir?: null | components["schemas"]["ImporTerakhir"];
+            /** Format: int64 */
+            jumlah_aktif: number;
+            /** Format: int64 */
+            jumlah_mahasiswa: number;
+            /** @description Job harian membaca folder CSV; unggahan lewat layar dimatikan. */
+            sinkron_folder: boolean;
+            /** @description Waktu UTC data mahasiswa terakhir disinkronkan, termasuk yang tidak berubah. */
+            terakhir_pada?: string | null;
+        };
         StatusWhatsapp: {
             /** @description Nomor yang tersimpan, disamarkan (mis. `+62*******7890`); kosong bila belum diisi. */
             nomor_tersamar?: string | null;
@@ -11869,6 +12166,339 @@ export interface operations {
             };
         };
     };
+    pengguna_daftar: {
+        parameters: {
+            query?: {
+                /** @description Mulai dari 1. */
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 20). */
+                ukuran?: number;
+                /** @description Cari nama atau email. */
+                cari?: string;
+                /** @description Hanya pengguna yang sekarang memegang peran ini. */
+                peran?: components["schemas"]["Peran"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanPengguna"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Biro IT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pengguna_impor: {
+        parameters: {
+            query: {
+                mode: components["schemas"]["ModeImpor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilImporPengguna"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Biro IT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas terlalu besar */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Berkas bukan CSV yang sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pengguna_cabut_peran: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID baris peran */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyCabutPeran"];
+            };
+        };
+        responses: {
+            /** @description Peran dicabut */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Biro IT, atau peran milik sendiri */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sudah berakhir atau dikelola di tempat lain */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan kosong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pengguna_pilihan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PilihanPengguna"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Biro IT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pengguna_lihat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID pengguna */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailPengguna"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Biro IT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pengguna tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    pengguna_beri_peran: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID pengguna */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyBeriPeran"];
+            };
+        };
+        responses: {
+            /** @description Peran diberikan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Biro IT, atau peran milik sendiri */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pengguna tidak ada */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sudah memegang peran itu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran, cakupan, atau tanggal tidak sah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
     daftar_periode: {
         parameters: {
             query?: never;
@@ -12998,6 +13628,124 @@ export interface operations {
             };
             /** @description Nomor tidak sah atau persetujuan belum diberikan */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    siakad_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusSinkron"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya BAA atau Biro IT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    siakad_unggah: {
+        parameters: {
+            query: {
+                mode: components["schemas"]["ModeImpor"];
+                /** @description Nama berkas asli, untuk dicatat sebagai sumber. */
+                nama?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HasilSinkron"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya BAA atau Biro IT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Sinkron folder aktif */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Lebih dari 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan CSV UTF-8 atau judul kolom salah */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Koneksi sinkron belum dikonfigurasi */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

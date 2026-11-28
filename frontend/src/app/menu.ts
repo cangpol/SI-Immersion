@@ -1,4 +1,4 @@
-import { Briefcase, Building2, ChartColumn, ClipboardList, Flag, Landmark, LayoutDashboard, MapPinned, Route, ScrollText, Sprout, Users, type LucideIcon } from "lucide-react";
+import { Briefcase, Building2, ChartColumn, ClipboardList, DatabaseZap, Flag, Landmark, LayoutDashboard, MapPinned, Route, ScrollText, Sprout, UserCog, Users, type LucideIcon } from "lucide-react";
 
 export type ItemMenu = { kode: string; label: string; ikon: LucideIcon; path: string };
 
@@ -19,6 +19,8 @@ const MODUL: Record<string, { label: string; ikon: LucideIcon }> = {
   keuangan: { label: "Keuangan", ikon: Landmark },
   outcome: { label: "Outcome", ikon: Sprout },
   laporan: { label: "Laporan", ikon: ChartColumn },
+  pengguna: { label: "Pengguna", ikon: UserCog },
+  siakad: { label: "Sinkron SIAKAD", ikon: DatabaseZap },
 };
 
 export const BERANDA: ItemMenu = { kode: "beranda", label: "Beranda", ikon: LayoutDashboard, path: "/" };

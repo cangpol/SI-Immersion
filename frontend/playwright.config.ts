@@ -25,8 +25,8 @@ function bacaEnv(): Record<string, string> {
 }
 const env = { ...bacaEnv(), ...(process.env as Record<string, string>) };
 
-function urlDb(): string {
-  const u = new URL(env.DATABASE_URL ?? "");
+function urlDb(asal = env.DATABASE_URL): string {
+  const u = new URL(asal ?? "");
   u.pathname = `/${DB}`;
   return u.toString();
 }
@@ -62,6 +62,8 @@ export default defineConfig({
       env: {
         ...process.env,
         DATABASE_URL: urlDb(),
+        // Role immersion_sinkron untuk unggah CSV SIAKAD di spek 12.
+        DATABASE_URL_SINKRON: urlDb(env.DATABASE_URL_SINKRON),
         APP_ENV: "development",
         BIND_ADDR: `127.0.0.1:${PORT_API}`,
         FRONTEND_ORIGIN: `http://localhost:${PORT_WEB}`,

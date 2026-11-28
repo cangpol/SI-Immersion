@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.nama, p.email, p.tipe::text AS \"tipe!\", p.aktif,\n                  ARRAY(SELECT DISTINCT pp.peran FROM peran_pengguna pp WHERE pp.pengguna_id = p.id\n                          AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())\n                        ORDER BY pp.peran) AS \"peran!: Vec<Peran>\"\n           FROM pengguna p\n           WHERE ($1::text IS NULL OR p.nama ILIKE $1 OR p.email ILIKE $1)\n             AND ($2::text IS NULL OR EXISTS (\n                   SELECT 1 FROM peran_pengguna pp WHERE pp.pengguna_id = p.id AND pp.peran::text = $2\n                     AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())))\n           ORDER BY lower(p.nama), p.id\n           LIMIT $3 OFFSET $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "tipe!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "aktif",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "peran!: Vec<Peran>",
+        "type_info": {
+          "Custom": {
+            "name": "peran[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "peran",
+                  "kind": {
+                    "Enum": [
+                      "mahasiswa",
+                      "dosen_pembimbing",
+                      "kaprodi",
+                      "dekan",
+                      "pic_mitra",
+                      "mentor_mitra",
+                      "staf_biro_immersion",
+                      "kepala_biro_immersion",
+                      "biro_kerja_sama",
+                      "wr_akademik",
+                      "rektor",
+                      "baa",
+                      "biro_keuangan",
+                      "biro_kemahasiswaan",
+                      "lpm",
+                      "biro_it"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "aa1def7a1993d69f772e72e26d8ab2b3be088e136190453a55a9eea916339ea5"
+}

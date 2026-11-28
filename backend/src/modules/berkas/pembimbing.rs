@@ -27,10 +27,10 @@ const UKURAN_MAKS: i64 = 50;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DaftarPembimbing {
-    /// Berkas yang belum punya pembimbing.
+    /// Berkas tanpa pembimbing aktif: belum ditunjuk, atau pembimbingnya tidak lagi berperan.
     #[default]
     Tanpa,
-    /// Berkas yang sudah punya pembimbing (untuk diganti).
+    /// Berkas yang pembimbingnya aktif (untuk diganti).
     Ada,
 }
 
@@ -58,6 +58,8 @@ pub struct BerkasPembimbing {
     pub status_label: &'static str,
     /// Nama pembimbing saat ini (kosong bila belum ditunjuk).
     pub pembimbing: Option<String>,
+    /// Pembimbing tercatat tetapi tidak lagi aktif di prodi ini: pakai `ganti_pembimbing` (alasan wajib).
+    pub pembimbing_nonaktif: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -105,7 +107,7 @@ pub async fn daftar(
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
            WHERE m.prodi_id = ANY($1) AND b.status::text = ANY($2)
-             AND (b.dosen_pembimbing_id IS NULL) = $3
+             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $3
              AND ($4::text IS NULL OR m.nama ILIKE $4 OR m.nim ILIKE $4)"#,
         &prodi,
         &statuses,
@@ -118,13 +120,14 @@ pub async fn daftar(
     // Yang sedang pelaksanaan tampil lebih dulu: tanpa pembimbing, logbooknya tidak bisa divalidasi.
     let berkas = sqlx::query!(
         r#"SELECT b.id, b.status AS "status: StatusBerkas", m.nama AS mahasiswa, m.nim, m.prodi_id,
-                  pr.nama AS prodi, d.nama AS "pembimbing?"
+                  pr.nama AS prodi, d.nama AS "pembimbing?",
+                  (b.dosen_pembimbing_id IS NOT NULL AND NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) AS "pembimbing_nonaktif!"
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
            JOIN prodi pr ON pr.id = m.prodi_id
            LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
            WHERE m.prodi_id = ANY($1) AND b.status::text = ANY($2)
-             AND (b.dosen_pembimbing_id IS NULL) = $3
+             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $3
              AND ($4::text IS NULL OR m.nama ILIKE $4 OR m.nim ILIKE $4)
            ORDER BY (b.status IN ('berjalan', 'intervensi')) DESC, b.status_sejak, b.id
            LIMIT $5 OFFSET $6"#,
@@ -147,6 +150,7 @@ pub async fn daftar(
         status: r.status,
         status_label: r.status.label(),
         pembimbing: r.pembimbing,
+        pembimbing_nonaktif: r.pembimbing_nonaktif,
     })
     .collect();
 
@@ -229,7 +233,7 @@ pub async fn jalankan(
     }))
 }
 
-/// Berkas Berjalan (termasuk Intervensi) tanpa pembimbing di prodi yang dipimpin pengguna; 0 bagi selain Kaprodi.
+/// Berkas Berjalan (termasuk Intervensi) tanpa pembimbing aktif di prodi yang dipimpin pengguna; 0 bagi selain Kaprodi.
 /// Dipakai peringatan di Inbox.
 pub(crate) async fn jumlah_berjalan_tanpa_pembimbing(
     db: &PgPool,
@@ -243,7 +247,8 @@ pub(crate) async fn jumlah_berjalan_tanpa_pembimbing(
         r#"SELECT count(*) AS "n!"
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           WHERE m.prodi_id = ANY($1) AND b.status IN ('berjalan', 'intervensi') AND b.dosen_pembimbing_id IS NULL"#,
+           WHERE m.prodi_id = ANY($1) AND b.status IN ('berjalan', 'intervensi')
+             AND NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)"#,
         &prodi
     )
     .fetch_one(db)

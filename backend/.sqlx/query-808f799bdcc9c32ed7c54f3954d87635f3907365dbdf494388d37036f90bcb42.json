@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           WHERE m.prodi_id = ANY($1) AND b.status::text = ANY($2)\n             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $3\n             AND ($4::text IS NULL OR m.nama ILIKE $4 OR m.nim ILIKE $4)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "808f799bdcc9c32ed7c54f3954d87635f3907365dbdf494388d37036f90bcb42"
+}

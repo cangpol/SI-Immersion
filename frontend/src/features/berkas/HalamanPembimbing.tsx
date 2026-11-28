@@ -45,7 +45,12 @@ export function HalamanPembimbing() {
   const q = usePembimbing({ daftar, halaman, ukuran: UKURAN, cari });
   const kirim = useAksiPembimbing();
   const resetKirim = kirim.reset;
-  const ganti = daftar === "ada";
+  const daftarAda = daftar === "ada";
+  // Berkas yang masih mencatat pembimbing (meski tidak lagi aktif) diganti; yang kosong ditunjuk. Satu aksi sekali kirim.
+  const dipilih = [...terpilih.values()];
+  const jumlahNonaktif = dipilih.filter((b) => b.pembimbing_nonaktif).length;
+  const campur = jumlahNonaktif > 0 && jumlahNonaktif < dipilih.length;
+  const ganti = daftarAda || (jumlahNonaktif > 0 && !campur);
 
   // Pilihan selalu hanya yang terlihat: pindah daftar, halaman, atau pencarian mengosongkannya.
   const kosongkan = useCallback(() => {
@@ -141,7 +146,12 @@ export function HalamanPembimbing() {
           <p className="text-sm text-text-muted">
             {b.nim} <span className="hidden sm:inline">· {b.prodi}</span>
           </p>
-          {b.pembimbing && <p className="text-sm text-text-muted">Pembimbing: {b.pembimbing}</p>}
+          {b.pembimbing && (
+            <p className={b.pembimbing_nonaktif ? "text-sm font-medium text-warning" : "text-sm text-text-muted"}>
+              Pembimbing: {b.pembimbing}
+              {b.pembimbing_nonaktif && " (tidak lagi aktif)"}
+            </p>
+          )}
           <StatusBadge status={b.status} label={b.status_label} className="mt-1.5 md:hidden" />
         </div>
       ),
@@ -167,7 +177,7 @@ export function HalamanPembimbing() {
             <FormField label="Tampilkan">
               {(p) => (
                 <Select {...p} value={daftar} onChange={(e) => pindahDaftar(e.target.value as DaftarPembimbing)}>
-                  <option value="tanpa">Belum punya pembimbing</option>
+                  <option value="tanpa">Belum punya pembimbing aktif</option>
                   <option value="ada">Sudah punya pembimbing</option>
                 </Select>
               )}
@@ -215,15 +225,15 @@ export function HalamanPembimbing() {
             kosong={
               <EmptyState
                 ikon={UserCheck}
-                judul={ganti ? "Belum ada berkas dengan pembimbing" : "Tidak ada berkas yang menunggu pembimbing"}
+                judul={daftarAda ? "Belum ada berkas dengan pembimbing" : "Tidak ada berkas yang menunggu pembimbing"}
                 deskripsi={
-                  ganti
+                  daftarAda
                     ? "Tunjuk pembimbing lebih dulu; setelah itu penggantian dilakukan dari daftar ini."
                     : "Semua berkas di prodi Anda dari Eligible sampai pelaksanaan sudah punya pembimbing, atau belum ada yang sampai tahap itu."
                 }
                 aksi={
-                  <Button varian="outline" onClick={() => pindahDaftar(ganti ? "tanpa" : "ada")}>
-                    {ganti ? "Lihat yang belum punya pembimbing" : "Lihat yang sudah punya pembimbing"}
+                  <Button varian="outline" onClick={() => pindahDaftar(daftarAda ? "tanpa" : "ada")}>
+                    {daftarAda ? "Lihat yang belum punya pembimbing" : "Lihat yang sudah punya pembimbing"}
                   </Button>
                 }
               />
@@ -280,7 +290,7 @@ export function HalamanPembimbing() {
               <Button
                 className="w-full sm:w-auto"
                 memproses={kirim.isPending && !dialogGanti}
-                disabled={jumlah === 0 || !dosen}
+                disabled={jumlah === 0 || !dosen || campur}
                 onClick={() => {
                   if (ganti) {
                     resetKirim();
@@ -293,7 +303,11 @@ export function HalamanPembimbing() {
                 {ganti ? "Ganti pembimbing" : "Tunjuk pembimbing"}
               </Button>
               <p className="text-sm text-text-muted" aria-live="polite">
-                {jumlah === 0 ? "Centang berkas di daftar lebih dulu." : `${jumlah} berkas dipilih.`}
+                {jumlah === 0
+                  ? "Centang berkas di daftar lebih dulu."
+                  : campur
+                    ? "Pilihan mencampur berkas tanpa pembimbing dan berkas yang pembimbingnya tidak aktif. Proses terpisah."
+                    : `${jumlah} berkas dipilih.`}
               </p>
             </div>
           </CardBody>

@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO peran_pengguna (pengguna_id, peran, prodi_id, fakultas, berlaku_mulai, berlaku_sampai)\n                 VALUES ($1, $2::text::peran, $3, $4,\n                         COALESCE($5::date::timestamp AT TIME ZONE 'Asia/Jakarta', now()),\n                         ($6::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5bcd6d8a01acecb0df5e008ae220105df8704547826f3ed55cb7d828d76a4cd7"
+}
