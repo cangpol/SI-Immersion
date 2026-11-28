@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id AS berkas_id,\n                  m.pengguna_id AS mahasiswa_pengguna_id,\n                  m.prodi_id,\n                  p.fakultas,\n                  d.pengguna_id AS \"dosen_pengguna_id?\",\n                  l.mitra_id AS \"mitra_id?\",\n                  pe.mentor_id AS \"mentor_id?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi p ON p.id = m.prodi_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n           WHERE b.id = $1",
+  "query": "SELECT b.id AS berkas_id,\n                  m.pengguna_id AS mahasiswa_pengguna_id,\n                  m.prodi_id,\n                  p.fakultas,\n                  d.pengguna_id AS \"dosen_pengguna_id?\",\n                  l.mitra_id AS \"mitra_id?\",\n                  pe.mentor_id AS \"mentor_id?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi p ON p.id = m.prodi_id\n           -- Pembimbing yang perannya tidak lagi berlaku di prodi mahasiswa ini tidak punya akses.\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)\n           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n           WHERE b.id = $1",
   "describe": {
     "columns": [
       {
@@ -54,5 +54,5 @@
       true
     ]
   },
-  "hash": "4e11569665b94d879ee8352c67dd049fc7912d38d3939bf8a81d6909eeedb853"
+  "hash": "38adcb433380cd6268c11fa52010de35b4317b0eefe9cb885a9d222ebb9f65f7"
 }

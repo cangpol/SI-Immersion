@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM percobaan_masuk WHERE terakhir_pada <= now() - interval '24 hours'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "d3ae1197dff44b73a3777faabc399ec657f68f2586f3c5a9a013001d7b09012a"
+}

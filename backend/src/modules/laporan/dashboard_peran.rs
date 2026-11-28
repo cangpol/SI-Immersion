@@ -207,7 +207,8 @@ pub async fn bimbingan(
                          WHERE n.berkas_id = b.id AND n.status IN ('dibuka', 'komponen_terisi') ORDER BY semester) AS "penilaian!"
            FROM berkas_immersion b JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
            WHERE b.status::text = ANY($4::text[])
-             AND (($2::boolean AND EXISTS (SELECT 1 FROM dosen d WHERE d.id = b.dosen_pembimbing_id AND d.pengguna_id = $1))
+             AND (($2::boolean AND EXISTS (SELECT 1 FROM dosen d WHERE d.id = b.dosen_pembimbing_id AND d.pengguna_id = $1
+                                              AND pembimbing_aktif(d.id, m.prodi_id)))
                OR ($3::boolean AND EXISTS (SELECT 1 FROM penempatan pe
                                             WHERE pe.berkas_id = b.id AND pe.status = 'aktif' AND pe.mentor_id = $1)))
            ORDER BY m.nama"#,

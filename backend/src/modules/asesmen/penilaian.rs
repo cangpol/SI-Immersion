@@ -804,7 +804,7 @@ pub async fn daftar_berkas(
                   COALESCE((SELECT p.status::text FROM penilaian p WHERE p.berkas_id = b.id AND p.semester = 2), 'belum_dimulai') AS "s2!"
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
            WHERE b.status::text = ANY($1)
              AND ($2::bool OR m.pengguna_id = $3 OR d.pengguna_id = $3 OR m.prodi_id = ANY($4)
                   OR EXISTS (SELECT 1 FROM penempatan pe

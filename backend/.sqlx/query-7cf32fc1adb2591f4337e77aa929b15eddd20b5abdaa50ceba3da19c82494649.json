@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT CEIL(EXTRACT(EPOCH FROM (ditahan_sampai - now())))::bigint AS detik\n           FROM percobaan_masuk\n           WHERE email_hash = $1 AND ip = $2::text::inet AND ditahan_sampai > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "detik",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7cf32fc1adb2591f4337e77aa929b15eddd20b5abdaa50ceba3da19c82494649"
+}

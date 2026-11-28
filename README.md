@@ -3,7 +3,7 @@
 Aplikasi web proses magang Immersion. Aturan proyek: [CLAUDE.md](CLAUDE.md). Spesifikasi: [docs/spesifikasi.md](docs/spesifikasi.md).
 
 ## Prasyarat
-Rust stable, Node 20+, Docker (untuk PostgreSQL dan MinIO).
+Rust stable (minimal 1.85), Node 20+, Docker (untuk PostgreSQL dan MinIO).
 
 ## Menjalankan secara lokal
 
@@ -46,11 +46,25 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 
 ## Autentikasi dan otorisasi
 
-- Login: SSO kampus (OIDC, `/api/auth/oidc/masuk`), akun mitra (kata sandi Argon2id + OTP email, kunci 15 menit setelah 5 gagal), dan login pengembangan (`POST /api/auth/dev/masuk {"email": ...}`, hanya `APP_ENV=development`; akun contoh ada di `backend/seeds/dev.sql`).
+- Login: SSO kampus (OIDC, `/api/auth/oidc/masuk`), akun mitra (kata sandi Argon2id + OTP email, jeda bertahap per akun + IP), dan login pengembangan (`POST /api/auth/dev/masuk {"email": ...}`, hanya `APP_ENV=development`; akun contoh ada di `backend/seeds/dev.sql`).
 - Sesi: cookie `sesi` (HttpOnly, Secure, SameSite=Lax, 8 jam) dan cookie `csrf` (terbaca JS). Request selain GET wajib mengirim isi cookie `csrf` sebagai header `X-CSRF-Token`.
 - Handler memakai extractor `Pengguna`, lalu `wajib_peran(...)` dan `wajib_dalam_cakupan(...)`. Aturan siapa boleh melihat berkas mana hanya ada di `backend/src/auth/cakupan.rs`.
 - Email OTP: di development kode ditulis ke log backend; di production belum ada pengirim email (login mitra menjawab 503) sampai SMTP dikonfigurasi.
 - Handler yang mengubah data wajib mengisi `peran` pada `audit::Entri` dengan peran yang dipakai untuk aksi itu.
+
+### Batas laju dan jeda login
+
+| Batas per menit (env) | Bawaan | IP di `JARINGAN_KAMPUS` (env) |
+| --- | --- | --- |
+| Login mitra per akun + IP (`AUTH_RATE_LIMIT_AKUN_PER_MENIT`) | 10 | 10 |
+| Rute masuk per IP (`AUTH_RATE_LIMIT_PER_MENIT`) | 120 | 600 (`AUTH_RATE_LIMIT_KAMPUS_PER_MENIT`) |
+| Semua API per IP (`RATE_LIMIT_PER_MENIT`) | 600 | 3.000 (`RATE_LIMIT_KAMPUS_PER_MENIT`) |
+
+- `JARINGAN_KAMPUS`: daftar CIDR dipisah koma, berisi alamat IP yang **dilihat server** (biasanya IP publik NAT kampus). Prefiks minimal /8 (IPv4) atau /32 (IPv6). IPv6 dihitung per /64. Satu login mitra memakai 2 permintaan; `/api/auth/keluar` tidak ikut batas rute masuk. Batas laju disimpan di memori, jadi berlaku per instance backend.
+- **Jeda bertahap** (`auth/jeda.rs`, tabel `percobaan_masuk`, tidak ada lagi kunci akun untuk semua IP): kesalahan kata sandi atau OTP ke-1 sampai ke-4 tidak ditahan; ke-5 ditahan 1 menit, ke-6 5 menit, ke-7 dan seterusnya 15 menit (429 `percobaan_ditahan` + `Retry-After`). Reset setelah login lengkap atau 24 jam tanpa percobaan. Percobaan dihitung sebelum diperiksa, sehingga tebakan serentak tidak lolos. Email tak terdaftar diperlakukan sama, dan yang disimpan hanya hash email.
+- Satu OTP paling banyak ditebak 5 kali (dihitung atomik); satu akun paling banyak menerima **10 OTP per jam** (429 `otp_terlalu_sering`).
+- **Risiko yang diketahui:** penyerang dengan banyak IP mendapat percobaan baru dari tiap IP. Kata sandi sementara 16 karakter acak membuat tebakan tidak praktis; bila nanti pengguna memilih kata sandi sendiri, aturannya harus kuat.
+- Unggah dan absen masih memakai batas per IP tersendiri (20 per menit untuk unggah); belum mengenal jaringan kampus.
 
 ### Akun mahasiswa otomatis (login SSO pertama)
 
@@ -63,7 +77,7 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 
 - Aksi `beri_peran` (`POST /api/pengguna/{id}/peran`) dan `cabut_peran` (`POST /api/pengguna/peran/{id}/cabut`, alasan wajib), dengan cakupan dan masa berlaku (tanggal WIB). Aturannya hanya di `workflow/peran.rs`; tiap perubahan masuk `riwayat_status` dan `jejak_audit`. Biro IT tidak bisa memberi atau mencabut peran miliknya sendiri, juga lewat CSV.
 - Peran Mahasiswa (dari SIAKAD), PIC Mitra (undangan BKS), dan Mentor Mitra (Tim Mentor) hanya ditampilkan di layar ini.
-- Mencabut peran yang sedang berlaku mengisi `berlaku_sampai` dan akses langsung hilang; peran yang belum mulai berlaku dihapus (tercatat di audit). Mencabut Dosen Pembimbing yang masih membimbing diizinkan: berkasnya masuk lagi ke daftar dan peringatan Inbox Kaprodi, yang lalu memakai `ganti_pembimbing`. **Keterbatasan:** cek akses Dosen Pembimbing (`auth/cakupan.rs`) belum membandingkan prodi, jadi dosen yang masih berperan di prodi lain tetap bisa memeriksa tugas mahasiswa prodi yang perannya dicabut sampai pembimbingnya diganti.
+- Mencabut peran yang sedang berlaku mengisi `berlaku_sampai` dan akses langsung hilang; peran yang belum mulai berlaku dihapus (tercatat di audit). Mencabut Dosen Pembimbing yang masih membimbing diizinkan: berkasnya masuk lagi ke daftar dan peringatan Inbox Kaprodi, yang lalu memakai `ganti_pembimbing`. Dosen hanya diperlakukan sebagai pembimbing bila perannya berlaku **di prodi mahasiswa itu** (fungsi SQL `pembimbing_aktif`, dipakai `muat_objek_berkas` dan daftar yang menyaring dosen), jadi aksesnya langsung hilang walau ia masih dosen di prodi lain. Kunjungan dan kasus yang menunjuknya sebagai petugas atau penanggung jawab tetap bisa ia buka sampai dialihkan.
 - Pengguna kampus baru hanya didaftarkan lewat **Impor CSV** (`POST /api/pengguna/impor?mode=pratinjau|terapkan`, maks. 2.000 baris, satu baris per peran). Kolom: `nama,email,peran` (wajib), `kode_prodi,fakultas,nidn,berlaku_mulai,berlaku_sampai`. Baris `dosen_pembimbing` memerlukan NIDN agar dosennya muncul saat Kaprodi memilih. Baris yang ditolak tidak menggagalkan baris lain; nama yang sudah tersimpan tidak ditimpa; impor ulang berkas yang sama tidak mengubah apa pun.
 - Akun Biro IT pertama dibuat sekali lewat SQL (lihat `deploy/RUNBOOK.md`). Siapkan minimal **dua** orang Biro IT, karena peran sendiri tidak bisa diubah.
 - Belum ada: menonaktifkan akun kampus dari layar, dan sinkron otomatis dari sistem kepegawaian.
@@ -328,5 +342,7 @@ Modul `modules/keuangan/` dan `modules/asesmen/` (penilaian, rekognisi, koreksi)
 cd backend && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 cd frontend && npm run lint && npm run test && npm run build
 ```
+
+CI juga menjalankan `cargo audit` (di `backend/`) dan `npm audit --omit=dev --audit-level=high` (di `frontend/`). Nomor peringatan yang dikecualikan beserta alasan dan syarat tinjaunya ada di `backend/.cargo/audit.toml`; peringatan baru tetap menggagalkan CI.
 
 Setelah mengubah endpoint backend, jalankan backend lalu `npm run gen:api` di `frontend/` dan komit `src/api/schema.d.ts`.

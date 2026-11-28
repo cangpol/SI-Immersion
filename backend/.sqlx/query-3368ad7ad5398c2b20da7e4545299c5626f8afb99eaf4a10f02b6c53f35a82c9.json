@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.status AS \"status: StatusBerkas\", b.tahap AS \"tahap?\",\n                  to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  (b.status_sejak AT TIME ZONE 'Asia/Jakarta')::date AS \"sejak_wib!\",\n                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS \"hari_ini!\",\n                  m.nim, m.nama AS mahasiswa, pr.nama AS prodi,\n                  m.pengguna_id AS mahasiswa_pengguna_id, m.prodi_id, pr.fakultas,\n                  d.pengguna_id AS \"dosen_pengguna_id?\",\n                  l.mitra_id AS \"mitra_id?\",\n                  pe.mentor_id AS \"mentor_id?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id\n           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n           WHERE b.status = ANY($1::text[]::status_berkas[])\n             AND ($2::uuid IS NULL OR m.pengguna_id = $2)\n             AND ($3::text IS NULL OR m.nama ILIKE $3 OR m.nim ILIKE $3)\n           ORDER BY b.status_sejak, b.id",
+  "query": "SELECT b.id, b.status AS \"status: StatusBerkas\", b.tahap AS \"tahap?\",\n                  to_char(b.status_sejak AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"status_sejak!\",\n                  (b.status_sejak AT TIME ZONE 'Asia/Jakarta')::date AS \"sejak_wib!\",\n                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS \"hari_ini!\",\n                  m.nim, m.nama AS mahasiswa, pr.nama AS prodi,\n                  m.pengguna_id AS mahasiswa_pengguna_id, m.prodi_id, pr.fakultas,\n                  d.pengguna_id AS \"dosen_pengguna_id?\",\n                  l.mitra_id AS \"mitra_id?\",\n                  pe.mentor_id AS \"mentor_id?\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           JOIN prodi pr ON pr.id = m.prodi_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)\n           LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'\n           LEFT JOIN lowongan l ON l.id = pe.lowongan_id\n           WHERE b.status = ANY($1::text[]::status_berkas[])\n             AND ($2::uuid IS NULL OR m.pengguna_id = $2)\n             AND ($3::text IS NULL OR m.nama ILIKE $3 OR m.nim ILIKE $3)\n           ORDER BY b.status_sejak, b.id",
   "describe": {
     "columns": [
       {
@@ -130,5 +130,5 @@
       true
     ]
   },
-  "hash": "346cc41d9d3b10827bce06b33c0c3bb571cc70a75f00ec13c6860b5d5d479520"
+  "hash": "3368ad7ad5398c2b20da7e4545299c5626f8afb99eaf4a10f02b6c53f35a82c9"
 }

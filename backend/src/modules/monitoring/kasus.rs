@@ -656,7 +656,7 @@ pub async fn daftar(
            FROM kasus k
            JOIN berkas_immersion b ON b.id = k.berkas_id
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
            LEFT JOIN pengguna po ON po.id = k.dibuka_oleh
            LEFT JOIN pengguna pj ON pj.id = k.penanggung_jawab_id
            WHERE ($1::text IS NULL AND k.status <> 'ditutup' OR k.status::text = $1)

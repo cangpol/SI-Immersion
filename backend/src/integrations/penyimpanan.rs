@@ -9,7 +9,7 @@ use object_store::{
     memory::InMemory,
     path::Path,
     signer::Signer,
-    Attribute, Attributes, ObjectStore, PutOptions, PutPayload,
+    Attribute, Attributes, ObjectStore, ObjectStoreExt, PutOptions, PutPayload,
 };
 
 use crate::config::ConfigS3;

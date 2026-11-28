@@ -6290,8 +6290,8 @@ export interface operations {
                     "application/json": components["schemas"]["BodyGalat"];
                 };
             };
-            /** @description Akun terkunci */
-            403: {
+            /** @description Ditahan karena percobaan gagal, terlalu sering, atau terlalu banyak OTP (lihat Retry-After) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6339,8 +6339,8 @@ export interface operations {
                     "application/json": components["schemas"]["BodyGalat"];
                 };
             };
-            /** @description Akun terkunci */
-            403: {
+            /** @description Ditahan karena percobaan gagal atau terlalu sering (lihat Retry-After) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -128,7 +128,7 @@ pub async fn antrean(
                JOIN berkas_immersion b ON b.id = l.berkas_id
                JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
                LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
-               LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+               LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
                WHERE ($2 AND l.status = 'diajukan' AND pe.mentor_id = $1)
                   OR ($3 AND l.status = 'dikonfirmasi_mentor' AND d.pengguna_id = $1)
                UNION ALL
@@ -141,7 +141,7 @@ pub async fn antrean(
                JOIN berkas_immersion b ON b.id = r.berkas_id
                JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
                LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
-               LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+               LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
                WHERE ($2 AND r.status = 'diunggah' AND pe.mentor_id = $1)
                   OR ($3 AND r.status = 'diperiksa_mentor' AND d.pengguna_id = $1)
                UNION ALL

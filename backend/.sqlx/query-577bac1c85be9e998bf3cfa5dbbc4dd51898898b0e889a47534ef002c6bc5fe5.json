@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO percobaan_masuk AS c (email_hash, ip, gagal)\n           VALUES ($1, $2::text::inet, 1)\n           ON CONFLICT (email_hash, ip) DO UPDATE SET\n               gagal = CASE WHEN c.terakhir_pada <= now() - interval '24 hours' THEN 1 ELSE c.gagal + 1 END,\n               ditahan_sampai = now() + CASE\n                   WHEN c.terakhir_pada <= now() - interval '24 hours' THEN NULL\n                   WHEN c.gagal + 1 >= 7 THEN interval '15 minutes'\n                   WHEN c.gagal + 1 = 6 THEN interval '5 minutes'\n                   WHEN c.gagal + 1 = 5 THEN interval '1 minute'\n               END,\n               terakhir_pada = now()\n           WHERE c.ditahan_sampai IS NULL OR c.ditahan_sampai <= now()\n           RETURNING CEIL(EXTRACT(EPOCH FROM (ditahan_sampai - now())))::bigint AS detik",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "detik",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "577bac1c85be9e998bf3cfa5dbbc4dd51898898b0e889a47534ef002c6bc5fe5"
+}

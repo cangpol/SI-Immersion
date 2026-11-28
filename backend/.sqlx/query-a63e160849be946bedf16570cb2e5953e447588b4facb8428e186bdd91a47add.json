@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE percobaan_masuk SET gagal = GREATEST(gagal - 1, 0), ditahan_sampai = NULL\n         WHERE email_hash = $1 AND ip = $2::text::inet",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a63e160849be946bedf16570cb2e5953e447588b4facb8428e186bdd91a47add"
+}

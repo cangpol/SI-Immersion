@@ -1,0 +1,18 @@
+# Pengecualian `cargo audit` (dipakai CI). Hanya nomor peringatan tertentu, disertai alasan dan kapan harus ditinjau.
+# Jangan menambah baris tanpa memeriksa alasannya; peringatan baru harus tetap membuat CI gagal.
+
+[advisories]
+ignore = [
+    # libsqlite3-sys 0.30.1. Hanya tercatat di Cargo.lock karena dependensi opsional sqlx-sqlite; proyek hanya
+    # mengaktifkan fitur `postgres`, jadi crate ini tidak pernah dikompilasi.
+    # Periksa: `cargo tree -i libsqlite3-sys --target all -e all` tidak boleh menampilkan apa pun.
+    # Tinjau saat sqlx dinaikkan, atau bila SQLite sampai dipakai.
+    "RUSTSEC-2026-0459",
+
+    # rsa 0.9.10, "Marvin Attack": kebocoran kunci PRIVAT lewat waktu operasi kunci privat. Masuk hanya lewat
+    # openidconnect, dan aplikasi ini hanya MEMVERIFIKASI tanda tangan ID token dengan kunci PUBLIK penyedia SSO;
+    # autentikasi klien memakai client secret. Aplikasi tidak memegang kunci privat RSA.
+    # Tinjau saat openidconnect dinaikkan, atau bila aplikasi sampai menandatangani atau mendekripsi dengan RSA
+    # (mis. autentikasi klien `private_key_jwt` atau ID token terenkripsi).
+    "RUSTSEC-2023-0071",
+]

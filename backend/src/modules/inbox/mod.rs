@@ -179,7 +179,7 @@ pub async fn inbox(
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
            JOIN prodi pr ON pr.id = m.prodi_id
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
            LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
            LEFT JOIN lowongan l ON l.id = pe.lowongan_id
            WHERE b.status = ANY($1::text[]::status_berkas[])

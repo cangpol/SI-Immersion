@@ -27,7 +27,8 @@ use crate::{
     error::{BodyGalat, GalatApi},
     konteks::KonteksPermintaan,
     middleware::{
-        dengan_pembatas, header_keamanan, konteks_permintaan, normalisasi_galat, X_REQUEST_ID,
+        dengan_batas_jaringan, header_keamanan, konteks_permintaan, normalisasi_galat, Ember,
+        X_REQUEST_ID,
     },
     modules::{
         asesmen::{self, koreksi as krk, penilaian as pnl, rekognisi as rkg},
@@ -85,6 +86,8 @@ pub struct Status {
     /// Koneksi role `immersion_sinkron` (satu-satunya penulis cermin SIAKAD). Kosong bila belum dikonfigurasi:
     /// unggah SIAKAD lewat layar dijawab 503.
     pub db_sinkron: Option<PgPool>,
+    /// Batas laju login mitra per akun (hash email) + IP.
+    pub batas_akun: Arc<Ember<([u8; 32], std::net::IpAddr)>>,
 }
 
 impl Status {
@@ -104,6 +107,7 @@ impl Status {
             (None, Lingkungan::Production) => Arc::new(EmailTidakDikonfigurasi),
         };
         let konfig_ekspor = konfig.siakad_ekspor_dir.clone();
+        let batas_akun = Arc::new(Ember::baru(konfig.batas_laju_auth_akun_per_menit));
         // Koneksi malas: baru tersambung saat impor pertama.
         let db_sinkron = konfig.database_url_sinkron.as_deref().and_then(|url| {
             PgPoolOptions::new()
@@ -133,6 +137,7 @@ impl Status {
             oidc: Arc::new(OidcCache::default()),
             penyimpanan,
             db_sinkron,
+            batas_akun,
         }
     }
 
@@ -738,10 +743,16 @@ pub fn rakit(status: Status, tambahan: Router<Status>) -> Router {
             audit::jaga_audit_mutasi,
         ))
         .layer(CatchPanicLayer::new());
-    dengan_pembatas(router, konfig.batas_laju_per_menit, konfig.percaya_proxy)
-        .layer(jejak)
-        .layer(from_fn(normalisasi_galat))
-        .layer(cors)
-        .layer(from_fn_with_state(konfig.hsts_aktif, header_keamanan))
-        .layer(from_fn_with_state(konfig.percaya_proxy, konteks_permintaan))
+    dengan_batas_jaringan(
+        router,
+        konfig.batas_laju_per_menit,
+        konfig.batas_laju_kampus_per_menit,
+        &konfig.jaringan_kampus,
+        konfig.percaya_proxy,
+    )
+    .layer(jejak)
+    .layer(from_fn(normalisasi_galat))
+    .layer(cors)
+    .layer(from_fn_with_state(konfig.hsts_aktif, header_keamanan))
+    .layer(from_fn_with_state(konfig.percaya_proxy, konteks_permintaan))
 }

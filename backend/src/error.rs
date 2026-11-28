@@ -1,6 +1,6 @@
 use axum::{
     extract::{rejection::JsonRejection, FromRequest, Request},
-    http::StatusCode,
+    http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -24,8 +24,17 @@ pub enum GalatApi {
     BelumMasuk,
     KredensialSalah,
     OtpSalah,
-    AkunTerkunci {
-        menit: i64,
+    /// Jeda bertahap login mitra untuk akun ini dari alamat ini (429, dengan Retry-After).
+    PercobaanDitahan {
+        detik: u64,
+    },
+    /// Terlalu banyak kode OTP diterbitkan untuk satu akun dalam satu jam (429, dengan Retry-After).
+    OtpTerlaluSering {
+        detik: u64,
+    },
+    /// Batas laju login per akun + IP (429, dengan Retry-After).
+    BatasAkun {
+        detik: u64,
     },
     CsrfTidakValid,
     Dilarang(String),
@@ -55,9 +64,7 @@ impl GalatApi {
         match self {
             Self::PermintaanTidakValid(_) => StatusCode::BAD_REQUEST,
             Self::BelumMasuk | Self::KredensialSalah | Self::OtpSalah => StatusCode::UNAUTHORIZED,
-            Self::Dilarang(_) | Self::AkunTerkunci { .. } | Self::CsrfTidakValid => {
-                StatusCode::FORBIDDEN
-            }
+            Self::Dilarang(_) | Self::CsrfTidakValid => StatusCode::FORBIDDEN,
             Self::TidakDitemukan(_) => StatusCode::NOT_FOUND,
             Self::SudahDihapus(_) => StatusCode::GONE,
             Self::MetodeTidakDiizinkan => StatusCode::METHOD_NOT_ALLOWED,
@@ -70,7 +77,10 @@ impl GalatApi {
             Self::DataTidakValid(_) | Self::PrasyaratBelumTerpenuhi(_) => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
-            Self::TerlaluBanyakPermintaan => StatusCode::TOO_MANY_REQUESTS,
+            Self::TerlaluBanyakPermintaan
+            | Self::PercobaanDitahan { .. }
+            | Self::OtpTerlaluSering { .. }
+            | Self::BatasAkun { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             Self::DbTidakSiap | Self::LayananTidakTersedia | Self::LayananLuarGagal(_) => {
                 StatusCode::SERVICE_UNAVAILABLE
@@ -84,7 +94,9 @@ impl GalatApi {
             Self::BelumMasuk => "belum_masuk",
             Self::KredensialSalah => "kredensial_salah",
             Self::OtpSalah => "otp_salah",
-            Self::AkunTerkunci { .. } => "akun_terkunci",
+            Self::PercobaanDitahan { .. } => "percobaan_ditahan",
+            Self::OtpTerlaluSering { .. } => "otp_terlalu_sering",
+            Self::BatasAkun { .. } => "terlalu_banyak_permintaan",
             Self::CsrfTidakValid => "csrf_tidak_valid",
             Self::Dilarang(_) => "dilarang",
             Self::TidakDitemukan(_) => "tidak_ditemukan",
@@ -116,9 +128,11 @@ impl GalatApi {
                 daftar.join("; ")
             ),
             Self::BelumMasuk => "Sesi tidak ditemukan atau sudah berakhir. Masuk kembali lewat halaman login.".into(),
-            Self::KredensialSalah => "Email atau kata sandi salah. Periksa kembali; setelah 5 kali salah berturut-turut akun dikunci 15 menit.".into(),
+            Self::KredensialSalah => "Email atau kata sandi salah. Periksa kembali; setelah 5 kali salah, percobaan dari jaringan Anda ditahan sebentar.".into(),
             Self::OtpSalah => "Kode OTP salah atau sudah kedaluwarsa. Periksa kode di email Anda, atau masuk ulang untuk meminta kode baru.".into(),
-            Self::AkunTerkunci { menit } => format!("Akun dikunci sementara karena terlalu banyak percobaan gagal. Coba lagi dalam {menit} menit."),
+            Self::PercobaanDitahan { detik } => format!("Terlalu banyak percobaan gagal untuk akun ini dari jaringan Anda. Coba lagi dalam {} menit.", detik.div_ceil(60)),
+            Self::OtpTerlaluSering { detik } => format!("Kode untuk akun ini sudah terlalu sering diminta. Pakai kode terakhir di email Anda, atau coba lagi dalam {} menit.", detik.div_ceil(60)),
+            Self::BatasAkun { detik } => format!("Terlalu banyak percobaan masuk untuk akun ini. Tunggu {detik} detik lalu coba lagi."),
             Self::CsrfTidakValid => "Token CSRF tidak ada atau tidak cocok. Muat ulang halaman lalu ulangi aksinya.".into(),
             Self::MetodeTidakDiizinkan => {
                 "Metode HTTP ini tidak tersedia untuk alamat tersebut. Periksa dokumentasi API di /api/docs/openapi.json.".into()
@@ -176,7 +190,15 @@ impl IntoResponse for GalatApi {
             kode: self.kode().into(),
             pesan: self.pesan(),
         };
-        (self.status(), Json(body)).into_response()
+        let mut res = (self.status(), Json(body)).into_response();
+        if let Self::PercobaanDitahan { detik }
+        | Self::OtpTerlaluSering { detik }
+        | Self::BatasAkun { detik } = self
+        {
+            res.headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(detik.max(1)));
+        }
+        res
     }
 }
 

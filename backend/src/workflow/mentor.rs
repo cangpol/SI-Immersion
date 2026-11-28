@@ -18,7 +18,7 @@ use utoipa::ToSchema;
 
 use crate::{
     audit::{self, Entri},
-    auth::{wajib_peran, Cakupan, Pengguna, Peran},
+    auth::{jeda, wajib_peran, Cakupan, Pengguna, Peran},
     error::GalatApi,
     konteks::KonteksPermintaan,
 };
@@ -493,6 +493,7 @@ struct AkunMentor {
     peran_id: Uuid,
     berlaku: bool,
     akun_aktif: bool,
+    email: String,
 }
 
 /// Baris peran Mentor orang ini di mitra tersebut (berlaku atau sudah berakhir), terkunci.
@@ -504,7 +505,7 @@ async fn kunci_akun(
     sqlx::query_as!(
         AkunMentor,
         r#"SELECT pp.id AS peran_id, (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now()) AS "berlaku!",
-                  p.aktif AS akun_aktif
+                  p.aktif AS akun_aktif, p.email
            FROM peran_pengguna pp JOIN pengguna p ON p.id = pp.pengguna_id
            WHERE pp.pengguna_id = $1 AND pp.peran = 'mentor_mitra' AND pp.mitra_id = $2
            FOR UPDATE OF pp, p"#,
@@ -671,13 +672,14 @@ pub async fn aktifkan(
             ));
         }
         sqlx::query!(
-            "UPDATE pengguna SET aktif = true, kata_sandi_hash = $2, gagal_login = 0, terkunci_sampai = NULL
-             WHERE id = $1",
+            "UPDATE pengguna SET aktif = true, kata_sandi_hash = $2 WHERE id = $1",
             mentor_id,
             hash_sandi_baru
         )
         .execute(&mut *tx)
         .await?;
+        // Kata sandinya baru, jadi jeda dari percobaan dengan kata sandi lama dilepas.
+        jeda::hapus_email(&mut *tx, &akun.email).await?;
     }
     sqlx::query!(
         "UPDATE peran_pengguna SET berlaku_sampai = NULL WHERE id = $1",

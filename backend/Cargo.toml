@@ -2,7 +2,7 @@
 name = "immersion-backend"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.85"
 
 [dependencies]
 axum = "0.8"
@@ -18,13 +18,15 @@ utoipa = { version = "5", features = ["uuid"] }
 dotenvy = "0.15"
 thiserror = "2"
 tower_governor = { version = "0.8", default-features = false, features = ["axum"] }
+# Sudah ikut lewat tower_governor; dipakai langsung agar IP kampus bisa mendapat batas berbeda.
+governor = "0.10"
 uuid = { version = "1", features = ["v4", "serde"] }
 openidconnect = "4.0.1"
 argon2 = "0.5.3"
 sha2 = "0.10.9"
 rand = "0.9.5"
 csv = "1.4.0"
-object_store = { version = "0.12.5", default-features = false, features = ["aws"] }
+object_store = { version = "0.14", default-features = false, features = ["aws"] }
 pdf-writer = "0.15"
 # SMTP untuk email OTP dan notifikasi (tanpa fitur bawaan agar tidak menarik OpenSSL).
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls-tls"] }

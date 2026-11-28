@@ -4106,3 +4106,91 @@ async fn semua_antrean_mentor_ikut_pindah_saat_pic_mengganti_mentor(pool: PgPool
         200
     );
 }
+
+/// Prompt R4: dosen dengan peran di dua prodi, lalu peran di prodi mahasiswa dicabut. Peran di prodi lain tidak
+/// memberinya akses lagi ke berkas itu, walau ia masih tercatat sebagai pembimbingnya.
+#[sqlx::test]
+async fn dosen_yang_perannya_di_prodi_mahasiswa_dicabut_kehilangan_akses_walau_masih_dosen_di_prodi_lain(
+    pool: PgPool,
+) {
+    let d = dunia(pool).await;
+    let (logbook, m) = diajukan(&d).await;
+    assert_eq!(
+        aksi(&d, &d.mentor, &logbook, "konfirmasi").await.status,
+        200
+    );
+    let laporan = laporan_diunggah(&d).await;
+    assert_eq!(
+        aksi_laporan(&d, &d.mentor, &laporan, "periksa", None)
+            .await
+            .status,
+        200
+    );
+    // Peran kedua di prodi lain.
+    let dosen: Uuid = sqlx::query_scalar(
+        "SELECT dn.pengguna_id FROM berkas_immersion b JOIN dosen dn ON dn.id = b.dosen_pembimbing_id WHERE b.id = $1",
+    )
+    .bind(d.berkas)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO peran_pengguna (pengguna_id, peran, prodi_id)
+         SELECT $1, 'dosen_pembimbing', id FROM prodi WHERE id <> $2 LIMIT 1",
+    )
+    .bind(dosen)
+    .bind(d.prodi)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let berkas = format!("/api/berkas/{}", d.berkas);
+    let lihat_berkas = || panggil(&d.pool, "GET", &berkas, &d.dosen, None);
+    let jumlah = |path: &'static str, kunci: &'static str| {
+        let d = &d;
+        async move {
+            let v = panggil(&d.pool, "GET", path, &d.dosen, None).await.json();
+            match kunci {
+                "" => v.as_array().map_or(0, Vec::len),
+                k => v[k].as_array().map_or(0, Vec::len),
+            }
+        }
+    };
+    assert_eq!(lihat_berkas().await.status, 200);
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 2);
+    assert_eq!(jumlah("/api/laporan/bimbingan", "mahasiswa").await, 1);
+    assert_eq!(jumlah("/api/asesmen/berkas", "").await, 1);
+    assert_eq!(jumlah("/api/inbox", "tugas").await, 0);
+
+    // Peran di prodi mahasiswa dicabut lewat aksi Biro IT.
+    let peran: Uuid = sqlx::query_scalar(
+        "SELECT id FROM peran_pengguna WHERE pengguna_id = $1 AND peran = 'dosen_pembimbing' AND prodi_id = $2",
+    )
+    .bind(dosen)
+    .bind(d.prodi)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    let r = panggil(
+        &d.pool,
+        "POST",
+        &format!("/api/pengguna/peran/{peran}/cabut"),
+        &d.biro_it,
+        Some(json!({ "alasan": "Pindah prodi" })),
+    )
+    .await;
+    assert_eq!(r.status, 204);
+
+    assert_eq!(lihat_berkas().await.status, 403);
+    assert_eq!(lihat(&d, &d.dosen, &m).await.status, 403);
+    assert_eq!(aksi(&d, &d.dosen, &logbook, "validasi").await.status, 403);
+    assert_eq!(
+        aksi_laporan(&d, &d.dosen, &laporan, "terima", None)
+            .await
+            .status,
+        403
+    );
+    assert_eq!(antrean(&d, &d.dosen).await.json()["total"], 0);
+    assert_eq!(jumlah("/api/laporan/bimbingan", "mahasiswa").await, 0);
+    assert_eq!(jumlah("/api/asesmen/berkas", "").await, 0);
+    assert_eq!(status_db(&d, &logbook).await, "dikonfirmasi_mentor");
+}

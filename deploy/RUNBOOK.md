@@ -221,8 +221,22 @@ Server baru dari nol: pasang (bagian 3) lalu `immersion stop backend worker cadd
 
 ## 10. Masalah umum
 
+### Mitra tertahan saat masuk
+
+Setelah 5 kali salah, percobaan untuk akun itu dari IP yang sama ditahan 1, 5, lalu 15 menit. IP lain tidak
+terpengaruh, dan jeda habis sendiri. Bila harus dilepas sekarang (setelah memastikan pemilik akunnya):
+
+```bash
+immersion exec -T postgres psql -U immersion_admin -d immersion -v ON_ERROR_STOP=1 -v email="pic@mitra.co.id" <<'SQL'
+DELETE FROM percobaan_masuk WHERE email_hash = sha256(convert_to(lower(trim(:'email')), 'UTF8'));
+SQL
+```
+
+Catat siapa yang melepasnya dan alasannya; langkah SQL tidak masuk `jejak_audit`.
+
 | Gejala | Sebab dan perbaikan |
 | --- | --- |
+| Banyak pengguna di Wi-Fi kampus mendapat "Terlalu banyak permintaan" | isi `JARINGAN_KAMPUS` dengan IP publik kampus yang tercatat di `jejak_audit.ip`, lalu `immersion up -d backend` |
 | `immersion up` menolak dengan "isi XXX" | variabel wajib di `.env.prod` kosong; pastikan `--env-file` ikut (pakai alias di atas) |
 | `backend` tidak naik, `migrasi` gagal | baca `immersion logs migrasi`; backend menunggu migrasi sukses |
 | Caddy tidak mendapat sertifikat | DNS belum menunjuk ke server, atau port 80/443 tertutup; lihat `immersion logs caddy` |

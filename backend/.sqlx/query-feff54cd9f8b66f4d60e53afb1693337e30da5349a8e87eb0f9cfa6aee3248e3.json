@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM percobaan_masuk WHERE email_hash = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "feff54cd9f8b66f4d60e53afb1693337e30da5349a8e87eb0f9cfa6aee3248e3"
+}

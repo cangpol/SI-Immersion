@@ -39,6 +39,7 @@ pub fn konfig(ubah: &[(&str, &str)]) -> Konfigurasi {
         ("FRONTEND_ORIGIN".into(), "http://localhost:5173".into()),
         ("RATE_LIMIT_PER_MENIT".into(), "10000".into()),
         ("AUTH_RATE_LIMIT_PER_MENIT".into(), "10000".into()),
+        ("AUTH_RATE_LIMIT_AKUN_PER_MENIT".into(), "10000".into()),
         ("APP_ENV".into(), "development".into()),
     ];
     for (k, v) in ubah {

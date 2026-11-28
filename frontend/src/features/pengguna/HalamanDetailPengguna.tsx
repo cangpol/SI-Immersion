@@ -60,8 +60,8 @@ function DialogCabut({ peran, onTutup }: { peran: PeranTercatat; onTutup: () => 
     >
       {terdampak > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-text">
-          <strong>Masih membimbing {terdampak} mahasiswa di prodi ini.</strong> Setelah dicabut, Kaprodi perlu mengganti pembimbing mereka; peringatannya
-          muncul di Inbox Kaprodi. Bila ia masih Dosen Pembimbing di prodi lain, ia tetap bisa memeriksa tugas mereka sampai diganti.
+          <strong>Masih membimbing {terdampak} mahasiswa di prodi ini.</strong> Setelah dicabut, aksesnya ke mereka hilang dan logbook serta laporan
+          mereka tertahan sampai Kaprodi mengganti pembimbingnya. Peringatannya muncul di Inbox Kaprodi.
         </p>
       )}
       <FormField label="Alasan pencabutan" galat={galat}>

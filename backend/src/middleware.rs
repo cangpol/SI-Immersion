@@ -1,4 +1,10 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::{
+    hash::Hash,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    num::NonZeroU32,
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     body::Body,
@@ -7,10 +13,18 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use governor::{
+    clock::{Clock, DefaultClock},
+    DefaultKeyedRateLimiter, Quota, RateLimiter,
+};
 use tower_governor::{errors::GovernorError, key_extractor::KeyExtractor};
 use uuid::Uuid;
 
-use crate::{error::GalatApi, konteks::KonteksPermintaan};
+use crate::{
+    error::GalatApi,
+    jaringan::{kelompok_ip, Cidr},
+    konteks::KonteksPermintaan,
+};
 
 pub const X_REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
@@ -44,7 +58,9 @@ impl KeyExtractor for KunciIp {
 
     fn extract<T>(&self, req: &axum::http::Request<T>) -> Result<Self::Key, GovernorError> {
         // Tanpa info koneksi (hanya terjadi di tes, tanpa server sungguhan) semua permintaan berbagi satu ember.
-        Ok(ip_klien(req, self.percaya_proxy).unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED)))
+        Ok(kelompok_ip(
+            ip_klien(req, self.percaya_proxy).unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
+        ))
     }
 }
 
@@ -159,14 +175,89 @@ pub fn galat_pembatas_laju(e: GovernorError) -> Response<Body> {
     }
 }
 
-/// Memasang pembatas laju per IP klien pada sekumpulan rute: ember berisi `per_menit` permintaan,
-/// terisi ulang merata sepanjang satu menit. Dipakai untuk batas global dan untuk rute /api/auth/*.
+/// Pembatas laju berkunci: ember berisi `per_menit` permintaan, terisi ulang merata sepanjang satu menit.
+pub struct Ember<K: Hash + Eq + Clone> {
+    ember: DefaultKeyedRateLimiter<K>,
+}
+
+impl<K: Hash + Eq + Clone> Ember<K> {
+    pub fn baru(per_menit: u32) -> Self {
+        let per_menit = NonZeroU32::new(per_menit).expect("batas laju sudah divalidasi minimal 1");
+        Self {
+            ember: RateLimiter::keyed(Quota::per_minute(per_menit)),
+        }
+    }
+
+    /// Galat = detik yang harus ditunggu.
+    pub fn periksa(&self, kunci: &K) -> Result<(), u64> {
+        // Ember yang sudah penuh kembali dibuang sambil lalu agar memori tidak tumbuh tanpa batas.
+        if self.ember.len() > 10_000 {
+            self.ember.retain_recent();
+        }
+        self.ember.check_key(kunci).map_err(|tolak| {
+            tolak
+                .wait_time_from(DefaultClock::default().now())
+                .as_secs()
+                .max(1)
+        })
+    }
+}
+
+/// Batas per IP dengan angka lebih longgar untuk jaringan kampus (banyak pengguna di balik satu IP).
+struct BatasJaringan {
+    biasa: Ember<IpAddr>,
+    kampus: Ember<IpAddr>,
+    jaringan_kampus: Vec<Cidr>,
+    percaya_proxy: bool,
+}
+
+async fn batasi_jaringan(
+    State(b): State<Arc<BatasJaringan>>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let ip = ip_klien(&req, b.percaya_proxy).unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    let ember = if b.jaringan_kampus.iter().any(|c| c.memuat(ip)) {
+        &b.kampus
+    } else {
+        &b.biasa
+    };
+    match ember.periksa(&kelompok_ip(ip)) {
+        Ok(()) => next.run(req).await,
+        Err(tunggu) => {
+            let mut res = GalatApi::TerlaluBanyakPermintaan.into_response();
+            res.headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(tunggu));
+            res
+        }
+    }
+}
+
+/// Batas per IP untuk API umum dan rute login: `biasa` per menit, atau `kampus` per menit untuk IP di
+/// `jaringan_kampus`.
+pub fn dengan_batas_jaringan<S: Clone + Send + Sync + 'static>(
+    router: axum::Router<S>,
+    biasa: u32,
+    kampus: u32,
+    jaringan_kampus: &[Cidr],
+    percaya_proxy: bool,
+) -> axum::Router<S> {
+    let batas = Arc::new(BatasJaringan {
+        biasa: Ember::baru(biasa),
+        kampus: Ember::baru(kampus),
+        jaringan_kampus: jaringan_kampus.to_vec(),
+        percaya_proxy,
+    });
+    router.layer(axum::middleware::from_fn_with_state(batas, batasi_jaringan))
+}
+
+/// Memasang pembatas laju per IP klien pada sekumpulan rute unggah: ember berisi `per_menit` permintaan,
+/// terisi ulang merata sepanjang satu menit.
 pub fn dengan_pembatas<S: Clone + Send + Sync + 'static>(
     router: axum::Router<S>,
     per_menit: u32,
     percaya_proxy: bool,
 ) -> axum::Router<S> {
-    use std::{sync::Arc, time::Duration};
     use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
 
     let konfig = GovernorConfigBuilder::default()

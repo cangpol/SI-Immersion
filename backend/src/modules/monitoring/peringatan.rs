@@ -456,7 +456,7 @@ pub(crate) async fn hitung(
            JOIN prodi pr ON pr.id = m.prodi_id
            JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
            LEFT JOIN learning_agreement la ON la.penempatan_id = pe.id AND la.status = 'berlaku'
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
            LEFT JOIN ambang_peringatan a ON a.periode_id = b.periode_id
            WHERE b.status IN ('berjalan', 'intervensi')
              AND ($1::uuid IS NULL OR b.id = $1)

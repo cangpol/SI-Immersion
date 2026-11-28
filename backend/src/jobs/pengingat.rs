@@ -393,7 +393,9 @@ async fn peringatan_dini(db: &PgPool) -> Result<(u64, u64, u64), sqlx::Error> {
             sqlx::query!(
                 "INSERT INTO antrean_notifikasi (jenis, berkas_id, penerima_pengguna_id, pesan, tautan, kunci_dedup)
                  SELECT 'peringatan_dini', b.id, d.pengguna_id, $2, '/modul/monitoring/peringatan', $3
-                 FROM berkas_immersion b JOIN dosen d ON d.id = b.dosen_pembimbing_id
+                 FROM berkas_immersion b
+                 JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+                 JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
                  WHERE b.id = $1 AND d.pengguna_id IS NOT NULL ON CONFLICT (kunci_dedup) DO NOTHING",
                 p.berkas_id,
                 pesan,

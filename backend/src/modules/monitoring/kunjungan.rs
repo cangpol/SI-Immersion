@@ -217,7 +217,7 @@ async fn muat(
            JOIN pengguna pt ON pt.id = k.petugas_id
            LEFT JOIN berkas_immersion b ON b.id = k.berkas_id
            LEFT JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
+           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
            LEFT JOIN penempatan pe ON pe.berkas_id = b.id AND pe.status = 'aktif'
            LEFT JOIN lowongan l ON l.id = pe.lowongan_id
            LEFT JOIN mitra mt ON mt.id = COALESCE(k.mitra_id, l.mitra_id)

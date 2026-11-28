@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE otp_login SET terpakai_pada = now() WHERE id = $1 AND terpakai_pada IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b0667639017488b446bd9adb6b0bdd2307df062866bb8d7892d5be6368e20630"
+}

@@ -2,6 +2,8 @@ use std::{env, fmt, net::SocketAddr, path::PathBuf};
 
 use axum::http::HeaderValue;
 
+use crate::jaringan::Cidr;
+
 /// Daftar semua masalah konfigurasi sekaligus, supaya pengembang tidak memperbaikinya satu per satu.
 #[derive(Debug)]
 pub struct GalatKonfigurasi {
@@ -143,8 +145,16 @@ pub struct Konfigurasi {
     pub lingkungan: Lingkungan,
     /// Atribut Secure pada cookie sesi. Selalu true di production.
     pub cookie_secure: bool,
-    /// Batas laju ketat untuk /api/auth/* (login, OTP).
+    /// Batas per IP untuk rute masuk /api/auth/*.
     pub batas_laju_auth_per_menit: u32,
+    /// Batas per IP untuk rute masuk, bagi IP di `jaringan_kampus`.
+    pub batas_laju_auth_kampus_per_menit: u32,
+    /// Batas login mitra per akun + IP.
+    pub batas_laju_auth_akun_per_menit: u32,
+    /// Batas per IP untuk semua API, bagi IP di `jaringan_kampus`.
+    pub batas_laju_kampus_per_menit: u32,
+    /// IP publik kampus (CIDR) yang memakai batas per IP lebih tinggi; kosong = tidak ada.
+    pub jaringan_kampus: Vec<Cidr>,
     pub oidc: Option<ConfigOidc>,
     pub database_url: String,
     pub alamat_bind: SocketAddr,
@@ -237,10 +247,43 @@ impl Konfigurasi {
         let batas_laju_per_menit = pilihan(
             &nilai,
             "RATE_LIMIT_PER_MENIT",
-            "120",
+            "600",
             "angka antara 1 dan 100000",
             &mut masalah,
         );
+        let mut batas = |nama: &str, bawaan: &str| -> u32 {
+            match pilihan::<u32>(
+                &nilai,
+                nama,
+                bawaan,
+                "angka antara 1 dan 100000",
+                &mut masalah,
+            ) {
+                Some(n) if (1..=100_000).contains(&n) => n,
+                Some(n) => {
+                    masalah.push(format!("{nama}={n} di luar rentang 1 sampai 100000."));
+                    1
+                }
+                None => 1,
+            }
+        };
+        let batas_laju_kampus_per_menit = batas("RATE_LIMIT_KAMPUS_PER_MENIT", "3000");
+        let batas_laju_auth_kampus_per_menit = batas("AUTH_RATE_LIMIT_KAMPUS_PER_MENIT", "600");
+        let batas_laju_auth_akun_per_menit = batas("AUTH_RATE_LIMIT_AKUN_PER_MENIT", "10");
+        let mut jaringan_kampus: Vec<Cidr> = Vec::new();
+        for butir in nilai("JARINGAN_KAMPUS")
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|b| !b.is_empty())
+        {
+            match butir.parse() {
+                Ok(c) => jaringan_kampus.push(c),
+                Err(sebab) => masalah.push(format!(
+                    "JARINGAN_KAMPUS tidak valid: {sebab}. Isi dengan daftar CIDR dipisah koma, mis. 203.0.113.0/24."
+                )),
+            }
+        }
         let presensi_masa_simpan_hari = pilihan(
             &nilai,
             "PRESENSI_MASA_SIMPAN_HARI",
@@ -318,7 +361,7 @@ impl Konfigurasi {
         let batas_laju_auth_per_menit = pilihan(
             &nilai,
             "AUTH_RATE_LIMIT_PER_MENIT",
-            "10",
+            "120",
             "angka antara 1 dan 100000",
             &mut masalah,
         );
@@ -448,6 +491,10 @@ impl Konfigurasi {
                 lingkungan,
                 cookie_secure,
                 batas_laju_auth_per_menit,
+                batas_laju_auth_kampus_per_menit,
+                batas_laju_auth_akun_per_menit,
+                batas_laju_kampus_per_menit,
+                jaringan_kampus,
                 oidc,
                 database_url,
                 alamat_bind,
@@ -576,9 +623,37 @@ mod tests {
         assert!(!k.percaya_proxy);
         assert!(k.hsts_aktif);
         assert!(k.cookie_secure);
-        assert_eq!(k.batas_laju_auth_per_menit, 10);
+        assert_eq!(k.batas_laju_auth_per_menit, 120);
+        assert_eq!(k.batas_laju_auth_akun_per_menit, 10);
+        assert_eq!(k.batas_laju_auth_kampus_per_menit, 600);
+        assert_eq!(k.batas_laju_per_menit, 600);
+        assert_eq!(k.batas_laju_kampus_per_menit, 3000);
+        assert!(k.jaringan_kampus.is_empty());
         assert_eq!(k.lingkungan, Lingkungan::Development);
         assert!(k.oidc.is_none());
+    }
+
+    #[test]
+    fn jaringan_kampus_dibaca_sebagai_daftar_cidr_dan_yang_rusak_dilaporkan() {
+        let k = dari(&gabung(
+            &DASAR,
+            &[("JARINGAN_KAMPUS", " 203.0.113.0/24, 2001:db8::/48 ,")],
+        ))
+        .unwrap();
+        assert_eq!(k.jaringan_kampus.len(), 2);
+        let teks = dari(&gabung(
+            &DASAR,
+            &[
+                ("JARINGAN_KAMPUS", "0.0.0.0/0"),
+                ("AUTH_RATE_LIMIT_AKUN_PER_MENIT", "0"),
+            ],
+        ))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            teks.contains("JARINGAN_KAMPUS") && teks.contains("AUTH_RATE_LIMIT_AKUN_PER_MENIT"),
+            "{teks}"
+        );
     }
 
     #[test]

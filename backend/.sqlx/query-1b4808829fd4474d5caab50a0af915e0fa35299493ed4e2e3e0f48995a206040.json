@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, m.nim, m.nama, b.status::text AS \"status!\",\n                  COALESCE((SELECT p.status::text FROM penilaian p WHERE p.berkas_id = b.id AND p.semester = 1), 'belum_dimulai') AS \"s1!\",\n                  COALESCE((SELECT p.status::text FROM penilaian p WHERE p.berkas_id = b.id AND p.semester = 2), 'belum_dimulai') AS \"s2!\"\n           FROM berkas_immersion b\n           JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id\n           LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)\n           WHERE b.status::text = ANY($1)\n             AND ($2::bool OR m.pengguna_id = $3 OR d.pengguna_id = $3 OR m.prodi_id = ANY($4)\n                  OR EXISTS (SELECT 1 FROM penempatan pe\n                             WHERE pe.berkas_id = b.id AND pe.status = 'aktif' AND pe.mentor_id = $3))\n           ORDER BY m.nim LIMIT 200",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nim",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "s1!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "s2!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Bool",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1b4808829fd4474d5caab50a0af915e0fa35299493ed4e2e3e0f48995a206040"
+}
