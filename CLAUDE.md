@@ -18,6 +18,22 @@ Ini aturan yang paling penting di proyek ini. Setiap fitur wajib mematuhinya.
 
 Bila sebuah permintaan akan melanggar aturan di atas, jelaskan pelanggarannya dan usulkan alternatif sebelum menulis kode.
 
+## Penanganan error
+Bila menemukan error (tes gagal, galat kompilasi, clippy, lint, e2e, atau perilaku yang salah), JANGAN langsung menambal di titik error. Urutannya wajib:
+1. Baca pesan error lengkap dan reproduksi errornya. Jangan menebak.
+2. Cari akar masalah: telusuri dari titik error ke sumbernya (fungsi pemanggil, migrasi, data seed, konfigurasi, tipe di schema.d.ts). Tanyakan "mengapa" sampai ketemu penyebab pertama, bukan gejalanya.
+3. Periksa dampak menyeluruh: cari (grep) semua tempat lain yang memakai kode, kolom, endpoint, atau pola yang sama, termasuk modul lain, job, tes, e2e, frontend, dan README. Bila pola salah yang sama ada di tempat lain, catat semuanya.
+4. Laporkan ke saya sebelum mengubah apa pun: akar masalah, daftar file yang terdampak, dan rencana perbaikan. Untuk error kecil yang akarnya jelas dan hanya di satu tempat, cukup tulis ringkasannya lalu lanjutkan.
+5. Perbaiki di akar masalah, sekali, untuk semua tempat yang terdampak. Tidak boleh:
+   - menambah pengecualian, if khusus, unwrap_or, try/catch, atau nilai bawaan hanya untuk membungkam error;
+   - melemahkan, melewati (skip/only), atau menghapus tes agar lulus;
+   - menambah #[allow(...)], eslint-disable, atau `any` untuk menutupi peringatan;
+   - membuat endpoint, fungsi, atau jalur kedua di samping yang rusak (melanggar aturan satu jalur);
+   - mengubah data uji atau seed agar cocok dengan perilaku yang salah.
+6. Tambahkan tes yang gagal sebelum perbaikan dan lulus sesudahnya.
+7. Jalankan ulang seluruh tes yang relevan (cargo test, npm run test, dan npm run e2e bila menyentuh alur UI), bukan hanya tes yang tadi gagal.
+8. Bila setelah dua kali percobaan errornya belum selesai, berhenti dan laporkan temuan kepada saya. Jangan terus mencoba tambalan baru.
+
 ## Stack
 
 - **Backend** (`backend/`): Rust stable, Axum, Tokio, SQLx (PostgreSQL, kueri dicek saat kompilasi), serde, validator, argon2, openidconnect, tower-http, tower_governor, utoipa, tracing, object_store/aws-sdk-s3.
