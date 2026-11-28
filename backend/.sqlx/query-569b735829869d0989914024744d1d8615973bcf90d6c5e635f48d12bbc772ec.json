@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.aksi AS \"aksi?\", (r.waktu AT TIME ZONE 'Asia/Jakarta')::date AS \"tanggal?\",\n                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS \"hari_ini!\",\n                  COALESCE(pg.status <> 'dibuka', false) AS \"tutup!\"\n           FROM berkas_immersion b\n           LEFT JOIN LATERAL (SELECT aksi, waktu FROM riwayat_status\n                              WHERE entitas = 'berkas_immersion' AND entitas_id = b.id\n                              ORDER BY id DESC LIMIT 1) r ON true\n           LEFT JOIN program pg ON pg.id = b.program_id\n           WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aksi?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "tanggal?",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "hari_ini!",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 3,
+        "name": "tutup!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "569b735829869d0989914024744d1d8615973bcf90d6c5e635f48d12bbc772ec"
+}

@@ -1,4 +1,4 @@
-import { CircleAlert, ListChecks, Save, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleX, ListChecks, Save, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useBerkas, usePendaftaranSaya } from "../../api/pendaftaran";
 import { useSaya } from "../../api/kueri";
@@ -189,6 +189,20 @@ function IsiBerkas({ b, pemilik }: { b: Berkas; pemilik: boolean }) {
                 Batas ajukan ulang: {formatTanggal(p.tenggat_revisi)} pukul 23.59 WIB, atau sebelumnya bila pendaftaran ditutup. Lewat itu berkas kedaluwarsa.
               </p>
             )}
+          </div>
+        </div>
+      )}
+
+      {p?.alasan_penolakan && (
+        <div role="alert" className="flex items-start gap-3 rounded-kartu border border-red-300 bg-red-50 p-4">
+          <CircleX className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
+          <div>
+            <p className="font-bold text-danger">Berkas ditolak</p>
+            <p className="mt-0.5 whitespace-pre-line text-sm text-text">{p.alasan_penolakan}</p>
+            <p className="mt-1 text-sm text-text-muted">
+              Berkas berstatus Tidak Lolos untuk periode ini.{" "}
+              {pemilik ? "Anda bisa mendaftar lagi pada periode berikutnya dengan berkas baru." : "Mahasiswa bisa mendaftar lagi pada periode berikutnya."}
+            </p>
           </div>
         </div>
       )}

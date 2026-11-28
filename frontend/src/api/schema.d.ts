@@ -3650,6 +3650,11 @@ export interface components {
             akademik: components["schemas"]["DataAkademik"];
             /** @description Alasan pengembalian terakhir bila berkas kembali ke draf untuk revisi. */
             alasan_pengembalian?: string | null;
+            /**
+             * @description Alasan penolakan bila berkas Tidak Lolos karena aksi `tolak` (Staf Biro atau Kaprodi). Kosong untuk
+             *     pencoretan pada paket Gate.
+             */
+            alasan_penolakan?: string | null;
             /** @description Pemilik berkas boleh mengisi formulir dan mengunggah dokumen: hanya saat berstatus draf. */
             boleh_ubah: boolean;
             dokumen_wajib: components["schemas"]["DokumenWajib"][];

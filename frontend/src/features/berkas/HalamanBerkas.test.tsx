@@ -65,6 +65,7 @@ function berkas(ubah: Record<string, unknown> = {}, pendaftaran: Record<string, 
             eligibilitas_dicek_pada: null,
             boleh_ubah: true,
             alasan_pengembalian: null,
+            alasan_penolakan: null,
             ...pendaftaran,
           },
     ...ubah,
@@ -276,6 +277,8 @@ describe("Berkas bagi peninjau", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Kembalikan untuk revisi" }));
     const dialog = await screen.findByRole("dialog");
+    // Peringatan "tidak bisa diperbaiki" hanya milik dialog Tolak.
+    expect(dialog).not.toHaveTextContent("tidak bisa diperbaiki");
     await userEvent.click(within(dialog).getByRole("button", { name: "Kembalikan untuk revisi" }));
     expect(await within(dialog).findByText(/Tulis alasan singkat/)).toBeInTheDocument();
     expect(panggilan.find((p) => p.path === "/api/berkas/b1/aksi")).toBeUndefined();
@@ -284,6 +287,59 @@ describe("Berkas bagi peninjau", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Kembalikan untuk revisi" }));
     await waitFor(() => expect(panggilan.find((p) => p.path === "/api/berkas/b1/aksi")).toBeDefined());
     expect(panggilan.find((p) => p.path === "/api/berkas/b1/aksi")!.body).toEqual({ aksi: "kembalikan", alasan: "CV buram" });
+  });
+
+  it("Tolak: dialog menjelaskan kapan dipakai, mewajibkan alasan, dan bukan tombol utama", async () => {
+    const dengan_tolak = { ...DIAJUKAN, aksi_tersedia: [...DIAJUKAN.aksi_tersedia, { aksi: "tolak", ke_status: "tidak_lolos", wajib_alasan: true }] };
+    const panggilan = pasangServer(
+      dasar(SAYA_STAF, {
+        "GET /api/berkas/b1": () => Response.json(dengan_tolak),
+        "POST /api/berkas/b1/aksi": () => Response.json(berkas({ status: "tidak_lolos", aksi_tersedia: [] })),
+      }),
+    );
+    tampilRute(RUTE, "/modul/berkas/b1");
+
+    const tombol = await screen.findByRole("button", { name: "Tolak" });
+    expect(tombol.className).not.toContain("bg-primary");
+    await userEvent.click(tombol);
+    const dialog = await screen.findByRole("dialog", { name: "Tolak?" });
+    expect(dialog).toHaveTextContent("Hanya untuk masalah yang tidak bisa diperbaiki");
+    expect(dialog).toHaveTextContent("pilih Kembalikan untuk revisi");
+    expect(dialog).toHaveTextContent("Alasan Anda dikirim ke mahasiswa");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tolak" }));
+    expect(await within(dialog).findByText(/Tulis alasan singkat/)).toBeInTheDocument();
+    expect(panggilan.find((p) => p.path === "/api/berkas/b1/aksi")).toBeUndefined();
+    const hasil = await axe(dialog, { rules: { "color-contrast": { enabled: false } } });
+    expect(hasil.violations).toEqual([]);
+
+    await userEvent.type(within(dialog).getByLabelText("Alasan"), "Transkrip palsu");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tolak" }));
+    await waitFor(() => expect(panggilan.find((p) => p.path === "/api/berkas/b1/aksi")).toBeDefined());
+    expect(panggilan.find((p) => p.path === "/api/berkas/b1/aksi")!.body).toEqual({ aksi: "tolak", alasan: "Transkrip palsu" });
+  });
+
+  it("berkas ditolak menampilkan alasannya kepada mahasiswa dan peninjau", async () => {
+    const ditolak = () =>
+      Response.json(berkas({ status: "tidak_lolos", status_label: "Tidak Lolos", tahap: null, aksi_tersedia: [] }, { boleh_ubah: false, alasan_penolakan: "Transkrip palsu." }));
+    pasangServer(
+      dasar(SAYA_MAHASISWA, {
+        "GET /api/pendaftaran/saya": () => Response.json({ ...PENDAFTARAN_SAYA, berkas_id: "b1" }),
+        "GET /api/berkas/b1": ditolak,
+      }),
+    );
+    const { container, unmount } = tampilRute(RUTE, "/modul/berkas");
+    const kotak = await screen.findByRole("alert");
+    expect(kotak).toHaveTextContent("Berkas ditolak");
+    expect(kotak).toHaveTextContent("Transkrip palsu.");
+    expect(kotak).toHaveTextContent("Anda bisa mendaftar lagi pada periode berikutnya");
+    const hasil = await axe(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(hasil.violations).toEqual([]);
+    unmount();
+    vi.unstubAllGlobals();
+
+    pasangServer(dasar(SAYA_STAF, { "GET /api/berkas/b1": ditolak }));
+    tampilRute(RUTE, "/modul/berkas/b1");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mahasiswa bisa mendaftar lagi pada periode berikutnya");
   });
 
   it("peran tanpa akses ke data pendaftaran (blok kosong) melihat penjelasan, bukan data", async () => {

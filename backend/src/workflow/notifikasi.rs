@@ -24,6 +24,15 @@ pub async fn antre(koneksi: &mut PgConnection, p: PerubahanStatus<'_>) -> Result
                     alasan.unwrap_or("-")
                 ),
             ),
+            // Jenis tetap `status_berubah`: kanal kirimnya tidak berubah, hanya isinya memuat alasan.
+            (Aksi::Tolak, alasan) => (
+                "status_berubah",
+                format!(
+                    "Berkas Anda ditolak dan berstatus {} untuk periode ini. Alasan: {}. Anda bisa mendaftar lagi pada periode berikutnya.",
+                    p.ke.label(),
+                    alasan.unwrap_or("-").trim_end_matches('.')
+                ),
+            ),
             (Aksi::Kedaluwarsa, alasan) => (
                 "kedaluwarsa",
                 format!(

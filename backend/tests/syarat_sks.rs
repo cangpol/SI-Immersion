@@ -1,6 +1,6 @@
-//! Tes Prompt 8a: syarat dasar 80 SKS lulus, snapshot saat ajukan, urutan approval setelah dikembalikan, tenggat di
-//! Inbox, dan job kedaluwarsa revisi. Cek SKS pada paket Gate diuji di tests/gate.rs, dan batas Aturan Skema di
-//! tests/program.rs. Butuh PostgreSQL.
+//! Tes Prompt 8a dan R5: syarat dasar 80 SKS lulus, snapshot saat ajukan, urutan approval setelah dikembalikan,
+//! tenggat di Inbox, job kedaluwarsa revisi, jendela pengajuan, dan Tolak oleh Staf Biro. Cek SKS pada paket Gate
+//! diuji di tests/gate.rs, dan batas Aturan Skema di tests/program.rs. Butuh PostgreSQL.
 
 mod common;
 
@@ -149,6 +149,15 @@ async fn ubah_sks(d: &Dunia, nim: &str, sks: i16) {
     sqlx::query("UPDATE mahasiswa_siakad SET sks_lulus = $2 WHERE nim = $1")
         .bind(nim)
         .bind(sks)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+}
+
+async fn ubah_program(d: &Dunia, status: &str) {
+    sqlx::query("UPDATE program SET status = $2::status_program WHERE id = $1")
+        .bind(d.program)
+        .bind(status)
         .execute(&d.pool)
         .await
         .unwrap();
@@ -541,10 +550,13 @@ async fn job_mengedaluwarsakan_revisi_yang_lewat_tenggat_menurut_waktu_server(po
 async fn job_tidak_menyentuh_berkas_yang_sudah_diajukan_ulang(pool: PgPool) {
     let d = dunia(pool, json!({})).await;
     let batas = terakhir_yang_lewat(hari_ini(&d).await);
-    let ulang = dikembalikan(&d, "U1", Some(batas)).await;
+    // Diajukan ulang tepat waktu, lalu pendaftaran ditutup (pemicu kedaluwarsa kedua).
+    let ulang = dikembalikan(&d, "U1", None).await;
     berhasil(&d, &ulang.sesi, ulang.berkas, "ajukan", None).await;
+    ubah_program(&d, "pendaftaran_ditutup").await;
     assert_eq!(kedaluwarsakan_revisi(&d.pool).await.unwrap(), 0);
     assert_eq!(status_db(&d, ulang.berkas).await, "diajukan");
+    ubah_program(&d, "dibuka").await;
 
     // Pengajuan ulang yang sedang berlangsung (baris terkunci, belum di-commit) juga tidak tersentuh, walau mesin
     // status mengizinkan sistem mengedaluwarsakan berkas Diajukan.
@@ -576,11 +588,7 @@ async fn job_mengedaluwarsakan_revisi_saat_pendaftaran_program_ditutup(pool: PgP
     let belum_pernah_diajukan = mahasiswa(&d, "T2", 90).await;
     assert_eq!(kedaluwarsakan_revisi(&d.pool).await.unwrap(), 0);
 
-    sqlx::query("UPDATE program SET status = 'pendaftaran_ditutup' WHERE id = $1")
-        .bind(d.program)
-        .execute(&d.pool)
-        .await
-        .unwrap();
+    ubah_program(&d, "pendaftaran_ditutup").await;
     assert_eq!(kedaluwarsakan_revisi(&d.pool).await.unwrap(), 1);
     assert_eq!(status_db(&d, revisi.berkas).await, "kedaluwarsa");
     assert_eq!(status_db(&d, belum_pernah_diajukan.berkas).await, "draf");
@@ -592,4 +600,220 @@ async fn job_mengedaluwarsakan_revisi_saat_pendaftaran_program_ditutup(pool: PgP
     .await
     .unwrap();
     assert!(alasan.contains("ditutup"), "{alasan}");
+}
+
+// ---------------------------------------------------------------- jendela pengajuan
+
+/// Pengajuan di luar jendela: 422 dengan sebabnya, dan tidak ada yang berubah.
+async fn ajukan_ditolak_waktu(d: &Dunia, m: &Mhs, potongan: &str) {
+    let hitung = "SELECT (SELECT count(*) FROM riwayat_status WHERE entitas_id = $1)
+                       + (SELECT count(*) FROM jejak_audit WHERE entitas_id = $1)";
+    let sebelum: i64 = sqlx::query_scalar(hitung)
+        .bind(m.berkas)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let r = aksi(d, &m.sesi, m.berkas, "ajukan", None).await;
+    assert_eq!(r.status, 422, "{}: {}", m.nim, r.json());
+    assert_eq!(r.json()["kode"], "data_tidak_valid");
+    assert!(
+        r.json()["pesan"].as_str().unwrap().contains(potongan),
+        "{}",
+        r.json()
+    );
+    assert_eq!(status_db(d, m.berkas).await, "draf");
+    let sesudah: i64 = sqlx::query_scalar(hitung)
+        .bind(m.berkas)
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(sesudah, sebelum);
+}
+
+#[sqlx::test]
+async fn ajukan_ditolak_saat_pendaftaran_tidak_dibuka(pool: PgPool) {
+    let d = dunia(pool, json!({})).await;
+    let baru = mahasiswa(&d, "J1", 90).await;
+    let revisi = dikembalikan(&d, "J2", None).await;
+    // SKS kurang pun mendapat sebab yang menentukan: pendaftarannya, bukan SKS.
+    let kurang = mahasiswa(&d, "J3", 74).await;
+
+    ubah_program(&d, "pendaftaran_ditutup").await;
+    for m in [&baru, &revisi, &kurang] {
+        ajukan_ditolak_waktu(&d, m, "tidak dibuka").await;
+    }
+    assert_eq!(snapshot(&d, baru.berkas).await, (None, None));
+
+    ubah_program(&d, "dibuka").await;
+    berhasil(&d, &baru.sesi, baru.berkas, "ajukan", None).await;
+}
+
+#[sqlx::test]
+async fn ajukan_ulang_lewat_tenggat_ditolak_walau_job_belum_berjalan(pool: PgPool) {
+    let d = dunia(pool, json!({})).await;
+    let batas = terakhir_yang_lewat(hari_ini(&d).await);
+    let lewat = dikembalikan(&d, "K1", Some(batas)).await;
+    let belum = dikembalikan(&d, "K2", Some(batas + Duration::days(1))).await;
+
+    ajukan_ditolak_waktu(&d, &lewat, "Tenggat revisi sudah lewat").await;
+    berhasil(&d, &belum.sesi, belum.berkas, "ajukan", None).await;
+
+    // Job tetap yang memindahkannya ke Kedaluwarsa.
+    assert_eq!(kedaluwarsakan_revisi(&d.pool).await.unwrap(), 1);
+    assert_eq!(status_db(&d, lewat.berkas).await, "kedaluwarsa");
+}
+
+// ---------------------------------------------------------------- Tolak
+
+async fn aksi_tersedia(d: &Dunia, sesi: &Sesi, berkas: Uuid) -> Vec<(String, bool)> {
+    let r = panggil(&d.pool, "GET", &format!("/api/berkas/{berkas}"), sesi, None).await;
+    r.json()["aksi_tersedia"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| {
+            (
+                a["aksi"].as_str().unwrap().to_string(),
+                a["wajib_alasan"].as_bool().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[sqlx::test]
+async fn tolak_staf_biro_wajib_alasan_lalu_berkas_berakhir(pool: PgPool) {
+    let d = dunia(pool, json!({})).await;
+    let m = mahasiswa(&d, "R1", 90).await;
+
+    // Belum diajukan: tidak ada aksi tolak (409).
+    let r = aksi(&d, &d.staf, m.berkas, "tolak", Some("x")).await;
+    assert_eq!(r.status, 409, "{}", r.json());
+
+    berhasil(&d, &m.sesi, m.berkas, "ajukan", None).await;
+    assert!(aksi_tersedia(&d, &d.staf, m.berkas)
+        .await
+        .contains(&("tolak".into(), true)));
+
+    for alasan in [None, Some(""), Some("  \n ")] {
+        let r = aksi(&d, &d.staf, m.berkas, "tolak", alasan).await;
+        assert_eq!(r.status, 422, "{alasan:?}: {}", r.json());
+    }
+    // Kaprodi dan pemilik berkas bukan pemilik aksi pada tahap ini.
+    for sesi in [&d.kaprodi, &m.sesi] {
+        let r = aksi(&d, sesi, m.berkas, "tolak", Some("alasan")).await;
+        assert_eq!(r.status, 403, "{}", r.json());
+    }
+    assert_eq!(status_db(&d, m.berkas).await, "diajukan");
+
+    let alasan = "Transkrip yang diunggah terbukti palsu.";
+    berhasil(&d, &d.staf, m.berkas, "tolak", Some(alasan)).await;
+    assert_eq!(status_db(&d, m.berkas).await, "tidak_lolos");
+
+    let (peran, tersimpan): (String, String) = sqlx::query_as(
+        "SELECT peran::text, alasan FROM riwayat_status WHERE entitas_id = $1 AND aksi = 'tolak'",
+    )
+    .bind(m.berkas)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(peran, "staf_biro_immersion");
+    assert_eq!(tersimpan, alasan);
+    let audit: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM jejak_audit WHERE entitas_id = $1 AND aksi = 'tolak'",
+    )
+    .bind(m.berkas)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(audit, 1);
+    let pesan: String = sqlx::query_scalar(
+        "SELECT pesan FROM antrean_notifikasi
+         WHERE berkas_id = $1 AND jenis = 'status_berubah' AND penerima_pengguna_id IS NOT NULL
+         ORDER BY id DESC LIMIT 1",
+    )
+    .bind(m.berkas)
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        pesan,
+        "Berkas Anda ditolak dan berstatus Tidak Lolos untuk periode ini. Alasan: Transkrip yang diunggah terbukti \
+         palsu. Anda bisa mendaftar lagi pada periode berikutnya."
+    );
+
+    // Alasan terlihat di berkas, dan berkas sudah berakhir bagi semua peran.
+    for sesi in [&m.sesi, &d.staf] {
+        assert_eq!(detail(&d, sesi, m.berkas).await["alasan_penolakan"], alasan);
+        assert!(aksi_tersedia(&d, sesi, m.berkas).await.is_empty());
+    }
+    let r = aksi(&d, &m.sesi, m.berkas, "ajukan", None).await;
+    assert_eq!(r.status, 409, "{}", r.json());
+    let r = aksi(&d, &d.staf, m.berkas, "tolak", Some("lagi")).await;
+    assert_eq!(r.status, 409, "{}", r.json());
+    assert_eq!(kedaluwarsakan_revisi(&d.pool).await.unwrap(), 0);
+
+    // Satu berkas per periode: tidak bisa mendaftar lagi pada periode yang sama.
+    let r = panggil(
+        &d.pool,
+        "POST",
+        "/api/pendaftaran",
+        &m.sesi,
+        Some(json!({ "program_id": d.program })),
+    )
+    .await;
+    assert_eq!(r.status, 409, "{}", r.json());
+}
+
+#[sqlx::test]
+async fn tolak_tidak_untuk_pengaju_dan_tiap_tahap_punya_satu_pemilik(pool: PgPool) {
+    let d = dunia(pool, json!({})).await;
+    let m = mahasiswa(&d, "R2", 90).await;
+    berhasil(&d, &m.sesi, m.berkas, "ajukan", None).await;
+
+    // Pengaju yang juga Staf Biro tidak boleh menolak berkasnya sendiri.
+    sqlx::query(
+        "INSERT INTO peran_pengguna (pengguna_id, peran)
+         SELECT pengguna_id, 'staf_biro_immersion' FROM mahasiswa_siakad WHERE nim = $1",
+    )
+    .bind(&m.nim)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    let r = aksi(&d, &m.sesi, m.berkas, "tolak", Some("alasan")).await;
+    assert_eq!(r.status, 403, "{}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("Anda sendiri"));
+
+    // Sesudah diverifikasi, Tolak milik Kaprodi, bukan lagi Staf Biro.
+    berhasil(&d, &d.staf, m.berkas, "verifikasi", None).await;
+    let r = aksi(&d, &d.staf, m.berkas, "tolak", Some("alasan")).await;
+    assert_eq!(r.status, 403, "{}", r.json());
+    let sebab = "Prodi tidak membuka skema ini.";
+    berhasil(&d, &d.kaprodi, m.berkas, "tolak", Some(sebab)).await;
+    assert_eq!(
+        detail(&d, &m.sesi, m.berkas).await["alasan_penolakan"],
+        sebab
+    );
+
+    // Eligible: tidak ada lagi aksi tolak (409).
+    let e = mahasiswa(&d, "R3", 90).await;
+    berhasil(&d, &e.sesi, e.berkas, "ajukan", None).await;
+    berhasil(&d, &d.staf, e.berkas, "verifikasi", None).await;
+    berhasil(&d, &d.kaprodi, e.berkas, "setujui_eligibilitas", None).await;
+    let r = aksi(&d, &d.staf, e.berkas, "tolak", Some("alasan")).await;
+    assert_eq!(r.status, 409, "{}", r.json());
+
+    // Pencoretan pada paket Gate bukan `tolak`: alasannya tidak ditampilkan sebagai alasan penolakan.
+    sqlx::raw_sql(&format!(
+        "UPDATE berkas_immersion SET status = 'tidak_lolos' WHERE id = '{id}';
+         INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, alasan)
+         VALUES ('berkas_immersion', '{id}', 'eligible', 'tidak_lolos', 'coret_gate', 'Catatan rapat pimpinan');",
+        id = e.berkas
+    ))
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        detail(&d, &e.sesi, e.berkas).await["alasan_penolakan"],
+        Value::Null
+    );
 }

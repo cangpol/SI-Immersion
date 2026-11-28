@@ -8,7 +8,11 @@ use sqlx::{types::Uuid, PgPool};
 use super::konteks_job;
 use crate::{
     error::GalatApi,
-    workflow::{self, tenggat::tenggat_revisi, Aksi, Pemicu},
+    workflow::{
+        self,
+        prasyarat::{jendela_pengajuan, Halangan},
+        Aksi, Pemicu,
+    },
 };
 
 const ALASAN_TENGGAT: &str = "Tenggat revisi 5 hari kerja sudah lewat.";
@@ -55,29 +59,14 @@ async fn proses(db: &PgPool, id: Uuid) -> Result<bool, GalatApi> {
         return Ok(false);
     }
     // Pernyataan sesudah penguncian melihat data terbaru yang sudah di-commit (mis. dikembalikan lagi barusan).
-    let r = sqlx::query!(
-        r#"SELECT r.aksi, (r.waktu AT TIME ZONE 'Asia/Jakarta')::date AS "dikembalikan!",
-                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS "hari_ini!",
-                  COALESCE(pg.status <> 'dibuka', false) AS "tutup!"
-           FROM berkas_immersion b
-           JOIN LATERAL (SELECT aksi, waktu FROM riwayat_status
-                         WHERE entitas = 'berkas_immersion' AND entitas_id = b.id
-                         ORDER BY id DESC LIMIT 1) r ON true
-           LEFT JOIN program pg ON pg.id = b.program_id
-           WHERE b.id = $1"#,
-        id
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    if r.aksi != "kembalikan" {
+    let jendela = jendela_pengajuan(&mut tx, id).await?;
+    if !jendela.hasil_pengembalian {
         return Ok(false);
     }
-    let alasan = if r.hari_ini > tenggat_revisi(r.dikembalikan) {
-        ALASAN_TENGGAT
-    } else if r.tutup {
-        ALASAN_TUTUP
-    } else {
-        return Ok(false);
+    let alasan = match jendela.halangan {
+        Some(Halangan::LewatTenggatRevisi(_)) => ALASAN_TENGGAT,
+        Some(Halangan::PendaftaranDitutup) => ALASAN_TUTUP,
+        None => return Ok(false),
     };
     workflow::jalankan_aksi_dalam(
         &mut tx,

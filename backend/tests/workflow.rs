@@ -122,7 +122,7 @@ async fn dunia(pool: PgPool) -> Dunia {
     .await
     .unwrap();
     let program: Uuid = sqlx::query_scalar(
-        "INSERT INTO program (periode_id, skema_id, aturan_skema_id, kuota) VALUES ($1, $2, $3, 10) RETURNING id",
+        "INSERT INTO program (periode_id, skema_id, aturan_skema_id, kuota, status) VALUES ($1, $2, $3, 10, 'dibuka') RETURNING id",
     )
     .bind(periode).bind(skema).bind(aturan).fetch_one(&pool).await.unwrap();
     let mitra: Uuid = sqlx::query_scalar(
@@ -468,7 +468,7 @@ async fn sah_semua_baris_berhasil_dan_tercatat(pool: PgPool) {
     let baris = semua_baris(&d.pool).await;
     assert_eq!(
         baris.len(),
-        52,
+        53,
         "jumlah baris transisi berubah: perbarui tes ini bersama spesifikasi"
     );
 
@@ -565,7 +565,7 @@ async fn peran_salah_ditolak_403(pool: PgPool) {
         assert_eq!(hitung(&d, "riwayat_status", k.id).await, 0);
         diuji += 1;
     }
-    assert_eq!(diuji, 49, "52 baris dikurangi 3 baris sistem (kedaluwarsa)");
+    assert_eq!(diuji, 50, "53 baris dikurangi 3 baris sistem (kedaluwarsa)");
 }
 
 #[sqlx::test]
@@ -1388,7 +1388,7 @@ async fn get_berkas_memuat_aksi_tersedia_sesuai_peran_dan_cakupan(pool: PgPool) 
     )
     .await
     .json();
-    assert_eq!(nama_aksi(&j), ["kembalikan", "verifikasi"]);
+    assert_eq!(nama_aksi(&j), ["kembalikan", "tolak", "verifikasi"]);
     let kembalikan = j["aksi_tersedia"]
         .as_array()
         .unwrap()
@@ -1581,7 +1581,7 @@ async fn semua_baris_lewat_endpoint_sah_atau_ditolak_sesuai_kategori(pool: PgPoo
             dicadangkan += 1;
         }
     }
-    assert_eq!((sah, dicadangkan), (29, 23));
+    assert_eq!((sah, dicadangkan), (30, 23));
 }
 
 #[sqlx::test]

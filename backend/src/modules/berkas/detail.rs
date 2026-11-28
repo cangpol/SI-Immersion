@@ -77,6 +77,9 @@ pub struct DetailPendaftaran {
     /// Tanggal terakhir (TTTT-BB-HH, sampai 23.59 WIB) mengajukan ulang berkas yang dikembalikan. Lewat tanggal ini,
     /// atau bila pendaftaran program ditutup lebih dulu, berkas menjadi Kedaluwarsa.
     pub tenggat_revisi: Option<String>,
+    /// Alasan penolakan bila berkas Tidak Lolos karena aksi `tolak` (Staf Biro atau Kaprodi). Kosong untuk
+    /// pencoretan pada paket Gate.
+    pub alasan_penolakan: Option<String>,
 }
 
 pub fn label_syarat(kunci: &str) -> String {
@@ -238,7 +241,8 @@ pub async fn muat(
         (dto, waktu)
     };
 
-    let pengembalian = if status == StatusBerkas::Draf {
+    // Catatan perubahan terakhir: sumber alasan pengembalian (draf) dan alasan penolakan (tidak lolos).
+    let terakhir = if matches!(status, StatusBerkas::Draf | StatusBerkas::TidakLolos) {
         sqlx::query!(
             r#"SELECT aksi, alasan, (waktu AT TIME ZONE 'Asia/Jakarta')::date AS "tanggal!" FROM riwayat_status
              WHERE entitas = 'berkas_immersion' AND entitas_id = $1 ORDER BY id DESC LIMIT 1"#,
@@ -246,9 +250,13 @@ pub async fn muat(
         )
         .fetch_optional(db)
         .await?
-        .filter(|r| r.aksi == "kembalikan")
     } else {
         None
+    };
+    let (pengembalian, penolakan) = match terakhir {
+        Some(r) if r.aksi == "kembalikan" => (Some(r), None),
+        Some(r) if r.aksi == "tolak" => (None, r.alasan),
+        _ => (None, None),
     };
     let tenggat_revisi = pengembalian
         .as_ref()
@@ -272,5 +280,6 @@ pub async fn muat(
         boleh_ubah: pemilik && status == StatusBerkas::Draf,
         alasan_pengembalian,
         tenggat_revisi,
+        alasan_penolakan: penolakan,
     }))
 }

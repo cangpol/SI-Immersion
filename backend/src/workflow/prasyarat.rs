@@ -7,12 +7,16 @@
 //! Format `syarat_eligibilitas` (jsonb): `{ "ipk_minimum": 2.75, "sks_lulus_minimum": 100, "semester_minimum": 5 }`
 //! dan `dokumen_wajib`: `["cv", "portofolio"]`. Kunci syarat yang belum dikenal membuat aksi DITOLAK
 //! (gagal tertutup): syarat yang tidak bisa diperiksa tidak boleh dianggap lulus.
+//!
+//! Syarat waktu `ajukan` (`jendela_pengajuan`): Program masih `dibuka`, dan berkas hasil pengembalian belum melewati
+//! tenggat revisi. Job kedaluwarsa membaca fungsi yang sama, jadi keduanya tidak bisa berbeda pendapat.
 
+use chrono::NaiveDate;
 use serde_json::Value;
 use sqlx::{types::Uuid, PgConnection};
 
-use super::aksi::Aksi;
-use crate::error::GalatApi;
+use super::{aksi::Aksi, tenggat::tenggat_revisi};
+use crate::{error::GalatApi, modules::monitoring::kunjungan::tanggal_indonesia};
 
 fn koma(n: f64) -> String {
     format!("{n}").replace('.', ",")
@@ -207,6 +211,71 @@ async fn periksa_sks_dasar(
     }))
 }
 
+/// Boleh tidaknya sebuah draf diajukan menurut waktu (waktu server, WIB).
+pub struct JendelaPengajuan {
+    /// Perubahan terakhir berkas adalah pengembalian untuk revisi.
+    pub hasil_pengembalian: bool,
+    pub halangan: Option<Halangan>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Halangan {
+    /// Tanggal terakhir mengajukan ulang sudah lewat.
+    LewatTenggatRevisi(NaiveDate),
+    /// Program berkas tidak lagi berstatus `dibuka`.
+    PendaftaranDitutup,
+}
+
+impl Halangan {
+    fn galat(self) -> GalatApi {
+        GalatApi::DataTidakValid(match self {
+            Self::LewatTenggatRevisi(batas) => format!(
+                "Tenggat revisi sudah lewat ({} pukul 23.59 WIB), sehingga berkas tidak bisa diajukan ulang dan akan \
+                 menjadi Kedaluwarsa. Anda bisa mendaftar lagi pada periode berikutnya.",
+                tanggal_indonesia(batas)
+            ),
+            Self::PendaftaranDitutup => "Pendaftaran program pada berkas ini sedang tidak dibuka, sehingga berkas \
+                 tidak bisa diajukan. Bila program lain di periode yang sama masih dibuka, pilih program itu di \
+                 formulir; bila tidak, hubungi Biro Layanan Immersion."
+                .into(),
+        })
+    }
+}
+
+/// Dipanggil sesudah baris berkas dikunci, supaya riwayat yang dibaca adalah yang terbaru. Tenggat revisi hanya
+/// berlaku untuk hasil pengembalian dan didahulukan atas penutupan pendaftaran. Berkas tanpa program tidak dianggap
+/// tertutup (ditolak oleh prasyarat "belum memilih program").
+pub async fn jendela_pengajuan(
+    koneksi: &mut PgConnection,
+    berkas_id: Uuid,
+) -> Result<JendelaPengajuan, sqlx::Error> {
+    let r = sqlx::query!(
+        r#"SELECT r.aksi AS "aksi?", (r.waktu AT TIME ZONE 'Asia/Jakarta')::date AS "tanggal?",
+                  (now() AT TIME ZONE 'Asia/Jakarta')::date AS "hari_ini!",
+                  COALESCE(pg.status <> 'dibuka', false) AS "tutup!"
+           FROM berkas_immersion b
+           LEFT JOIN LATERAL (SELECT aksi, waktu FROM riwayat_status
+                              WHERE entitas = 'berkas_immersion' AND entitas_id = b.id
+                              ORDER BY id DESC LIMIT 1) r ON true
+           LEFT JOIN program pg ON pg.id = b.program_id
+           WHERE b.id = $1"#,
+        berkas_id
+    )
+    .fetch_one(koneksi)
+    .await?;
+    let dikembalikan = r
+        .tanggal
+        .filter(|_| r.aksi.as_deref() == Some("kembalikan"));
+    let halangan = match dikembalikan.map(tenggat_revisi) {
+        Some(batas) if r.hari_ini > batas => Some(Halangan::LewatTenggatRevisi(batas)),
+        _ => r.tutup.then_some(Halangan::PendaftaranDitutup),
+    };
+    Ok(JendelaPengajuan {
+        hasil_pengembalian: dikembalikan.is_some(),
+        halangan,
+    })
+}
+
 /// Menyimpan hasil per syarat sebagai catatan terakhir berkas ini (menggantikan hasil sebelumnya).
 pub async fn simpan_syarat(
     koneksi: &mut PgConnection,
@@ -236,8 +305,9 @@ pub async fn simpan_syarat(
     Ok(())
 }
 
-/// Memeriksa prasyarat `aksi` untuk berkas ini. SKS di bawah batas universitas: 409 `SKS_BELUM_CUKUP`. Selain itu
-/// mengembalikan 422 berisi SEMUA syarat yang belum terpenuhi.
+/// Memeriksa prasyarat `aksi` untuk berkas ini. `ajukan` di luar jendela pengajuan: 422 dengan sebabnya (diperiksa
+/// paling dulu, karena melengkapi syarat lain tidak menolong). SKS di bawah batas universitas: 409
+/// `SKS_BELUM_CUKUP`. Selain itu mengembalikan 422 berisi SEMUA syarat yang belum terpenuhi.
 /// Pada `ajukan` dan `setujui_eligibilitas` yang lolos, hasil per syarat disimpan (catatan eligibilitas berkas).
 pub async fn periksa_prasyarat(
     koneksi: &mut PgConnection,
@@ -251,6 +321,11 @@ pub async fn periksa_prasyarat(
     // Prasyarat `selesaikan` (jam, logbook, kehadiran) menunggu modul pelaksanaan; belum ada data yang bisa diperiksa.
     if !cek_dokumen && !cek_akademik {
         return Ok(());
+    }
+    if aksi == Aksi::Ajukan {
+        if let Some(halangan) = jendela_pengajuan(&mut *koneksi, berkas_id).await?.halangan {
+            return Err(halangan.galat());
+        }
     }
     if cek_akademik {
         periksa_sks_dasar(&mut *koneksi, berkas_id, aksi).await?;

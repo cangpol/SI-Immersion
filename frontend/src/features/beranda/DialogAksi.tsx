@@ -69,6 +69,13 @@ export function DialogAksi({ tugas, aksi, onTutup }: { tugas: BerkasDialog; aksi
       onKonfirmasi={konfirmasi}
       galat={kirim.isError ? pesanGalat(kirim.error) : null}
     >
+      {aksi.aksi === "tolak" && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-text">
+          <strong>Hanya untuk masalah yang tidak bisa diperbaiki,</strong> misalnya dokumen palsu atau prodi tidak membuka skema ini. Berkas
+          berakhir sebagai Tidak Lolos untuk periode ini. Bila masih bisa diperbaiki, pilih Kembalikan untuk revisi. Alasan Anda dikirim ke
+          mahasiswa.
+        </p>
+      )}
       {aksi.wajib_alasan && (
         <FormField label="Alasan" galat={galatAlasan}>
           {(p) => <Textarea {...p} value={alasan} onChange={(e) => setAlasan(e.target.value)} maxLength={1000} />}
