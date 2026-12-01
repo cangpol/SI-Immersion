@@ -253,3 +253,59 @@ juga melepas jedanya.
 | Backend menolak start dan mencetak daftar variabel | baca seluruh pesannya; semua masalah konfigurasi dilaporkan sekaligus |
 | Kata sandi basis data berubah di `.env.prod` tetapi login gagal | role dibuat sekali saat volume pertama; ubah lewat `ALTER ROLE` (bagian 8) |
 | `cadangan` unhealthy | `immersion logs cadangan`; biasanya disk penuh atau kata sandi migrator tidak cocok |
+
+## 11. Email
+
+Email dipakai untuk **OTP login mitra** (seluruh 2FA mitra), reset kata sandi, dan notifikasi. Tanpa SMTP, backend tetap
+jalan, tetapi login mitra dan lupa kata sandi menjawab 503 dan notifikasi email tidak terkirim.
+
+### Mengisi variabel
+
+Di `deploy/.env.prod`, isi keempat variabel wajib sekaligus (atau kosongkan semuanya):
+
+| Variabel | Isi |
+| --- | --- |
+| `SMTP_HOST` | nama server SMTP, persis seperti di sertifikatnya |
+| `SMTP_PORT` | `587` (STARTTLS wajib, bawaan) atau `465` (TLS langsung). Port lain juga memakai STARTTLS wajib |
+| `SMTP_USER`, `SMTP_PASSWORD` | akun pengirim khusus aplikasi, bukan akun perorangan |
+| `SMTP_DARI` | alamat dari domain kampus, mis. `Portal Immersion UPITRA <immersion@upitra.ac.id>` |
+
+Koneksi selalu memakai TLS dengan verifikasi sertifikat. `SMTP_TLS=tanpa` hanya untuk server uji di development;
+di production backend menolak start. Sertifikat server harus diterbitkan **penerbit publik**: sertifikat buatan sendiri
+atau dari penerbit internal kampus belum didukung.
+
+Terapkan dengan `immersion up -d backend worker`.
+
+### Uji kirim
+
+Tidak ada endpoint untuk ini; jalankan dari server (memakai konfigurasi dan pengirim yang sama dengan aplikasi):
+
+```bash
+immersion run --rm --no-deps backend --uji-email alamat-anda@gmail.com
+```
+
+`BERHASIL` berarti server SMTP **menerima** pesan (kode keluar 0), belum tentu pesan sampai: periksa kotak masuk dan
+folder spam. `GAGAL` menampilkan sebabnya tanpa kata sandi (kode keluar 1).
+
+### Daftar periksa DNS (minta ke pengelola DNS kampus)
+
+Untuk domain pada `SMTP_DARI`:
+
+- [ ] **SPF**: server pengirim tercantum di satu-satunya record SPF domain itu, diakhiri `~all` atau `-all`.
+- [ ] **DKIM**: penandatanganan diaktifkan di **server email** (aplikasi tidak menandatangani sendiri), dan kunci publiknya
+      terbit di DNS. Domain tanda tangan harus selaras dengan domain `SMTP_DARI`.
+- [ ] **DMARC**: record `_dmarc.<domain>` minimal `p=quarantine`, dengan alamat laporan (`rua=`). Bila domain dipakai
+      banyak pengirim, pengelola DNS sebaiknya memantau laporan dengan `p=none` dulu sebelum menaikkannya, agar email
+      sah kampus tidak ikut tertahan.
+
+### Memeriksa hasil di Gmail
+
+Kirim uji ke alamat Gmail, buka pesannya, pilih menu titik tiga, lalu **Tampilkan versi asli** (*Show original*). Pada
+header `Authentication-Results` harus terbaca `spf=pass`, `dkim=pass`, dan `dmarc=pass`.
+
+### Pemantauan
+
+`https://<DOMAIN_APLIKASI>/api/health` memuat `"email": "siap"` atau `"email": "tidak_dikonfigurasi"` (status tetap
+200). Pasang peringatan untuk nilai kedua. `siap` hanya berarti pengirim SMTP terpasang, **bukan** bahwa server SMTP
+sedang menerima pesan: kegagalan kirim terlihat di log `backend` dan `worker`.
+

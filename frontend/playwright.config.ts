@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { defineConfig } from "@playwright/test";
-import { EKSPOR_DIR, LOG_API, OIDC_ISSUER } from "./e2e/konstanta";
+import { DOMAIN_EMAIL, EKSPOR_DIR, LOG_API, OIDC_ISSUER, SMTP_PORT } from "./e2e/konstanta";
 import { bacaEnv } from "./e2e/layanan.mjs";
 
 // Tes ujung ke ujung memakai backend dan frontend KHUSUS di port berbeda dari pengembangan (8081 dan 5174) dengan
@@ -69,6 +69,14 @@ export default defineConfig({
         OIDC_CLIENT_SECRET: randomUUID(),
         OIDC_REDIRECT_URL: `http://localhost:${PORT_WEB}/api/auth/oidc/callback`,
         OIDC_KLAIM_NIM: "nim",
+        // Email e2e selalu lewat SMTP ke Mailpit, juga bila backend/.env berisi SMTP lain: tes tidak boleh mengirim email
+        // sungguhan.
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT,
+        SMTP_TLS: "tanpa",
+        SMTP_USER: "e2e",
+        SMTP_PASSWORD: randomUUID(),
+        SMTP_DARI: `Portal Immersion E2E <portal@${DOMAIN_EMAIL}>`,
       },
     },
     {

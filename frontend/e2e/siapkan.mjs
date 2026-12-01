@@ -1,7 +1,7 @@
 // Menyiapkan lingkungan tes ujung ke ujung: database sekali pakai `immersion_e2e` (dibuat ulang, dimigrasi, diberi
 // seed) dan bucket `immersion-e2e` di MinIO (dikosongkan). Database dan bucket pengembangan TIDAK disentuh.
 //
-// Prasyarat: `docker compose -f deploy/docker-compose.dev.yml up -d` (postgres + minio + IdP tiruan), sqlx-cli
+// Prasyarat: `docker compose -f deploy/docker-compose.dev.yml up -d` (postgres + minio + IdP tiruan + Mailpit), sqlx-cli
 // terpasang, dan backend/.env terisi (README). Nilai bisa diganti lewat variabel lingkungan; cara menjangkau layanan
 // (kontainer atau langsung) ada di layanan.mjs.
 import { execFileSync } from "node:child_process";
@@ -36,4 +36,8 @@ for (const berkas of ["dev.sql", "e2e.sql", "e2e_m5.sql", "e2e_m6.sql", "e2e_sso
 
 console.log(`[e2e] mengosongkan bucket ${NAMA_BUCKET}`);
 kosongkanBucket(NAMA_BUCKET);
+// Kotak masuk Mailpit dikosongkan supaya kode dari putaran sebelumnya tidak terbaca.
+const mailpit = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:8025";
+const kosong = await fetch(`${mailpit}/api/v1/messages`, { method: "DELETE" });
+if (!kosong.ok) throw new Error(`Mailpit di ${mailpit} tidak dapat dikosongkan (${kosong.status}).`);
 console.log("[e2e] siap");

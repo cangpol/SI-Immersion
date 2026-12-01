@@ -685,7 +685,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Proses hidup. Tidak menyentuh database. */
+        /** Proses hidup. Tidak menyentuh database. Selalu 200 (dipakai healthcheck); `email` untuk pemantauan. */
         get: operations["sehat"];
         put?: never;
         post?: never;
@@ -3853,7 +3853,7 @@ export interface components {
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         GantiSandi: {
-            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email. */
+            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola. */
             sandi_baru: string;
             sandi_lama: string;
         };
@@ -5019,7 +5019,7 @@ export interface components {
             email: string;
             /** @description 6 digit dari email */
             kode: string;
-            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email. */
+            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola. */
             sandi_baru: string;
             /**
              * Format: uuid
@@ -5285,6 +5285,8 @@ export interface components {
          * @enum {string}
          */
         StatusBerkas: "draf" | "diajukan" | "terverifikasi" | "eligible" | "matching" | "diterima_mitra" | "ditempatkan" | "la_lengkap" | "berjalan" | "intervensi" | "selesai" | "dinilai" | "direkognisi" | "ditutup" | "tidak_lolos" | "kedaluwarsa" | "mengundurkan_diri" | "dibatalkan";
+        /** @enum {string} */
+        StatusEmail: "siap" | "tidak_dikonfigurasi";
         /**
          * @description Keadaan administrasi keuangan satu berkas. Lunas = semua komponen biaya program sudah ditagihkan DAN sudah lunas;
          *     program tanpa komponen biaya berarti tidak ada yang harus dibayar.
@@ -5312,6 +5314,11 @@ export interface components {
         StatusLogbook: "belum_diisi" | "draf" | "diajukan" | "dikonfirmasi_mentor" | "divalidasi_pembimbing";
         /** @enum {string} */
         StatusPeran: "berlaku" | "akan_berlaku" | "berakhir";
+        StatusSehat: {
+            email: components["schemas"]["StatusEmail"];
+            /** @description `sehat` */
+            status: string;
+        };
         StatusSinkron: {
             /** @description Alasan unggahan tidak tersedia. */
             alasan_tidak_bisa_unggah?: string | null;
@@ -7686,7 +7693,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StatusLayanan"];
+                    "application/json": components["schemas"]["StatusSehat"];
                 };
             };
         };

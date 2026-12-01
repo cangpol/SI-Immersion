@@ -90,12 +90,22 @@ impl fmt::Debug for ConfigOidc {
     }
 }
 
+/// Pengamanan koneksi SMTP (`SMTP_TLS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModeTlsSmtp {
+    /// TLS dengan sertifikat terverifikasi: langsung di port 465, STARTTLS wajib di port lain. Bawaan.
+    Wajib,
+    /// Tanpa TLS. Hanya untuk server uji lokal (Mailpit); ditolak di production.
+    Tanpa,
+}
+
 /// Server SMTP untuk email OTP dan notifikasi. Kata sandi tidak pernah tampil di log/Debug.
 #[derive(Clone)]
 pub struct ConfigSmtp {
     pub host: String,
     /// 465 = TLS langsung; port lain memakai STARTTLS (bawaan 587).
     pub port: u16,
+    pub tls: ModeTlsSmtp,
     pub pengguna: String,
     pub kata_sandi: String,
     /// Alamat pengirim, mis. `Portal Immersion UPITRA <immersion@upitra.ac.id>`.
@@ -107,6 +117,7 @@ impl fmt::Debug for ConfigSmtp {
         f.debug_struct("ConfigSmtp")
             .field("host", &self.host)
             .field("port", &self.port)
+            .field("tls", &self.tls)
             .field("pengguna", &"***")
             .field("kata_sandi", &"***")
             .field("dari", &self.dari)
@@ -384,11 +395,30 @@ impl Konfigurasi {
             "angka port antara 1 dan 65535",
             &mut masalah,
         );
+        let tls_smtp = match nilai("SMTP_TLS").as_deref() {
+            None | Some("wajib") => ModeTlsSmtp::Wajib,
+            Some("tanpa") => {
+                if produksi {
+                    masalah.push(
+                        "SMTP_TLS=tanpa tidak boleh dipakai di production: OTP dan kata sandi SMTP akan terkirim tanpa enkripsi. Hapus atau isi wajib."
+                            .into(),
+                    );
+                }
+                ModeTlsSmtp::Tanpa
+            }
+            Some(lain) => {
+                masalah.push(format!(
+                    "SMTP_TLS=\"{lain}\" tidak valid. Isi dengan wajib atau tanpa."
+                ));
+                ModeTlsSmtp::Wajib
+            }
+        };
         let smtp = if terisi_smtp == nama_smtp.len() {
             let mut v = nilai_smtp.into_iter().map(Option::unwrap);
             port_smtp.filter(|p| *p > 0).map(|port| ConfigSmtp {
                 host: v.next().unwrap(),
                 port,
+                tls: tls_smtp,
                 pengguna: v.next().unwrap(),
                 kata_sandi: v.next().unwrap(),
                 dari: v.next().unwrap(),
@@ -841,6 +871,39 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(galat.contains("SMTP_PORT"), "{galat}");
+    }
+
+    #[test]
+    fn smtp_tanpa_tls_hanya_boleh_di_development() {
+        let lengkap = [
+            ("SMTP_HOST", "smtp.uji.test"),
+            ("SMTP_USER", "u"),
+            ("SMTP_PASSWORD", "p"),
+            ("SMTP_DARI", "Portal <portal@uji.test>"),
+        ];
+        let dev = gabung(&DASAR, &lengkap);
+        assert_eq!(dari(&dev).unwrap().smtp.unwrap().tls, ModeTlsSmtp::Wajib);
+        let k = dari(&gabung(&dev, &[("SMTP_TLS", "tanpa")])).unwrap();
+        assert_eq!(k.smtp.unwrap().tls, ModeTlsSmtp::Tanpa);
+        assert!(dari(&gabung(&dev, &[("SMTP_TLS", "mungkin")])).is_err());
+
+        let produksi = gabung(
+            &gabung(&gabung(&DASAR, &[("APP_ENV", "production")]), &OIDC),
+            &S3,
+        );
+        // Di production, port apa pun hanya diterima dengan TLS; juga bila SMTP belum diisi.
+        for dasar in [gabung(&produksi, &lengkap), produksi.clone()] {
+            for port in ["25", "587", "1025", "2525"] {
+                let galat = dari(&gabung(
+                    &dasar,
+                    &[("SMTP_PORT", port), ("SMTP_TLS", "tanpa")],
+                ))
+                .unwrap_err()
+                .to_string();
+                assert!(galat.contains("SMTP_TLS"), "{galat}");
+            }
+        }
+        assert!(dari(&gabung(&produksi, &lengkap)).is_ok());
     }
 
     #[test]

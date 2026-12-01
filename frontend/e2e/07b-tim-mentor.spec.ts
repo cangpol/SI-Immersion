@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { AKUN, WEB, api, masuk } from "./bantu";
-import { LOG_API } from "./konstanta";
+import { DOMAIN_EMAIL, MAILPIT_URL } from "./konstanta";
 
 // Kriteria selesai Prompt R2 dan A1, lewat antarmuka sungguhan: PIC mengundang Mentor; Mentor itu masuk dengan kata
 // sandi sementara dan OTP, dipaksa menggantinya, lalu memakai aplikasi; ia juga mereset kata sandinya lewat "Lupa kata
@@ -14,23 +13,27 @@ const NAMA_MENTOR = "Mentor Baru E2E";
 
 const SANDI_SENDIRI = "kopi pagi di teras kantor";
 const SANDI_RESET = "hujan sore di halte kampus";
-const KODE_MASUK = "email OTP tidak dikirim";
-const KODE_RESET = "email reset kata sandi tidak dikirim";
+const SUBJEK_MASUK = "Kode masuk Portal Immersion UPITRA";
+const SUBJEK_RESET = "Reset kata sandi Portal Immersion UPITRA";
 
-/** Semua kode untuk `email` di log pengirim email pengembangan, urut dari yang terlama. */
-function kodeDariLog(penanda: string, email: string): string[] {
-  const warna = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-  return readFileSync(LOG_API, "utf8")
-    .replace(warna, "")
-    .split("\n")
-    .filter((b) => b.includes(penanda) && b.includes(email))
-    .map((b) => b.match(/kode=(\d{6})/)?.[1] ?? "");
+/** Email di Mailpit untuk `email` bersubjek `subjek`, yang terbaru lebih dulu. */
+async function surat(subjek: string, email: string): Promise<Array<{ ID: string }>> {
+  const cari = encodeURIComponent(`to:"${email}" subject:"${subjek}"`);
+  const r = await fetch(`${MAILPIT_URL}/api/v1/search?query=${cari}`);
+  expect(r.ok, "Mailpit menjawab").toBeTruthy();
+  return ((await r.json()) as { messages: Array<{ ID: string }> }).messages;
 }
 
-/** Menunggu kode yang lebih baru daripada `sebelum` buah yang sudah ada. */
-async function kodeBaru(penanda: string, email: string, sebelum: number): Promise<string> {
-  await expect.poll(() => kodeDariLog(penanda, email).length).toBeGreaterThan(sebelum);
-  return kodeDariLog(penanda, email).at(-1)!;
+/** Menunggu email yang lebih baru daripada `sebelum` buah yang sudah ada, lalu membaca kodenya seperti penerimanya. */
+async function kodeBaru(subjek: string, email: string, sebelum: number): Promise<string> {
+  await expect.poll(async () => (await surat(subjek, email)).length).toBeGreaterThan(sebelum);
+  const [terbaru] = await surat(subjek, email);
+  const pesan = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${terbaru!.ID}`)).json()) as { Text: string; MessageID: string };
+  // Pesan sampai lewat SMTP sungguhan dengan Message-ID berdomain pengirim.
+  expect(pesan.MessageID.endsWith(`@${DOMAIN_EMAIL}`), pesan.MessageID).toBeTruthy();
+  const kode = pesan.Text.match(/\b\d{6}\b/)?.[0];
+  expect(kode, "email memuat kode 6 digit").toBeDefined();
+  return kode!;
 }
 
 /** Login akun mitra lewat halaman login: kata sandi, lalu OTP dari "email". */
@@ -38,9 +41,9 @@ async function masukMitra(b: Page, sandi: string) {
   await b.goto("/login?cara=mitra");
   await b.getByLabel("Email", { exact: true }).fill(EMAIL);
   await b.getByLabel("Kata sandi", { exact: true }).fill(sandi);
-  const sebelum = kodeDariLog(KODE_MASUK, EMAIL).length;
+  const sebelum = (await surat(SUBJEK_MASUK, EMAIL)).length;
   await b.getByRole("button", { name: "Lanjut" }).click();
-  await b.getByLabel("Kode dari email").fill(await kodeBaru(KODE_MASUK, EMAIL, sebelum));
+  await b.getByLabel("Kode dari email").fill(await kodeBaru(SUBJEK_MASUK, EMAIL, sebelum));
   await b.getByRole("button", { name: "Verifikasi dan masuk" }).click();
 }
 
@@ -89,9 +92,9 @@ test("Tim Mentor: undangan, login kata sandi dan OTP, ganti Mentor, sampai konfi
   await l.goto("/login?cara=mitra");
   await l.getByRole("link", { name: "Lupa kata sandi?" }).click();
   await l.getByLabel("Email akun mitra").fill(EMAIL);
-  const kodeSebelum = kodeDariLog(KODE_RESET, EMAIL).length;
+  const kodeSebelum = (await surat(SUBJEK_RESET, EMAIL)).length;
   await l.getByRole("button", { name: "Kirim kode" }).click();
-  await l.getByLabel("Kode dari email").fill(await kodeBaru(KODE_RESET, EMAIL, kodeSebelum));
+  await l.getByLabel("Kode dari email").fill(await kodeBaru(SUBJEK_RESET, EMAIL, kodeSebelum));
   await l.getByLabel("Kata sandi baru", { exact: true }).fill(SANDI_RESET);
   await l.getByLabel("Ulangi kata sandi baru").fill(SANDI_RESET);
   await l.getByRole("button", { name: "Simpan kata sandi baru" }).click();

@@ -87,6 +87,15 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ci_admin -d immersion"
           --health-interval 5s --health-timeout 3s --health-retries 10
+      # Server SMTP uji, versi sama dengan deploy/docker-compose.dev.yml.
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports:
+          - 1025:1025
+          - 8025:8025
       # IdP tiruan, versi sama dengan deploy/docker-compose.dev.yml.
       idp:
         image: ghcr.io/navikt/mock-oauth2-server:7.0.2
@@ -145,10 +154,11 @@ jobs:
           docker cp "$wadah:/usr/local/bin/mc" "$RUNNER_TEMP/bin/mc"
           docker rm "$wadah" > /dev/null
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Tunggu MinIO dan IdP tiruan
+      - name: Tunggu MinIO, Mailpit, dan IdP tiruan
         run: |
           tunggu() { curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$1"; }
           tunggu http://127.0.0.1:9000/minio/health/live
+          tunggu http://127.0.0.1:8025/readyz
           tunggu http://127.0.0.1:8099/immersion/.well-known/openid-configuration
 
       - uses: dtolnay/rust-toolchain@stable

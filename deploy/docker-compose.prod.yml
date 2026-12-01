@@ -49,6 +49,8 @@ x-backend-env: &backend-env
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_DARI: ${SMTP_DARI:-}
+  # Production hanya menerima "wajib"; nilai "tanpa" membuat backend menolak start.
+  SMTP_TLS: ${SMTP_TLS:-wajib}
   # Impor dan ekspor SIAKAD/keuangan: kosongkan untuk mematikan, atau isi /impor/siakad dst. (lihat RUNBOOK.md).
   SIAKAD_CSV_DIR: ${SIAKAD_CSV_DIR:-}
   DATABASE_URL_SINKRON: postgres://immersion_sinkron:${SINKRON_DB_PASSWORD:?isi SINKRON_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-immersion}

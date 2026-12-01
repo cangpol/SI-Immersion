@@ -37,7 +37,7 @@ use crate::{
             self, keputusan as kep, konfigurasi as konf, paket as pak, sk as sk_gate, JenisGate,
         },
         inbox::{self, HalamanInbox, JumlahPerStatus, TugasInbox},
-        kesehatan::{self, StatusLayanan},
+        kesehatan::{self, StatusEmail, StatusLayanan, StatusSehat},
         keuangan::{self, komponen as kmp, tagihan as tgh},
         laporan::{
             self, dashboard as dsb, dashboard_peran as dpr, ekspor as eks, indikator as ind,
@@ -76,6 +76,9 @@ pub struct Status {
     pub db: PgPool,
     pub konfig: Arc<Konfigurasi>,
     pub email: Arc<dyn PengirimEmail>,
+    /// `true` hanya bila pengirim SMTP terpasang (konfigurasi lengkap dan bisa dipakai); pencatat log development
+    /// tidak dihitung. Dilaporkan /api/health; bukan bukti bahwa server SMTP menerima pesan.
+    pub smtp_terpasang: bool,
     /// Pengirim WhatsApp; implementasi awal hanya mencatat ke log.
     pub whatsapp: Arc<dyn crate::integrations::whatsapp::PengirimWhatsapp>,
     /// Tujuan posting rekognisi ke SIAKAD; ekspor berkas bila `SIAKAD_EKSPOR_DIR` terisi.
@@ -101,6 +104,12 @@ impl Status {
                 None
             }
         });
+        let smtp_terpasang = smtp.is_some();
+        if !smtp_terpasang && konfig.lingkungan == Lingkungan::Production {
+            tracing::error!(
+                "PERINGATAN: SMTP belum dikonfigurasi atau tidak dapat dipakai. Login mitra menjawab 503 dan notifikasi email tidak terkirim. Lihat RUNBOOK bagian Email."
+            );
+        }
         let email: Arc<dyn PengirimEmail> = match (smtp, konfig.lingkungan) {
             (Some(s), _) => s,
             (None, Lingkungan::Development) => Arc::new(EmailLog),
@@ -127,6 +136,7 @@ impl Status {
             db,
             konfig: Arc::new(konfig),
             email,
+            smtp_terpasang,
             whatsapp: Arc::new(crate::integrations::whatsapp::WhatsappLog),
             siakad_sink: match &konfig_ekspor {
                 Some(folder) => Arc::new(crate::integrations::siakad_sink::EksporBerkas {
@@ -349,6 +359,8 @@ impl Status {
     ),
     components(schemas(
         StatusLayanan,
+        StatusSehat,
+        StatusEmail,
         BodyGalat,
         auth::saya::Saya,
         auth::saya::StatusWhatsapp,

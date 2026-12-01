@@ -10,17 +10,37 @@ pub struct StatusLayanan {
     pub status: String,
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusEmail {
+    /// Pengirim SMTP terpasang. Bukan bukti bahwa pesan sampai: uji dengan `immersion-backend --uji-email`.
+    Siap,
+    TidakDikonfigurasi,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct StatusSehat {
+    /// `sehat`
+    pub status: String,
+    pub email: StatusEmail,
+}
+
 pub fn rute() -> Router<Status> {
     Router::new()
         .route("/api/health", get(sehat))
         .route("/api/ready", get(siap))
 }
 
-/// Proses hidup. Tidak menyentuh database.
-#[utoipa::path(get, path = "/api/health", responses((status = 200, body = StatusLayanan)))]
-pub async fn sehat() -> Json<StatusLayanan> {
-    Json(StatusLayanan {
+/// Proses hidup. Tidak menyentuh database. Selalu 200 (dipakai healthcheck); `email` untuk pemantauan.
+#[utoipa::path(get, path = "/api/health", responses((status = 200, body = StatusSehat)))]
+pub async fn sehat(State(status): State<Status>) -> Json<StatusSehat> {
+    Json(StatusSehat {
         status: "sehat".into(),
+        email: if status.smtp_terpasang {
+            StatusEmail::Siap
+        } else {
+            StatusEmail::TidakDikonfigurasi
+        },
     })
 }
 
