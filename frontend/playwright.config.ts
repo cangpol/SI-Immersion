@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import { defineConfig } from "@playwright/test";
-import { EKSPOR_DIR, LOG_API } from "./e2e/konstanta";
+import { EKSPOR_DIR, LOG_API, OIDC_ISSUER } from "./e2e/konstanta";
+import { bacaEnv } from "./e2e/layanan.mjs";
 
 // Tes ujung ke ujung memakai backend dan frontend KHUSUS di port berbeda dari pengembangan (8081 dan 5174) dengan
 // database `immersion_e2e` yang disiapkan `npm run e2e:siapkan`. Sesi pengembangan Anda tidak terganggu.
@@ -11,19 +10,7 @@ const PORT_WEB = 5174;
 const DB = process.env.E2E_DB ?? "immersion_e2e";
 const BUCKET = process.env.E2E_BUCKET ?? "immersion-e2e";
 
-function bacaEnv(): Record<string, string> {
-  const hasil: Record<string, string> = {};
-  try {
-    for (const baris of readFileSync(resolve(fileURLToPath(new URL(".", import.meta.url)), "../backend/.env"), "utf8").split(/\r?\n/)) {
-      const m = baris.match(/^([A-Z0-9_]+)=(.*)$/);
-      if (m?.[1] && m[2] !== undefined) hasil[m[1]] = m[2].trim();
-    }
-  } catch {
-    /* tanpa backend/.env, nilai harus datang dari lingkungan */
-  }
-  return hasil;
-}
-const env = { ...bacaEnv(), ...(process.env as Record<string, string>) };
+const env = bacaEnv();
 
 function urlDb(asal = env.DATABASE_URL): string {
   const u = new URL(asal ?? "");
@@ -76,6 +63,12 @@ export default defineConfig({
         S3_BUCKET: BUCKET,
         SIAKAD_CSV_DIR: "",
         SIAKAD_EKSPOR_DIR: EKSPOR_DIR,
+        // SSO e2e selalu ke IdP tiruan, juga bila backend/.env berisi SSO lain. Tiruan menerima client secret apa pun.
+        OIDC_ISSUER,
+        OIDC_CLIENT_ID: "portal-e2e",
+        OIDC_CLIENT_SECRET: randomUUID(),
+        OIDC_REDIRECT_URL: `http://localhost:${PORT_WEB}/api/auth/oidc/callback`,
+        OIDC_KLAIM_NIM: "nim",
       },
     },
     {

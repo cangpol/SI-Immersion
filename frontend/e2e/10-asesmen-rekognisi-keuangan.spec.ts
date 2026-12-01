@@ -43,6 +43,7 @@ test("Asesmen, rekognisi 40 SKS, keuangan, dan Koreksi Nilai", async ({ browser 
   await s.getByLabel("Diisi oleh").nth(0).selectOption("mentor");
   await expect(s.getByLabel("Diisi oleh").nth(1)).toHaveValue("dosen");
   await s.getByRole("button", { name: "Simpan Aturan Skema" }).click();
+  await expect(s.getByText("Aturan Skema disimpan").first()).toBeVisible();
   await expect(s.getByText("Jumlah bobot: 100 dari 100")).toBeVisible();
   const aturan = (await (await api(staf.konteks, "GET", `/api/aturan-skema/${program.aturan_skema_id}`)).json()) as { isi: { rubrik: Array<{ nama: string; penilai: string }> } };
   expect(aturan.isi.rubrik.map((r) => [r.nama, r.penilai])).toEqual([["Nilai Mitra", "mentor"], ["Nilai Dosen", "dosen"]]);
@@ -155,6 +156,7 @@ test("Asesmen, rekognisi 40 SKS, keuangan, dan Koreksi Nilai", async ({ browser 
   expect((await api(keuangan.konteks, "POST", `/api/keuangan/tagihan/${idTagihan}/aksi`, { aksi: "konfirmasi_lunas" })).status()).toBe(409);
 
   // --- Gate Completion belum punya antarmuka: berkas dinaikkan ke Dinilai lewat SQL (penyiapan, bukan yang diuji)
+  // Langkah SQL ini diganti alur UI setelah Gate Completion dibangun (Prompt A11 irisan 1, PROMPTS-perbaikan-audit.md).
   sql(`UPDATE berkas_immersion SET status = 'selesai' WHERE id = '${idBerkas}'; UPDATE berkas_immersion SET status = 'dinilai' WHERE id = '${idBerkas}';`);
   expect(await statusBerkas()).toBe("dinilai");
 

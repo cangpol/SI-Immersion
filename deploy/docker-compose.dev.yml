@@ -43,6 +43,15 @@ services:
       timeout: 3s
       retries: 10
 
+  # IdP OIDC TIRUAN untuk tes ujung ke ujung SSO (frontend/e2e/13-sso). Siapa pun bisa "masuk" sebagai siapa pun:
+  # hanya untuk pengembangan, hanya mendengarkan di 127.0.0.1, dan tidak pernah dipakai di production.
+  idp:
+    image: ghcr.io/navikt/mock-oauth2-server:7.0.2
+    environment:
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    ports:
+      - "127.0.0.1:8099:8080"
+
 volumes:
   postgres_data:
   minio_data:

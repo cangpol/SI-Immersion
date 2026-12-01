@@ -1653,6 +1653,63 @@ async fn sso_belum_dikonfigurasi_menjawab_503_dan_callback_tanpa_state_kembali_k
     assert!(cb.headers.get("set-cookie").is_none());
 }
 
+/// Callback hanya sah di browser yang memulai login: tanpa itu, alamat callback milik orang lain membuat browser ini
+/// masuk ke akunnya (login CSRF).
+#[sqlx::test]
+async fn sso_callback_hanya_diterima_dari_browser_yang_memulai_login(pool: PgPool) {
+    // IdP sengaja tidak terjangkau: yang diperiksa terjadi sebelum IdP dihubungi.
+    let mut oidc = OIDC_UJI.to_vec();
+    oidc[0] = ("OIDC_ISSUER", "http://127.0.0.1:1");
+    let r = router(&pool, &oidc);
+    sqlx::query(
+        "INSERT INTO login_oidc (state_hash, nonce, pkce_verifier)
+         VALUES (sha256('state-milik-a'::bytea), 'n', 'v')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let callback = |cookie: Option<&str>| {
+        let mut b = Request::get("/api/auth/oidc/callback?code=x&state=state-milik-a");
+        if let Some(c) = cookie {
+            b = b.header("cookie", c);
+        }
+        kirim(&r, b.body(Body::empty()).unwrap())
+    };
+    let tersimpan = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM login_oidc")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+
+    for (nama, cookie) in [
+        ("tanpa cookie", None),
+        ("cookie dari login lain", Some("sso_state=state-milik-b")),
+        ("cookie kosong", Some("sso_state=")),
+    ] {
+        let cb = callback(cookie).await;
+        assert_eq!(
+            cb.header("location"),
+            Some("http://localhost:5173/masuk?galat=sso_state_tidak_valid"),
+            "{nama}"
+        );
+        assert!(cb.headers.get("set-cookie").is_none(), "{nama}");
+        // Penolakan tidak menghanguskan state milik browser yang sah.
+        assert_eq!(tersimpan().await, 1, "{nama}");
+    }
+
+    // Cookie yang cocok lolos pemeriksaan: state dipakai (sekali), lalu gagal di IdP yang tidak terjangkau.
+    let cb = callback(Some("sso_state=state-milik-a")).await;
+    assert_eq!(
+        cb.header("location"),
+        Some("http://localhost:5173/masuk?galat=sso_tidak_tersedia")
+    );
+    assert_eq!(tersimpan().await, 0);
+    let cookie = cb.header("set-cookie").expect("cookie state dihapus");
+    assert!(cookie.starts_with("sso_state=;"), "{cookie}");
+    assert!(cookie.contains("Max-Age=0"), "{cookie}");
+}
+
 #[sqlx::test]
 async fn sso_masuk_mengarahkan_ke_idp_dengan_pkce_state_dan_nonce_tersimpan(pool: PgPool) {
     // Discovery butuh IdP sungguhan; di sini hanya memastikan kegagalan discovery tidak merusak sistem.

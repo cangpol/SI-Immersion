@@ -116,7 +116,9 @@ test("Logbook dan laporan: mahasiswa, Mentor, dan Dosen menjalankan rantai penuh
   await dialog.getByRole("textbox", { name: "Alasan pengembalian" }).fill("Uraian hari Senin terlalu singkat; jelaskan hasilnya.");
   await dialog.getByRole("button", { name: "Kembalikan", exact: true }).click();
   await expect(mt.getByText("Logbook dikembalikan").first()).toBeVisible();
-  await expect(mt.getByText("Tidak ada yang menunggu Anda")).toBeVisible();
+  // Antrean bisa masih berisi tugas lain (progress report bulan lalu muncul sesudah bulan berganti).
+  await expect(antreanMentor.or(mt.getByText("Tidak ada yang menunggu Anda"))).toBeVisible();
+  await expect(mt.getByRole("link", { name: `Tinjau Logbook ${NAMA}` })).toHaveCount(0);
 
   // --- Mahasiswa melihat alasan, merevisi, dan mengajukan ulang (mulai lagi dari Mentor)
   await m.goto(`/modul/pelaksanaan/logbook/${mingguIni}`);

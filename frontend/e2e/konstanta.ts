@@ -9,3 +9,6 @@ export const EKSPOR_DIR = join(tmpdir(), "immersion-e2e-ekspor");
  * mitra dari sini, sama seperti orang membacanya dari email. Tidak ada fitur khusus tes di aplikasi.
  */
 export const LOG_API = join(tmpdir(), "immersion-e2e-api.log");
+
+/** Penerbit IdP OIDC tiruan (layanan `idp` di docker-compose.dev.yml; di CI service container dengan port yang sama). */
+export const OIDC_ISSUER = process.env.E2E_OIDC_ISSUER ?? "http://127.0.0.1:8099/immersion";

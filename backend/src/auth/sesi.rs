@@ -12,6 +12,11 @@ pub const COOKIE_SESI: &str = "sesi";
 /// Cookie kedua yang BOLEH dibaca JavaScript: nilainya dikirim balik sebagai header X-CSRF-Token.
 pub const COOKIE_CSRF: &str = "csrf";
 pub const MASA_SESI_DETIK: u32 = 8 * 60 * 60;
+/// Pengikat login SSO ke browser yang memulainya; hanya dikirim ke rute SSO.
+pub const COOKIE_STATE_SSO: &str = "sso_state";
+const JALUR_SSO: &str = "/api/auth/oidc";
+/// Sama dengan masa berlaku baris `login_oidc` (bawaan kolom `kedaluwarsa_pada`).
+const MASA_STATE_SSO_DETIK: u32 = 10 * 60;
 
 pub fn token_acak() -> String {
     let mut b = [0u8; 32];
@@ -79,8 +84,15 @@ pub fn baca_cookie(headers: &HeaderMap, nama: &str) -> Option<String> {
         .map(|(_, v)| v.to_string())
 }
 
-fn cookie(nama: &str, nilai: &str, http_only: bool, secure: bool, max_age: u32) -> HeaderValue {
-    let mut s = format!("{nama}={nilai}; Path=/; SameSite=Lax; Max-Age={max_age}");
+fn cookie(
+    nama: &str,
+    nilai: &str,
+    jalur: &str,
+    http_only: bool,
+    secure: bool,
+    max_age: u32,
+) -> HeaderValue {
+    let mut s = format!("{nama}={nilai}; Path={jalur}; SameSite=Lax; Max-Age={max_age}");
     if http_only {
         s.push_str("; HttpOnly");
     }
@@ -94,18 +106,64 @@ fn cookie(nama: &str, nilai: &str, http_only: bool, secure: bool, max_age: u32) 
 pub fn pasang_cookie_login(headers: &mut HeaderMap, baru: &SesiBaru, secure: bool) {
     headers.append(
         header::SET_COOKIE,
-        cookie(COOKIE_SESI, &baru.token, true, secure, MASA_SESI_DETIK),
+        cookie(COOKIE_SESI, &baru.token, "/", true, secure, MASA_SESI_DETIK),
     );
     headers.append(
         header::SET_COOKIE,
-        cookie(COOKIE_CSRF, &baru.csrf, false, secure, MASA_SESI_DETIK),
+        cookie(COOKIE_CSRF, &baru.csrf, "/", false, secure, MASA_SESI_DETIK),
     );
 }
 
 pub fn hapus_cookie(headers: &mut HeaderMap, secure: bool) {
-    headers.append(header::SET_COOKIE, cookie(COOKIE_SESI, "", true, secure, 0));
     headers.append(
         header::SET_COOKIE,
-        cookie(COOKIE_CSRF, "", false, secure, 0),
+        cookie(COOKIE_SESI, "", "/", true, secure, 0),
     );
+    headers.append(
+        header::SET_COOKIE,
+        cookie(COOKIE_CSRF, "", "/", false, secure, 0),
+    );
+}
+
+fn cookie_state_sso(state: &str, secure: bool, max_age: u32) -> HeaderValue {
+    cookie(COOKIE_STATE_SSO, state, JALUR_SSO, true, secure, max_age)
+}
+
+/// Mengikat `state` SSO ke browser yang memulai login. `SameSite=Lax` tetap mengirimnya pada pengalihan GET dari IdP.
+pub fn pasang_cookie_state_sso(headers: &mut HeaderMap, state: &str, secure: bool) {
+    headers.append(
+        header::SET_COOKIE,
+        cookie_state_sso(state, secure, MASA_STATE_SSO_DETIK),
+    );
+}
+
+pub fn hapus_cookie_state_sso(headers: &mut HeaderMap, secure: bool) {
+    headers.append(header::SET_COOKIE, cookie_state_sso("", secure, 0));
+}
+
+/// `true` hanya bila browser ini membawa cookie yang dipasang saat `state` tersebut dibuat.
+pub fn state_sso_milik_browser(headers: &HeaderMap, state: &str) -> bool {
+    baca_cookie(headers, COOKIE_STATE_SSO)
+        .is_some_and(|c| sama_waktu_tetap(&hash_token(&c), &hash_token(state)))
+}
+
+#[cfg(test)]
+mod tes {
+    use super::*;
+
+    #[test]
+    fn cookie_state_sso_tidak_terbaca_js_terbatas_pada_rute_sso_dan_secure_di_https() {
+        let mut h = HeaderMap::new();
+        pasang_cookie_state_sso(&mut h, "abc-_123", true);
+        assert_eq!(
+            h[header::SET_COOKIE],
+            "sso_state=abc-_123; Path=/api/auth/oidc; SameSite=Lax; Max-Age=600; HttpOnly; Secure"
+        );
+        let mut h = HeaderMap::new();
+        hapus_cookie_state_sso(&mut h, false);
+        assert_eq!(
+            h[header::SET_COOKIE],
+            "sso_state=; Path=/api/auth/oidc; SameSite=Lax; Max-Age=0; HttpOnly"
+        );
+    }
 }

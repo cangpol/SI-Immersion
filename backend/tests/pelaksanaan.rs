@@ -3715,6 +3715,11 @@ async fn foto_dan_bukti_dihapus_setelah_masa_simpan_sejak_rekognisi_dan_idempote
     let k = kalender(&d, &d.mentor, "").await.json();
     assert_eq!(k["presensi"][0]["foto_tersedia"], false);
     assert_eq!(k["presensi"][0]["hasil"], "sesuai_titik");
+    // Izin bertanggal kemarin, jadi pada tanggal 1 ada di kalender bulan sebelumnya.
+    let kemarin = tgl(&d, -1).await;
+    let k = kalender(&d, &d.mentor, &format!("?bulan={}", &kemarin[..7]))
+        .await
+        .json();
     assert_eq!(k["izin"][0]["ada_bukti"], false);
     // Foto dan bukti yang sudah dihapus dijawab 410 dengan penjelasan.
     let r = foto_get(&d, &d.mentor, &format!("/api/presensi/{presensi_id}/foto")).await;
