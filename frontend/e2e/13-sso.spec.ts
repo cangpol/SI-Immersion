@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { WEB } from "./bantu";
 import { OIDC_ISSUER } from "./konstanta";
 
@@ -22,18 +22,24 @@ async function halamanBaru(browser: Browser) {
 
 const saya = (h: Page) => h.context().request.get("/api/saya");
 
-/** Dari tombol SSO sampai kembali ke portal. Mengembalikan alamat callback yang dikunjungi browser. */
-async function masukSso(h: Page, identitas: Identitas): Promise<string> {
+/** Cookie pengikat login SSO yang sedang berjalan di konteks ini (hanya dikirim ke rute /api/auth/oidc). */
+const cookieState = async (k: BrowserContext) => (await k.cookies(`${WEB}/api/auth/oidc/callback`)).find((c) => c.name === "sso_state");
+
+const isian = (i: Identitas) => ({ username: i.subjek, claims: JSON.stringify(i.klaim) });
+
+/** Dari tombol SSO sampai kembali ke portal. Mengembalikan alamat callback dan cookie pengikat yang dipakainya. */
+async function masukSso(h: Page, identitas: Identitas) {
   await h.goto("/masuk");
   await h.getByRole("link", { name: "Masuk dengan SSO Kampus" }).click();
   await expect(h).toHaveURL(new RegExp(`^${OIDC_ISSUER}/authorize`));
-  await h.locator('input[name="username"]').fill(identitas.subjek);
-  await h.locator('textarea[name="claims"]').fill(JSON.stringify(identitas.klaim));
+  const pengikat = await cookieState(h.context());
+  await h.locator('input[name="username"]').fill(isian(identitas).username);
+  await h.locator('textarea[name="claims"]').fill(isian(identitas).claims);
   const callback = h.waitForRequest((r) => r.url().startsWith(`${WEB}/api/auth/oidc/callback`));
   await h.locator('[type="submit"]').click();
   const url = (await callback).url();
   await h.waitForURL((u) => u.origin === WEB && !u.pathname.startsWith("/api/"));
-  return url;
+  return { url, pengikat };
 }
 
 test("mahasiswa masuk lewat SSO pertama kali: akun dibuat dari cermin SIAKAD, login berikutnya memakai akun yang sama", async ({ browser }) => {
@@ -72,13 +78,39 @@ test("email yang belum diverifikasi IdP ditolak; identitas yang sama diterima se
 
 test("state yang dipakai ulang ditolak dan tidak membuat sesi", async ({ browser }) => {
   const asli = await halamanBaru(browser);
-  const callback = await masukSso(asli.halaman, BARU);
+  const { url, pengikat } = await masukSso(asli.halaman, BARU);
   expect((await saya(asli.halaman)).status()).toBe(200);
+  expect(await cookieState(asli.konteks), "cookie pengikat dihapus sesudah dipakai").toBeUndefined();
 
+  // Cookie pengikat yang BENAR disalin juga, jadi satu-satunya sebab penolakan adalah state sudah terpakai.
+  expect(pengikat).toBeDefined();
   const ulang = await halamanBaru(browser);
-  await ulang.halaman.goto(callback);
+  await ulang.konteks.addCookies([pengikat!]);
+  await ulang.halaman.goto(url);
   await expect(ulang.halaman).toHaveURL(/\/login\?galat=sso_state_tidak_valid$/);
   expect((await saya(ulang.halaman)).status()).toBe(401);
   await asli.konteks.close();
   await ulang.konteks.close();
+});
+
+test("alamat callback milik browser lain ditolak (login CSRF); pemiliknya tetap bisa memakainya", async ({ browser }) => {
+  // Browser A memulai login dan masuk di IdP, tetapi menahan alamat callback (redirect tidak diikuti).
+  const a = await halamanBaru(browser);
+  const mulai = await a.konteks.request.get("/api/auth/oidc/masuk", { maxRedirects: 0 });
+  const idp = await a.konteks.request.post(mulai.headers()["location"]!, { form: isian(BARU), maxRedirects: 0 });
+  const callback = idp.headers()["location"]!;
+  expect(callback).toContain(`${WEB}/api/auth/oidc/callback?`);
+  expect(await cookieState(a.konteks)).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/api/auth/oidc" });
+
+  const b = await halamanBaru(browser);
+  await b.halaman.goto(callback);
+  await expect(b.halaman).toHaveURL(/\/login\?galat=sso_state_tidak_valid$/);
+  expect((await saya(b.halaman)).status()).toBe(401);
+
+  // Penolakan di B tidak menghanguskan login milik A.
+  await a.halaman.goto(callback);
+  await expect(a.halaman.getByRole("button", { name: "Keluar" })).toBeVisible();
+  expect((await saya(a.halaman)).status()).toBe(200);
+  await a.konteks.close();
+  await b.konteks.close();
 });

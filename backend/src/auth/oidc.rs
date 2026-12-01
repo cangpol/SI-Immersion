@@ -1,5 +1,7 @@
 //! Login SSO kampus via OpenID Connect (authorization code + PKCE + state + nonce).
-//! State, nonce, dan PKCE verifier disimpan di `login_oidc` (sekali pakai, 10 menit).
+//! State, nonce, dan PKCE verifier disimpan di `login_oidc` (sekali pakai, 10 menit). State juga diikat ke browser yang
+//! memulai login lewat cookie, supaya alamat callback milik orang lain tidak bisa membuat browser lain masuk ke akunnya
+//! (login CSRF).
 
 use std::sync::OnceLock;
 
@@ -24,7 +26,10 @@ use tokio::sync::OnceCell;
 
 use super::{
     login::{agen_pengguna, mulai_sesi},
-    sesi::{hash_token, pasang_cookie_login},
+    sesi::{
+        hapus_cookie_state_sso, hash_token, pasang_cookie_login, pasang_cookie_state_sso,
+        state_sso_milik_browser,
+    },
 };
 use crate::{
     app::Status,
@@ -82,7 +87,7 @@ fn alamat_frontend(status: &Status, jalur: &str) -> String {
     (status = 303, description = "Pengalihan ke IdP"),
     (status = 503, body = crate::error::BodyGalat, description = "SSO belum dikonfigurasi atau IdP tidak terjangkau"),
 ))]
-pub async fn masuk(State(status): State<Status>) -> Result<Redirect, GalatApi> {
+pub async fn masuk(State(status): State<Status>) -> Result<Response, GalatApi> {
     let cfg = status
         .konfig
         .oidc
@@ -122,7 +127,13 @@ pub async fn masuk(State(status): State<Status>) -> Result<Redirect, GalatApi> {
         .execute(&status.db)
         .await?;
 
-    Ok(Redirect::to(url.as_str()))
+    let mut res = Redirect::to(url.as_str()).into_response();
+    pasang_cookie_state_sso(
+        res.headers_mut(),
+        state.secret(),
+        status.konfig.cookie_secure,
+    );
+    Ok(res)
 }
 
 #[derive(Deserialize)]
@@ -142,12 +153,21 @@ pub async fn callback(
     headers: HeaderMap,
     Query(p): Query<ParamCallback>,
 ) -> Response {
-    match proses_callback(&status, &konteks, &headers, p).await {
+    let milik_browser = p
+        .state
+        .as_deref()
+        .is_some_and(|s| state_sso_milik_browser(&headers, s));
+    let mut res = match proses_callback(&status, &konteks, &headers, p, milik_browser).await {
         Ok(res) => res,
         Err(kode) => {
             Redirect::to(&alamat_frontend(&status, &format!("/masuk?galat={kode}"))).into_response()
         }
+    };
+    // Dihapus hanya bila cocok: callback asing tidak boleh membatalkan login yang sedang berjalan di browser ini.
+    if milik_browser {
+        hapus_cookie_state_sso(res.headers_mut(), status.konfig.cookie_secure);
     }
+    res
 }
 
 async fn proses_callback(
@@ -155,6 +175,7 @@ async fn proses_callback(
     konteks: &KonteksPermintaan,
     headers: &HeaderMap,
     p: ParamCallback,
+    milik_browser: bool,
 ) -> Result<Response, &'static str> {
     if let Some(e) = p.error {
         tracing::warn!(error = %e, "IdP menolak login");
@@ -164,6 +185,12 @@ async fn proses_callback(
         return Err("sso_tidak_lengkap");
     };
     let cfg = status.konfig.oidc.as_ref().ok_or("sso_tidak_tersedia")?;
+
+    // Diperiksa sebelum state dipakai, supaya browser lain tidak bisa menghanguskan state milik pemiliknya.
+    if !milik_browser {
+        tracing::warn!("callback SSO bukan dari browser yang memulai login");
+        return Err("sso_state_tidak_valid");
+    }
 
     // State sekali pakai: dihapus saat dibaca.
     let tersimpan = sqlx::query!(
