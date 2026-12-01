@@ -13,10 +13,11 @@ use sqlx::postgres::PgPoolOptions;
 use tokio::{net::TcpListener, signal};
 use tracing_subscriber::{fmt, EnvFilter};
 
-const BANTUAN: &str = "Pemakaian: immersion-backend [--migrasi | --cek-sehat]\n  \
+const BANTUAN: &str = "Pemakaian: immersion-backend [--migrasi | --cek-sehat | --uji-email <alamat>]\n  \
 tanpa argumen  menjalankan server (peran proses diatur PROSES=api|pekerja|semua)\n  \
 --migrasi      menerapkan migrasi basis data dengan MIGRATOR_DATABASE_URL (role immersion_migrator), lalu keluar\n  \
---cek-sehat    memanggil /api/health di proses lokal; keluar 0 bila sehat, 1 bila tidak (untuk healthcheck container)";
+--cek-sehat    memanggil /api/health di proses lokal; keluar 0 bila sehat, 1 bila tidak (untuk healthcheck container)\n  \
+--uji-email    mengirim satu email uji lewat SMTP dengan konfigurasi aplikasi, lalu keluar (tanpa basis data)";
 
 /// Healthcheck untuk container tanpa shell atau curl: satu permintaan HTTP ke proses lokal.
 fn cek_sehat() -> i32 {
@@ -63,6 +64,34 @@ async fn migrasi() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Uji kirim untuk Biro IT, tanpa endpoint publik. Keluar 0 bila server SMTP menerima pesan, 1 bila gagal.
+async fn uji_email(ke: &str) -> i32 {
+    let _ = dotenvy::dotenv();
+    let konfig = match Konfigurasi::dari_lingkungan() {
+        Ok(k) => k,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    if let Some(c) = &konfig.smtp {
+        println!(
+            "Mengirim email uji lewat {}:{} (TLS: {:?}), pengirim {} ...",
+            c.host, c.port, c.tls, c.dari
+        );
+    }
+    match immersion_backend::auth::email::uji_kirim(konfig.smtp.as_ref(), ke).await {
+        Ok(()) => {
+            println!("BERHASIL: server SMTP menerima pesan. Periksa kotak masuk (juga folder spam) tujuan.");
+            0
+        }
+        Err(e) => {
+            eprintln!("GAGAL: {e}");
+            1
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut argumen = std::env::args().skip(1);
@@ -70,6 +99,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => {}
         Some("--cek-sehat") => std::process::exit(cek_sehat()),
         Some("--migrasi") => return migrasi().await,
+        Some("--uji-email") => match (argumen.next(), argumen.next()) {
+            (Some(ke), None) => std::process::exit(uji_email(&ke).await),
+            _ => {
+                eprintln!("{BANTUAN}");
+                std::process::exit(2);
+            }
+        },
         Some(_) => {
             eprintln!("{BANTUAN}");
             std::process::exit(2);

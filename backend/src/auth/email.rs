@@ -5,8 +5,9 @@ use lettre::{
     transport::smtp::authentication::Credentials,
     AsyncSmtpTransport, AsyncTransport, Tokio1Executor,
 };
+use sqlx::types::Uuid;
 
-use crate::config::ConfigSmtp;
+use crate::config::{ConfigSmtp, ModeTlsSmtp};
 
 pub type HasilKirim<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
 
@@ -85,7 +86,10 @@ pub fn bangun_pesan(dari: &Mailbox, ke: &str, subjek: &str, isi: &str) -> Result
     let penerima: Mailbox = ke
         .parse()
         .map_err(|_| "alamat email penerima tidak valid".to_string())?;
+    // Date ditambahkan otomatis oleh lettre. Message-ID memakai domain pengirim, bukan nama host kontainer.
+    let id = format!("<{}@{}>", Uuid::new_v4(), dari.email.domain());
     Message::builder()
+        .message_id(Some(id))
         .from(dari.clone())
         .to(penerima)
         .subject(subjek)
@@ -106,10 +110,15 @@ impl EmailSmtp {
             .dari
             .parse()
             .map_err(|_| "SMTP_DARI bukan alamat pengirim yang valid".to_string())?;
-        let builder = if c.port == 465 {
-            AsyncSmtpTransport::<Tokio1Executor>::relay(&c.host)
-        } else {
-            AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&c.host)
+        let builder = match c.tls {
+            // Hanya untuk server uji lokal; konfigurasi menolaknya di production.
+            ModeTlsSmtp::Tanpa => Ok(AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(
+                &c.host,
+            )),
+            ModeTlsSmtp::Wajib if c.port == 465 => {
+                AsyncSmtpTransport::<Tokio1Executor>::relay(&c.host)
+            }
+            ModeTlsSmtp::Wajib => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&c.host),
         }
         .map_err(|_| "SMTP_HOST tidak valid".to_string())?;
         let transport = builder
@@ -136,6 +145,22 @@ impl PengirimEmail for EmailSmtp {
                 .map_err(|e| format!("server SMTP menolak atau tidak terjangkau: {e}"))
         })
     }
+}
+
+/// Satu email uji lewat pengirim dan konfigurasi yang sama dengan aplikasi (`immersion-backend --uji-email`). Tanpa
+/// SMTP lengkap tidak ada jalan pintas ke log: itu bukan uji kirim.
+pub async fn uji_kirim(smtp: Option<&ConfigSmtp>, ke: &str) -> Result<(), String> {
+    let c = smtp.ok_or_else(|| {
+        "SMTP belum dikonfigurasi: isi SMTP_HOST, SMTP_USER, SMTP_PASSWORD, dan SMTP_DARI."
+            .to_string()
+    })?;
+    EmailSmtp::baru(c)?
+        .kirim_pesan(
+            ke,
+            "Uji kirim Portal Immersion UPITRA",
+            "Ini email uji dari Portal Immersion UPITRA. Bila Anda menerimanya, pengiriman SMTP berfungsi.\n\nPeriksa header Authentication-Results untuk hasil SPF, DKIM, dan DMARC.",
+        )
+        .await
 }
 
 #[cfg(test)]
@@ -173,6 +198,7 @@ mod tes {
         let dasar = ConfigSmtp {
             host: "smtp.uji.test".into(),
             port: 587,
+            tls: ModeTlsSmtp::Wajib,
             pengguna: "u".into(),
             kata_sandi: "rahasia-smtp-uji".into(),
             dari: "bukan alamat".into(),

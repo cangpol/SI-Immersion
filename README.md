@@ -8,7 +8,7 @@ Rust stable (minimal 1.85), Node 20+, Docker (untuk PostgreSQL dan MinIO).
 ## Menjalankan secara lokal
 
 ```bash
-# 1. PostgreSQL 17 + MinIO
+# 1. PostgreSQL 17 + MinIO (compose dev juga menjalankan IdP tiruan dan Mailpit untuk tes)
 cp deploy/.env.example deploy/.env        # lalu ganti nilai GANTI_*
 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d
 
@@ -49,7 +49,7 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Login: SSO kampus (OIDC, `/api/auth/oidc/masuk`), akun mitra (kata sandi Argon2id + OTP email, jeda bertahap per akun + IP; lihat "Kata sandi akun mitra"), dan login pengembangan (`POST /api/auth/dev/masuk {"email": ...}`, hanya `APP_ENV=development`; akun contoh ada di `backend/seeds/dev.sql`).
 - Sesi: cookie `sesi` (HttpOnly, Secure, SameSite=Lax, 8 jam) dan cookie `csrf` (terbaca JS). Request selain GET wajib mengirim isi cookie `csrf` sebagai header `X-CSRF-Token`.
 - Handler memakai extractor `Pengguna`, lalu `wajib_peran(...)` dan `wajib_dalam_cakupan(...)`. Aturan siapa boleh melihat berkas mana hanya ada di `backend/src/auth/cakupan.rs`.
-- Email OTP: di development kode ditulis ke log backend; di production belum ada pengirim email (login mitra menjawab 503) sampai SMTP dikonfigurasi.
+- Email OTP: dikirim lewat SMTP bila dikonfigurasi. Tanpa SMTP, development menulis kode ke log backend, dan production menjawab 503 pada login mitra (lihat "Email lewat SMTP" di bawah dan RUNBOOK bagian 11).
 - Handler yang mengubah data wajib mengisi `peran` pada `audit::Entri` dengan peran yang dipakai untuk aksi itu.
 
 ### Batas laju dan jeda login
@@ -170,7 +170,7 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 ## Tes ujung ke ujung (Playwright)
 
 ```bash
-# prasyarat: docker compose dev (postgres + minio + idp) menyala, sqlx-cli terpasang, backend/.env terisi
+# prasyarat: docker compose dev (postgres + minio + idp + mailpit) menyala, sqlx-cli terpasang, backend/.env terisi
 cd frontend && npm run e2e          # menyiapkan DB/bucket sekali pakai, menyalakan backend + Vite khusus e2e, menjalankan tes
 npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 ```
@@ -179,7 +179,7 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - Browser: Microsoft Edge yang sudah terpasang (`E2E_BROWSER=chromium` setelah `npx playwright install chromium` untuk lingkungan lain). Variabel `E2E_DB`, `E2E_BUCKET`, `E2E_POSTGRES_CONTAINER`, `E2E_MINIO_CONTAINER`, `E2E_OIDC_ISSUER` dapat mengganti nilai bawaan. `E2E_POSTGRES_CONTAINER` atau `E2E_MINIO_CONTAINER` yang diisi **kosong** berarti koneksi langsung tanpa `docker exec`: `psql` atau `mc` di mesin ini memakai `MIGRATOR_DATABASE_URL` atau `S3_ENDPOINT` (satu tempat: `e2e/layanan.mjs`).
 - **SSO** (spek `13-sso`) diuji lewat alur OIDC sungguhan terhadap IdP tiruan `mock-oauth2-server` (layanan `idp` di `docker-compose.dev.yml`, port 127.0.0.1:8099; versi dipin): login SSO pertama mahasiswa membuat akun dari cermin SIAKAD dan login berikutnya memakai akun yang sama, `email_verified=false` ditolak, `state` yang dipakai ulang ditolak, dan callback yang dibuka browser lain ditolak. SSO kampus sungguhan belum diuji.
 - Spek lain masuk lewat jalur pengembangan (`POST /api/auth/dev/masuk`). Yang diuji lewat UI sungguhan: mahasiswa mendaftar → Staf Biro memverifikasi → Kaprodi menyetujui → Eligible (termasuk unggah ke MinIO dan unduh lewat tautan bertanda tangan), syarat IPK, tidak adanya isian IPK/SKS/semester, revisi ke pengaju, cakupan Kaprodi prodi lain, tampilan HP (tanpa scroll horizontal, target sentuh 44 px), dan Matching penuh (spek 04: preferensi → shortlist → keputusan PIC → catatan CPL → penetapan → tiga tanda tangan LA → amandemen, termasuk 409/403/422 dan PIC tanpa IPK/SKS/NIM). Gate (spek 04 dan 06): mahasiswa 6 mendaftar sampai Eligible lewat UI, lalu Biro menyusun paket Eligibility (berkas yang belum Eligible dilaporkan beserta alasannya), Dekan memberi catatan, WR Akademik merekomendasikan, Rektor menetapkan dengan satu nama dicoret (berkas lolos menjadi Matching, yang dicoret Tidak Lolos), dan SK PDF diunduh lewat tombol dan isinya diperiksa; Gate Placement menguji delegasi penetap ke WR Akademik lewat UI (tanpa rekomendasi, Rektor ditolak 403) sampai berkas menjadi Berjalan. Seluruh perpindahan status berkas di e2e kini lewat antarmuka (`backend/seeds/e2e_m5.sql` hanya menyiapkan akun, templat LA, CPL, pemetaan SKS, dan lowongan). **Spek 04 sampai 06 berbagi satu database dan saling bergantung (04 → 05 → 06)**; jalankan lewat `npm run e2e`, yang menyiapkan ulang database dan menjalankan semuanya berurutan. Menjalankan 05 atau 06 sendirian gagal bila yang sebelumnya belum jalan. Unduh CV oleh PIC belum diuji sampai file terunduh.
-- **CI**: job `e2e` (`.github/workflows/ci.yml`) berjalan sesudah job backend dan frontend lulus, dengan Chromium, PostgreSQL 17, IdP tiruan, dan MinIO yang dibangun dari `deploy/minio.Dockerfile` (lapisannya di-cache). Laporan dan trace Playwright disimpan sebagai artifact hanya bila gagal.
+- **CI**: job `e2e` (`.github/workflows/ci.yml`) berjalan sesudah job backend dan frontend lulus, dengan Chromium, PostgreSQL 17, IdP tiruan, Mailpit, dan MinIO yang dibangun dari `deploy/minio.Dockerfile` (lapisannya di-cache). Laporan dan trace Playwright disimpan sebagai artifact hanya bila gagal.
 
 ## Matching: preferensi dan rekomendasi (M5, irisan A)
 
@@ -302,7 +302,8 @@ Modul `modules/monitoring/` (kasus, kunjungan, progress report, peringatan dini)
 
 - `antrean_notifikasi` tetap satu-satunya tempat kejadian dicatat; `pengiriman_notifikasi` unik per (notifikasi, penerima, kanal). Pekerja dua tahap, keduanya `FOR UPDATE SKIP LOCKED`: memecah penerima beralamat peran menjadi orang dengan menyaring cakupan berkas, lalu mengirim satu baris per transaksi. Gagal dicoba lagi dengan jeda 2, 4, 8, 16 menit, lalu gagal permanen pada percobaan kelima. Dua pekerja serentak tidak pernah mengirim pesan yang sama dua kali; bila proses mati sesudah pesan keluar tetapi sebelum commit, pesan bisa terkirim ulang (tanpa kunci idempotensi di penyedia, celah ini tidak bisa ditutup).
 - Kanal menurut jenis (`kanal_untuk`): pengingat logbook lewat WhatsApp, kasus dan kunjungan lewat email, peringatan dini hanya di aplikasi. Setiap pesan memuat tautan ke aplikasi (`FRONTEND_ORIGIN` + `tautan`, jalur dalam aplikasi saja) dan tidak pernah memuat token atau aksi.
-- Email lewat `PengirimEmail` yang sama dengan OTP mitra; SMTP (`lettre`) aktif bila `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_DARI` terisi semua (`SMTP_PORT` bawaan 587; 465 = TLS langsung). WhatsApp lewat antarmuka `PengirimWhatsapp`; implementasi awal hanya mencatat nomor tersamar ke log. `PUT /api/saya/whatsapp` mengisi nomor milik sendiri dengan persetujuan (UU 27/2022). SMTP sungguhan belum diuji karena belum ada server SMTP.
+- Email lewat `PengirimEmail` yang sama dengan OTP mitra; SMTP (`lettre`) aktif bila `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_DARI` terisi semua (`SMTP_PORT` bawaan 587; 465 = TLS langsung). WhatsApp lewat antarmuka `PengirimWhatsapp`; implementasi awal hanya mencatat nomor tersamar ke log. `PUT /api/saya/whatsapp` mengisi nomor milik sendiri dengan persetujuan (UU 27/2022). SMTP sungguhan belum diuji karena belum ada server SMTP; yang teruji otomatis adalah server tiruan di tes backend dan Mailpit di e2e.
+- **Email lewat SMTP:** TLS dengan verifikasi sertifikat publik selalu wajib (`SMTP_TLS=wajib`, bawaan; 465 = TLS langsung, port lain STARTTLS). `SMTP_TLS=tanpa` hanya untuk development dan membuat backend menolak start di production. Tiap pesan punya `Date` dan `Message-ID` berdomain `SMTP_DARI` (Message-ID baru setiap kirim, jadi kirim ulang belum bisa dikenali penerima). `/api/health` memuat `email: siap|tidak_dikonfigurasi`; production tanpa SMTP juga menulis peringatan di log. Uji kirim: `immersion-backend --uji-email <alamat>`. Untuk mencoba lokal, Mailpit (kotak masuk http://127.0.0.1:8025; pengaturannya ada di `backend/.env.example`).
 
 ### Irisan E: pengingat dan eskalasi
 

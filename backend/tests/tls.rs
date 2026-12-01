@@ -5,7 +5,7 @@
 
 use immersion_backend::{
     auth::email::EmailSmtp,
-    config::{ConfigS3, ConfigSmtp},
+    config::{ConfigS3, ConfigSmtp, ModeTlsSmtp},
     integrations::penyimpanan::Penyimpanan,
 };
 
@@ -16,6 +16,7 @@ async fn klien_smtp_dibangun_tanpa_panik() {
         let c = ConfigSmtp {
             host: "smtp.uji.invalid".into(),
             port,
+            tls: ModeTlsSmtp::Wajib,
             pengguna: "pengguna-uji".into(),
             kata_sandi: "kata-sandi-uji".into(),
             dari: "Portal Uji <portal@uji.invalid>".into(),
