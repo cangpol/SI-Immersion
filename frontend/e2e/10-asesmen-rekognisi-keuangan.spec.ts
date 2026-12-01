@@ -156,6 +156,7 @@ test("Asesmen, rekognisi 40 SKS, keuangan, dan Koreksi Nilai", async ({ browser 
   expect((await api(keuangan.konteks, "POST", `/api/keuangan/tagihan/${idTagihan}/aksi`, { aksi: "konfirmasi_lunas" })).status()).toBe(409);
 
   // --- Gate Completion belum punya antarmuka: berkas dinaikkan ke Dinilai lewat SQL (penyiapan, bukan yang diuji)
+  // Langkah SQL ini diganti alur UI setelah Gate Completion dibangun (Prompt A11 irisan 1, PROMPTS-perbaikan-audit.md).
   sql(`UPDATE berkas_immersion SET status = 'selesai' WHERE id = '${idBerkas}'; UPDATE berkas_immersion SET status = 'dinilai' WHERE id = '${idBerkas}';`);
   expect(await statusBerkas()).toBe("dinilai");
 

@@ -67,3 +67,121 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+
+
+  # Tes ujung ke ujung: backend, frontend, PostgreSQL, MinIO, dan IdP OIDC tiruan sungguhan di satu runner. Tes
+  # menjangkau PostgreSQL dan MinIO lewat koneksi langsung (E2E_*_CONTAINER kosong; lihat frontend/e2e/layanan.mjs).
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci_admin
+          POSTGRES_PASSWORD: ci_admin_pw
+          POSTGRES_DB: immersion
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_admin -d immersion"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      # IdP tiruan, versi sama dengan deploy/docker-compose.dev.yml.
+      idp:
+        image: ghcr.io/navikt/mock-oauth2-server:7.0.2
+        env:
+          JSON_CONFIG: '{"interactiveLogin": true}'
+        ports:
+          - 8099:8080
+    env:
+      SQLX_OFFLINE: "true"
+      E2E_BROWSER: chromium
+      E2E_POSTGRES_CONTAINER: ""
+      E2E_MINIO_CONTAINER: ""
+      # Semua kata sandi di bawah hanya untuk layanan sekali pakai di runner CI.
+      DATABASE_URL: postgres://immersion_app:ci_app_pw@127.0.0.1:5432/immersion
+      MIGRATOR_DATABASE_URL: postgres://immersion_migrator:ci_migrator_pw@127.0.0.1:5432/immersion
+      DATABASE_URL_SINKRON: postgres://immersion_sinkron:ci_sinkron_pw@127.0.0.1:5432/immersion
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_ACCESS_KEY: ci_minio
+      S3_SECRET_KEY: ci_minio_pw_sekali_pakai
+    steps:
+      - uses: actions/checkout@v4
+      - name: Siapkan role database
+        working-directory: backend
+        run: |
+          MIGRATOR_DB_PASSWORD=ci_migrator_pw APP_DB_PASSWORD=ci_app_pw SINKRON_DB_PASSWORD=ci_sinkron_pw \
+          POSTGRES_USER=ci_admin POSTGRES_DB=immersion PGPASSWORD=ci_admin_pw PGHOST=127.0.0.1 \
+          sh ../deploy/initdb/01-roles.sh
+
+      # MinIO dibangun dari sumber dengan Dockerfile yang sama dengan deploy, jadi tidak bisa menjadi service container.
+      # Build pertama lama; sesudahnya lapisan diambil dari cache GitHub Actions.
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: deploy
+          file: deploy/minio.Dockerfile
+          target: minio
+          tags: immersion-minio:ci
+          load: true
+          cache-from: type=gha,scope=minio
+          cache-to: type=gha,scope=minio,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: deploy
+          file: deploy/minio.Dockerfile
+          target: mc
+          tags: immersion-mc:ci
+          load: true
+          cache-from: type=gha,scope=minio
+      - name: Jalankan MinIO dan pasang mc
+        run: |
+          docker run -d --name minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER="$S3_ACCESS_KEY" -e MINIO_ROOT_PASSWORD="$S3_SECRET_KEY" \
+            immersion-minio:ci server /data
+          wadah=$(docker create immersion-mc:ci)
+          mkdir -p "$RUNNER_TEMP/bin"
+          docker cp "$wadah:/usr/local/bin/mc" "$RUNNER_TEMP/bin/mc"
+          docker rm "$wadah" > /dev/null
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Tunggu MinIO dan IdP tiruan
+        run: |
+          tunggu() { curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$1"; }
+          tunggu http://127.0.0.1:9000/minio/health/live
+          tunggu http://127.0.0.1:8099/immersion/.well-known/openid-configuration
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - run: cargo install sqlx-cli --version 0.8.6 --no-default-features --features postgres,native-tls --locked
+      # Dibangun lebih dulu supaya waktu kompilasi tidak memakan batas tunggu server di Playwright.
+      - run: cargo build
+        working-directory: backend
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run e2e
+        working-directory: frontend
+
+      - name: Tampilkan akhir log backend
+        if: failure()
+        run: tail -n 200 /tmp/immersion-e2e-api.log || true
+      - name: Simpan laporan dan trace Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-laporan
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
