@@ -3853,7 +3853,7 @@ export interface components {
         /** @enum {string} */
         Frekuensi: "mingguan" | "dua_mingguan" | "bulanan" | "sekali";
         GantiSandi: {
-            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email. */
+            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola. */
             sandi_baru: string;
             sandi_lama: string;
         };
@@ -5019,7 +5019,7 @@ export interface components {
             email: string;
             /** @description 6 digit dari email */
             kode: string;
-            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email. */
+            /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola. */
             sandi_baru: string;
             /**
              * Format: uuid

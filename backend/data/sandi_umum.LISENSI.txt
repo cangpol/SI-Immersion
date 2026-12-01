@@ -1,0 +1,36 @@
+Asal data sandi_umum.txt
+========================
+
+Sumber : https://github.com/danielmiessler/SecLists
+Commit : a3c9d5a21221dfd4321fb667ff48190e51d02bd9
+Berkas : Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt
+         Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt
+
+Penyaringan: digabung, dijadikan huruf kecil, spasi tepi dibuang, hanya 12 sampai 128 karakter yang dapat dicetak,
+entri yang memuat "@" atau berbentuk URL dibuang (bisa berupa alamat email orang), lalu diurutkan tanpa duplikat.
+Jumlah entri: 46715.
+
+Lisensi SecLists
+----------------
+
+MIT License
+
+Copyright (c) 2018 Daniel Miessler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

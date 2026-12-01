@@ -11,6 +11,7 @@ pub mod oidc;
 pub mod pengguna;
 pub mod peran;
 pub mod sandi;
+mod sandi_umum;
 pub mod saya;
 pub mod sesi;
 

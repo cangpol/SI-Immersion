@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GalatPermintaan } from "../../lib/galat";
 
-export const PETUNJUK_SANDI = "Minimal 12 karakter, berbeda dari kata sandi lama dan email Anda. Beberapa kata yang tidak berhubungan mudah diingat.";
+export const PETUNJUK_SANDI = "Minimal 12 karakter, berbeda dari kata sandi lama dan email Anda. Kata sandi umum atau berpola (mis. 123456789012) ditolak. Beberapa kata yang tidak berhubungan mudah diingat.";
 
 /** Isian kata sandi baru. Server memeriksa ulang, termasuk aturan terhadap kata sandi lama dan email. */
 export const isianSandiBaru = {

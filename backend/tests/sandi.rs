@@ -516,6 +516,9 @@ async fn ganti_sandi_menjaga_sesi_ini_dan_mencabut_yang_lain(pool: PgPool) {
         (SANDI, "pendek-11-k", "minimal 12 karakter"),
         (SANDI, "PIC@mitra.test", "sama dengan email"),
         (SANDI, SANDI, "sama dengan kata sandi lama"),
+        (SANDI, "123456789012", "terlalu umum"),
+        (SANDI, "Password1234", "terlalu umum"),
+        (SANDI, "immersion2026!", "terlalu umum"),
     ] {
         let r = ganti(&d, &ini, lama, baru).await;
         assert_eq!(r.status, 422, "{baru}");
@@ -784,6 +787,22 @@ async fn reset_mencabut_semua_sesi_dan_otp_serta_melepas_jeda(pool: PgPool) {
     assert_eq!(r.status, 422);
     let r = reset(&d, "pic@mitra.test", &pertama, &kode_pertama, "pendek", IP).await;
     assert_eq!(r.status, 422);
+    // Kata sandi umum ditolak juga saat reset, tanpa memakan kodenya.
+    let r = reset(
+        &d,
+        "pic@mitra.test",
+        &pertama,
+        &kode_pertama,
+        "123456789012",
+        IP,
+    )
+    .await;
+    assert_eq!(r.status, 422);
+    assert!(
+        r.json()["pesan"].as_str().unwrap().contains("terlalu umum"),
+        "{}",
+        r.json()
+    );
     // Email orang lain dengan kode yang benar ditolak.
     let r = reset(
         &d,

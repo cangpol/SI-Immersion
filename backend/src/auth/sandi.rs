@@ -16,6 +16,7 @@ use super::{
         pakai_otp, simpan_otp, Tujuan, MASA_OTP_DETIK,
     },
     pengguna::{Pengguna, TipeAkun},
+    sandi_umum::terlalu_umum,
 };
 use crate::{
     app::Status,
@@ -39,6 +40,8 @@ fn periksa_sandi_baru(baru: &str, email: &str) -> Result<(), GalatApi> {
         format!("Kata sandi baru maksimal {MAKS_KARAKTER} karakter.")
     } else if baru.trim().to_lowercase() == email.trim().to_lowercase() {
         "Kata sandi baru tidak boleh sama dengan email Anda. Pilih kata sandi lain.".into()
+    } else if terlalu_umum(baru) {
+        "Kata sandi ini terlalu umum atau mudah ditebak. Pakai beberapa kata yang tidak berhubungan.".into()
     } else {
         return Ok(());
     };
@@ -90,7 +93,7 @@ async fn pasang_sandi(
 #[serde(deny_unknown_fields)]
 pub struct GantiSandi {
     pub sandi_lama: String,
-    /// 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email.
+    /// 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola.
     pub sandi_baru: String,
 }
 
@@ -294,7 +297,7 @@ pub struct ResetSandi {
     pub tantangan_id: Uuid,
     /// 6 digit dari email
     pub kode: String,
-    /// 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email.
+    /// 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola.
     pub sandi_baru: String,
 }
 
@@ -388,8 +391,14 @@ mod tes {
         assert!(periksa_sandi_baru("sebelas-krk", email).is_err());
         assert!(periksa_sandi_baru("duabelas-krk", email).is_ok());
         // Dihitung per karakter, bukan byte.
-        assert!(periksa_sandi_baru(&"é".repeat(11), email).is_err());
-        assert!(periksa_sandi_baru(&"é".repeat(128), email).is_ok());
+        let beraksen = |n: u32| -> String {
+            (0..n)
+                .map(|i| char::from_u32(0xC0 + (i * 7) % 23).unwrap())
+                .collect()
+        };
+        assert!(periksa_sandi_baru(&beraksen(11), email).is_err());
+        assert!(periksa_sandi_baru(&beraksen(12), email).is_ok());
+        assert!(periksa_sandi_baru(&beraksen(128), email).is_ok());
         assert!(periksa_sandi_baru(&"a".repeat(129), email).is_err());
         assert!(periksa_sandi_baru(" MENTOR@mitra.contoh.co.id ", email).is_err());
     }
