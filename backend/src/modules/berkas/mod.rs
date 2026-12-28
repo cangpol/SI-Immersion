@@ -1,6 +1,7 @@
 //! Endpoint Berkas Immersion. Perubahan status HANYA lewat `workflow::jalankan_aksi`; tidak ada endpoint
 //! yang menerima field status dari klien.
 
+pub mod daftar;
 pub mod detail;
 pub mod dokumen;
 pub mod pembimbing;
@@ -25,6 +26,7 @@ use crate::{
 
 pub fn rute() -> Router<Status> {
     Router::new()
+        .route("/api/berkas", get(daftar::daftar))
         .route("/api/berkas/{id}", get(lihat))
         .route("/api/berkas/{id}/aksi", post(jalankan))
         .route("/api/berkas/{id}/isian", put(pendaftaran::simpan_isian))

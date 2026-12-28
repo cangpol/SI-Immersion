@@ -1,5 +1,5 @@
-//! Tes M12 irisan D3: dashboard Berkas Saya, Bimbingan, Mitra, dan Keuangan. Butuh PostgreSQL.
-//! Angka dihitung manual dari data uji di `dunia`.
+//! Tes M12 irisan D3: dashboard Berkas Saya, Bimbingan, Mitra, dan Keuangan; serta daftar berkas dan ringkasan
+//! kehadiran untuk menu Biro. Butuh PostgreSQL. Angka dihitung manual dari data uji di `dunia`.
 
 mod common;
 
@@ -557,4 +557,164 @@ async fn keuangan_menghitung_tagihan_dan_berkas_tertahan(pool: PgPool) {
         .status,
         404
     );
+}
+
+// ======================================================= daftar berkas dan ringkasan kehadiran
+
+async fn daftar(d: &Dunia, s: &Sesi, kueri: &str) -> Value {
+    let r = panggil(&d.pool, "GET", &format!("/api/berkas{kueri}"), s, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    r.json()
+}
+
+fn nim_berkas(j: &Value) -> Vec<String> {
+    j["berkas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["nim"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// LA berlaku untuk A2 dengan jadwal tujuh hari, dan `hadir` hari masuk tervalidasi. Mengembalikan hari wajibnya.
+async fn kehadiran_a2(d: &Dunia, hadir: i32) -> i32 {
+    jalankan(
+        &d.pool,
+        "ALTER TABLE learning_agreement DISABLE TRIGGER USER",
+    )
+    .await;
+    jalankan(
+        &d.pool,
+        "INSERT INTO learning_agreement (penempatan_id, versi, isi, hash_isi, cpl, mata_kuliah, jadwal_kerja, status, berlaku_pada)
+         SELECT pe.id, 1, 'Isi', sha256('Isi'::bytea), '[]', '[]',
+                (SELECT jsonb_agg(jsonb_build_object('hari', h, 'mulai', '00:00', 'selesai', '23:59')) FROM generate_series(1, 7) h),
+                'berlaku', now()
+         FROM penempatan pe JOIN berkas_immersion b ON b.id = pe.berkas_id JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+         WHERE m.nim = 'A2'",
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m,
+                               jarak_m, hasil, konfirmasi)
+         SELECT pe.berkas_id, pe.id, (now() AT TIME ZONE 'Asia/Jakarta')::date - h, 'masuk', 'presensi/acak' || h,
+                -6.175392, 106.827153, 12.5, 30, 'sesuai_titik', 'tidak_perlu'
+         FROM generate_series(1, $1) h, penempatan pe JOIN berkas_immersion b ON b.id = pe.berkas_id
+              JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+         WHERE m.nim = 'A2'",
+    )
+    .bind(hadir)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    sqlx::query_scalar(
+        "SELECT ((now() AT TIME ZONE 'Asia/Jakarta')::date - pe.tanggal_mulai)::int
+         FROM penempatan pe JOIN berkas_immersion b ON b.id = pe.berkas_id JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
+         WHERE m.nim = 'A2'",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn daftar_berkas_disaring_cakupan_tiap_peran(pool: PgPool) {
+    let d = dunia(pool).await;
+    assert_eq!(
+        nim_berkas(&daftar(&d, &d.staf, "").await),
+        ["A1", "A2", "A3", "A4"]
+    );
+    // Dosen dan mentor hanya bimbingannya; PIC hanya peserta di mitranya.
+    for s in [&d.dosen, &d.mentor1, &d.pic1] {
+        assert_eq!(nim_berkas(&daftar(&d, s, "").await), ["A1", "A2"]);
+    }
+    assert_eq!(nim_berkas(&daftar(&d, &d.mentor2, "").await), ["A3"]);
+    // Kaprodi prodi lain tidak melihat apa pun, Kaprodi prodi ini melihat semuanya.
+    let prodi: Uuid = sqlx::query_scalar("SELECT id FROM prodi WHERE kode = 'P1'")
+        .fetch_one(&d.pool)
+        .await
+        .unwrap();
+    let lain: Uuid = sqlx::query_scalar(
+        "INSERT INTO prodi (kode, nama, fakultas) VALUES ('X9', 'X9', 'Fak B') RETURNING id",
+    )
+    .fetch_one(&d.pool)
+    .await
+    .unwrap();
+    for (email, p, jumlah) in [("k1@uji.test", prodi, 4), ("k2@uji.test", lain, 0)] {
+        let (_, s) =
+            pengguna_dengan_sesi(&d.pool, email, "kampus", &[("kaprodi", Some(p), None)]).await;
+        assert_eq!(daftar(&d, &s, "").await["total"], jumlah, "{email}");
+    }
+    // Mahasiswa memakai Berkas Saya; peran tanpa menu berkas ditolak.
+    for s in [&d.mhs1, &d.mhs2, &d.bks, &d.keuangan, &d.lpm] {
+        let r = panggil(&d.pool, "GET", "/api/berkas", s, None).await;
+        assert_eq!(r.status, 403);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn daftar_berkas_mencari_menyaring_tahap_dan_membagi_halaman(pool: PgPool) {
+    let d = dunia(pool).await;
+    let n = |k: &'static str| {
+        let d = &d;
+        async move { nim_berkas(&daftar(d, &d.staf, k).await) }
+    };
+    assert_eq!(n("?kelompok=pelaksanaan").await, ["A2", "A3"]);
+    assert_eq!(n("?kelompok=pendaftaran").await, ["A4"]);
+    assert_eq!(n("?kelompok=asesmen").await, ["A1"]);
+    assert_eq!(n("?cari=a3").await, ["A3"]);
+    assert_eq!(n("?cari=beta").await, ["A3"]);
+    // Tanda persen dicari apa adanya, bukan sebagai pola.
+    assert!(n("?cari=%25").await.is_empty());
+    let h = daftar(&d, &d.staf, "?ukuran=3&halaman=2").await;
+    assert_eq!(
+        (h["total"].as_i64(), nim_berkas(&h)),
+        (Some(4), vec!["A4".to_string()])
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn daftar_berkas_memuat_logbook_dan_kehadiran_hanya_saat_berjalan(pool: PgPool) {
+    let d = dunia(pool).await;
+    let wajib = kehadiran_a2(&d, 4).await;
+    let j = daftar(&d, &d.staf, "").await;
+    let b = |i: usize| &j["berkas"][i];
+    assert!(b(0)["pelaksanaan"].is_null(), "A1 sudah dinilai");
+    assert!(b(3)["pelaksanaan"].is_null(), "A4 masih draf");
+    assert_eq!(b(1)["mitra"], "PT Alfa");
+    assert_eq!(b(1)["pembimbing"], "D1");
+    assert_eq!(b(1)["boleh_buka_pelaksanaan"], true);
+    let p = &b(1)["pelaksanaan"];
+    assert_eq!(p["logbook_menunggu_mentor"], 1);
+    assert_eq!(p["logbook_menunggu_dosen"], 1);
+    assert_eq!(p["logbook_divalidasi"], 0);
+    assert_eq!(p["hari_hadir"], 4);
+    assert_eq!(p["hari_wajib"], wajib);
+    let persen = (4000.0 / f64::from(wajib)).round() / 10.0;
+    assert_eq!(p["persen_hadir"], persen);
+    // A3 belum punya LA berlaku: persentase kosong, bukan 0%.
+    assert!(b(2)["pelaksanaan"]["persen_hadir"].is_null());
+    // PIC Mitra melihat jumlahnya saja; isi logbook dan kehadirannya tetap tertutup, sama dengan endpoint-nya.
+    let pic = daftar(&d, &d.pic1, "?kelompok=pelaksanaan").await;
+    let a2 = &pic["berkas"][0];
+    assert_eq!(a2["pelaksanaan"]["logbook_menunggu_mentor"], 1);
+    assert_eq!(a2["boleh_buka_pelaksanaan"], false);
+    let id = a2["id"].as_str().unwrap();
+    for (s, kode) in [(&d.pic1, 403), (&d.staf, 200)] {
+        let url = format!("/api/pelaksanaan/berkas/{id}/logbook");
+        assert_eq!(panggil(&d.pool, "GET", &url, s, None).await.status, kode);
+    }
+
+    // Ringkasan per program memakai perhitungan yang sama: A2 dan A3 peserta, hanya A2 punya jadwal.
+    let r = panggil(&d.pool, "GET", "/api/presensi/ringkasan", &d.staf, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    let r = r.json();
+    assert_eq!(r.as_array().unwrap().len(), 1);
+    assert_eq!(r[0]["peserta"], 2);
+    assert_eq!(r[0]["hari_hadir"], 4);
+    assert_eq!(r[0]["hari_wajib"], wajib);
+    assert_eq!(r[0]["persen_hadir"], persen);
+    for s in [&d.mhs1, &d.dosen, &d.mentor1, &d.pic1, &d.keuangan, &d.lpm] {
+        let r = panggil(&d.pool, "GET", "/api/presensi/ringkasan", s, None).await;
+        assert_eq!(r.status, 403);
+    }
 }

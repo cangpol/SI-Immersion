@@ -7,14 +7,16 @@ pub mod geo;
 pub mod izin;
 pub mod jadwal;
 pub mod keputusan;
+pub mod ringkasan;
 
 use axum::Router;
 
 use crate::app::Status;
 
 pub fn rute() -> Router<Status> {
-    use axum::routing::post;
+    use axum::routing::{get, post};
     absen::rute()
         .merge(izin::rute())
+        .route("/api/presensi/ringkasan", get(ringkasan::ringkasan))
         .route("/api/presensi/{id}/aksi", post(keputusan::aksi))
 }

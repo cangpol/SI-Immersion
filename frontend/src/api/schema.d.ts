@@ -392,6 +392,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/berkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Berkas di dalam cakupan Anda, urut nama. Hanya membaca. */
+        get: operations["berkas_daftar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/berkas/{id}": {
         parameters: {
             query?: never;
@@ -2425,6 +2442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presensi/ringkasan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kehadiran tervalidasi per program yang sedang berjalan, semua prodi. */
+        get: operations["presensi_ringkasan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/presensi/{id}/aksi": {
         parameters: {
             query?: never;
@@ -2751,6 +2785,25 @@ export interface components {
             skema_id: string;
             /** Format: int32 */
             versi: number;
+        };
+        BarisBerkas: {
+            /** @description Anda boleh membuka isi logbook, laporan, dan kehadirannya (PIC Mitra hanya melihat jumlahnya). */
+            boleh_buka_pelaksanaan: boolean;
+            /** Format: uuid */
+            id: string;
+            mahasiswa: string;
+            /** @description Mitra pada penempatan aktif. */
+            mitra?: string | null;
+            nim: string;
+            pelaksanaan?: null | components["schemas"]["RingkasanPelaksanaan"];
+            /** @description Dosen Pembimbing yang masih aktif. */
+            pembimbing?: string | null;
+            periode: string;
+            prodi: string;
+            /** @description Kosong selama mahasiswa belum memilih program. */
+            skema?: string | null;
+            status: components["schemas"]["StatusBerkas"];
+            status_label: string;
         };
         BarisCpl: {
             /** Format: uuid */
@@ -3857,6 +3910,15 @@ export interface components {
             sandi_baru: string;
             sandi_lama: string;
         };
+        HalamanDaftarBerkas: {
+            berkas: components["schemas"]["BarisBerkas"][];
+            /** Format: int64 */
+            halaman: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            ukuran: number;
+        };
         HalamanInbox: {
             /**
              * Format: int64
@@ -4322,6 +4384,28 @@ export interface components {
             tanggal: string;
             uraian: string;
         };
+        KehadiranProgramDto: {
+            /** Format: int32 */
+            hari_hadir: number;
+            /** Format: int32 */
+            hari_wajib: number;
+            periode: string;
+            /**
+             * Format: double
+             * @description Kosong bila belum ada hari kerja wajib.
+             */
+            persen_hadir?: number | null;
+            /**
+             * Format: int64
+             * @description Mahasiswa yang sedang menjalani pelaksanaan.
+             */
+            peserta: number;
+            /** Format: uuid */
+            program_id: string;
+            skema: string;
+        };
+        /** @enum {string} */
+        KelompokBerkas: "pendaftaran" | "penempatan" | "pelaksanaan" | "asesmen" | "berhenti";
         Kepuasan: {
             /** @description Angka disembunyikan bila responden kurang dari minimal (pagar anonimitas). */
             cukup: boolean;
@@ -5145,6 +5229,31 @@ export interface components {
             status: string;
             /** @description Paket susulan: berkas yang belum siap saat paket utama diputuskan. */
             susulan: boolean;
+        };
+        RingkasanPelaksanaan: {
+            /**
+             * Format: int32
+             * @description Hari hadir tervalidasi dan hari kerja wajib sejak penempatan sampai kemarin.
+             */
+            hari_hadir: number;
+            /** Format: int32 */
+            hari_wajib: number;
+            /** Format: int64 */
+            logbook_divalidasi: number;
+            /** Format: int64 */
+            logbook_menunggu_dosen: number;
+            /** Format: int64 */
+            logbook_menunggu_mentor: number;
+            /**
+             * Format: double
+             * @description Kosong bila belum ada hari kerja wajib atau jadwal kerja di LA.
+             */
+            persen_hadir?: number | null;
+            /**
+             * Format: int64
+             * @description Absen di luar titik dan izin yang belum diputuskan Mentor.
+             */
+            presensi_menunggu: number;
         };
         RingkasanPengguna: {
             aktif: boolean;
@@ -6639,6 +6748,52 @@ export interface operations {
             };
             /** @description SSO belum dikonfigurasi atau IdP tidak terjangkau */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    berkas_daftar: {
+        parameters: {
+            query?: {
+                /** @description Mulai dari 1. */
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 20). */
+                ukuran?: number;
+                /** @description Cari nama mahasiswa, NIM, nama prodi, atau nama mitra. */
+                cari?: string;
+                /** @description Kosong = semua tahap. */
+                kelompok?: components["schemas"]["KelompokBerkas"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanDaftarBerkas"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Peran Anda tidak mengelola berkas mahasiswa */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13476,6 +13631,43 @@ export interface operations {
             };
             /** @description Penyimpanan berkas belum tersedia */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_ringkasan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KehadiranProgramDto"][];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Hanya Biro Immersion */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

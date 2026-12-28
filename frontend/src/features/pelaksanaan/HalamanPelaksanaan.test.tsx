@@ -132,11 +132,17 @@ describe("Pelaksanaan: tab Logbook", () => {
     expect(screen.getByRole("link", { name: "Buka Berkas Saya" })).toBeInTheDocument();
   });
 
-  it("peran lain tetap melihat tempat sementara, bukan form mahasiswa", async () => {
-    pasang(BIRO);
+  it("Biro memantau daftar mahasiswa, bukan form mahasiswa", async () => {
+    pasang(BIRO, { "GET /api/berkas": () => Response.json({ berkas: [], total: 0, halaman: 1, ukuran: 20 }) });
     tampil();
-    expect(await screen.findByText("Modul Pelaksanaan belum dibuka")).toBeInTheDocument();
+    expect(await screen.findByText("Belum ada mahasiswa yang sedang pelaksanaan")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Logbook" })).not.toBeInTheDocument();
+  });
+
+  it("peran tanpa menu Pelaksanaan diberi tahu tidak punya akses", async () => {
+    pasang({ ...SAYA_STAF, peran: [{ peran: "biro_keuangan", cakupan: { jenis: "global" } }], menu: ["keuangan"] });
+    tampil();
+    expect(await screen.findByText("Anda tidak memiliki akses ke halaman ini")).toBeInTheDocument();
   });
 
   it("tidak punya pelanggaran axe", async () => {

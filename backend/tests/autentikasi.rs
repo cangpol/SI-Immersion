@@ -860,6 +860,35 @@ async fn saya_memuat_peran_cakupan_dan_menu(pool: PgPool) {
     assert!(!String::from_utf8_lossy(&res.body).contains("kata_sandi"));
 }
 
+/// Menu hanya memuat modul yang bisa dibuka perannya: Kepala Biro melihat Presensi seperti Staf Biro, dan peran tanpa
+/// laporan periode (403 dari `/api/laporan/indikator`) tidak ditawari menu Laporan.
+#[sqlx::test]
+async fn menu_laporan_dan_presensi_sesuai_akses_server(pool: PgPool) {
+    let r = router(&pool, &[]);
+    for (peran, laporan, presensi) in [
+        ("staf_biro_immersion", true, true),
+        ("kepala_biro_immersion", true, true),
+        ("lpm", true, false),
+        ("baa", false, false),
+        ("biro_keuangan", false, false),
+        ("biro_it", false, false),
+    ] {
+        let email = format!("{peran}@contoh.test");
+        let u = akun(&pool, &email, "kampus").await;
+        beri_peran(&pool, u, peran, None, None, None).await;
+        let sesi = masuk_dev(&r, &email).await;
+        let j = kirim(&r, minta("GET", "/api/saya", Some(&sesi), None))
+            .await
+            .json();
+        let ada = |m: &str| j["menu"].as_array().unwrap().iter().any(|x| x == m);
+        assert_eq!(
+            (ada("laporan"), ada("presensi")),
+            (laporan, presensi),
+            "{peran}"
+        );
+    }
+}
+
 #[sqlx::test]
 async fn peran_kedaluwarsa_atau_belum_mulai_tidak_dihitung(pool: PgPool) {
     let u = akun(&pool, "k@contoh.test", "kampus").await;

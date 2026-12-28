@@ -148,14 +148,14 @@ function IsiIndikator({ periodeId, varian }: { periodeId: string; varian: Varian
 }
 
 /** Dashboard Pimpinan dan Mutu: indikator utama satu periode. Angka dari server, disaring cakupan peran. */
-export function DashboardIndikator({ varian }: { varian: VarianDashboard }) {
+export function DashboardIndikator({ varian, nama = `Dashboard ${varian}`, judul }: { varian: VarianDashboard; nama?: string; judul?: string }) {
   const saya = useSaya();
   // Hanya petunjuk tampilan: server menolak laporan PPEPP bagi Dekan dan Kaprodi walau tautannya dibuka.
   const baca = punyaPeran(saya.data, "lpm", "staf_biro_immersion", "kepala_biro_immersion", "wr_akademik", "rektor");
   return (
     <RangkaDashboard
-      nama={`Dashboard ${varian}`}
-      judul={varian === "Pimpinan" ? "Pantau capaian program untuk keputusan pimpinan" : "Pantau mutu dan tindak lanjut perbaikan"}
+      nama={nama}
+      judul={judul ?? (varian === "Pimpinan" ? "Pantau capaian program untuk keputusan pimpinan" : "Pantau mutu dan tindak lanjut perbaikan")}
       unduh={baca ? ["rekap_periode", "akreditasi", "ppepp"] : ["rekap_periode", "akreditasi"]}
     >
       {(periodeId) => <IsiIndikator periodeId={periodeId} varian={varian} />}

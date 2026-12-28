@@ -8,7 +8,9 @@ import { Card, CardBody } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { cn } from "../../lib/cn";
 import { pesanGalat } from "../../lib/galat";
+import { DaftarBerkas } from "../berkas/DaftarBerkas";
 import { HalamanModul } from "../modul/HalamanModul";
+import { punyaPeran } from "../monitoring/peran";
 import { TabPresensi } from "../presensi/TabPresensi";
 import { HalamanPemeriksa } from "./HalamanPemeriksa";
 import { TabLaporan } from "./TabLaporan";
@@ -18,7 +20,9 @@ const KELAS_TAB =
   "min-h-11 flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-semibold text-text-muted transition-colors " +
   "data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-kartu";
 
-function HalamanMahasiswa() {
+type TabPelaksanaan = "logbook" | "laporan" | "presensi";
+
+function HalamanMahasiswa({ tabAwal }: { tabAwal: TabPelaksanaan }) {
   const pend = usePendaftaranSaya(true);
   const berkasId = pend.data?.berkas_id ?? undefined;
   return (
@@ -47,7 +51,7 @@ function HalamanMahasiswa() {
           </CardBody>
         </Card>
       ) : (
-        <Tabs.Root defaultValue="logbook" className="flex flex-col gap-4">
+        <Tabs.Root defaultValue={tabAwal} className="flex flex-col gap-4">
           <Tabs.List aria-label="Pelaksanaan" className={cn("flex flex-wrap gap-1 rounded-xl bg-surface p-1")}>
             <Tabs.Trigger value="logbook" className={KELAS_TAB}>
               Logbook
@@ -74,15 +78,31 @@ function HalamanMahasiswa() {
   );
 }
 
+/** Pemantauan bagi Biro Immersion, Kaprodi, dan PIC Mitra. PIC hanya melihat jumlahnya, isinya tetap tertutup (aturan server). */
+function Pemantauan({ judul }: { judul: boolean }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {judul && <h1 className="text-2xl font-extrabold text-navy">Pelaksanaan</h1>}
+      <DaftarBerkas varian="pelaksanaan" />
+    </div>
+  );
+}
+
 /**
- * Modul Pelaksanaan. Mahasiswa mengisi logbook dan mengunggah laporan; Mentor Mitra dan Dosen Pembimbing memeriksa lewat antrean.
- * Peran lain (Biro, Kaprodi, dan seterusnya) masih melihat tempat sementara, supaya tidak ada jalur ganda.
+ * Modul Pelaksanaan. Mahasiswa mengisi logbook dan mengunggah laporan; Mentor Mitra dan Dosen Pembimbing memeriksa lewat
+ * antrean; Biro Immersion, Kaprodi, dan PIC Mitra hanya memantau, tanpa tombol persetujuan.
  */
-export function HalamanPelaksanaan() {
+export function HalamanPelaksanaan({ tabAwal = "logbook" }: { tabAwal?: TabPelaksanaan }) {
   const saya = useSaya();
   if (saya.isPending) return <p className="text-sm text-text-muted">Memuat…</p>;
-  const mahasiswa = saya.data?.peran.some((p) => p.peran === "mahasiswa") ?? false;
-  const pemeriksa = saya.data?.peran.some((p) => p.peran === "mentor_mitra" || p.peran === "dosen_pembimbing") ?? false;
-  if (mahasiswa) return <HalamanMahasiswa />;
-  return pemeriksa ? <HalamanPemeriksa /> : <HalamanModul kode="pelaksanaan" />;
+  if (punyaPeran(saya.data, "mahasiswa")) return <HalamanMahasiswa tabAwal={tabAwal} />;
+  const pemeriksa = punyaPeran(saya.data, "mentor_mitra", "dosen_pembimbing");
+  const pemantau = punyaPeran(saya.data, "staf_biro_immersion", "kepala_biro_immersion", "kaprodi", "pic_mitra");
+  if (!pemeriksa && !pemantau) return <HalamanModul kode="pelaksanaan" />;
+  return (
+    <div className="flex flex-col gap-6">
+      {pemeriksa && <HalamanPemeriksa />}
+      {pemantau && <Pemantauan judul={!pemeriksa} />}
+    </div>
+  );
 }

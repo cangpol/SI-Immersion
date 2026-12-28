@@ -148,7 +148,7 @@ describe("Penunjukan Pembimbing", () => {
   it("Kaprodi tidak lagi ditawari penunjukan: pemilik keputusannya Biro Immersion", async () => {
     server({ "GET /api/saya": () => Response.json(SAYA_KAPRODI) });
     tampilRute(RUTE, "/modul/berkas");
-    expect(await screen.findByText("Berkas yang menunggu Anda ada di Inbox")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cari berkas mahasiswa" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Buka Penunjukan Pembimbing" })).not.toBeInTheDocument();
   });
 });

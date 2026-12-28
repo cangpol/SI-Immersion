@@ -134,11 +134,12 @@ describe("Daftar Immersion: mahasiswa belum punya berkas", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Hubungi BAA");
   });
 
-  it("peran selain mahasiswa diarahkan ke Inbox", async () => {
-    pasangServer(dasar(SAYA_STAF));
+  it("peran selain mahasiswa mendapat daftar berkas dan tautan ke Inbox, bukan formulir pendaftaran", async () => {
+    pasangServer(dasar(SAYA_STAF, { "GET /api/berkas": () => Response.json({ berkas: [], total: 0, halaman: 1, ukuran: 20 }) }));
     tampilRute(RUTE, "/modul/berkas");
-    expect(await screen.findByText("Berkas yang menunggu Anda ada di Inbox")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buka Inbox di Beranda" })).toHaveAttribute("href", "/");
+    expect(await screen.findByText("Belum ada berkas pada tahap ini")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inbox di Beranda" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: "Mulai pendaftaran" })).toBeNull();
   });
 });
 

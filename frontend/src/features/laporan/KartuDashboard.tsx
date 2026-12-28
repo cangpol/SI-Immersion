@@ -1,12 +1,14 @@
 import { ChartNoAxesColumn } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useSaya } from "../../api/kueri";
 import { usePeriode } from "../../api/program";
 import { kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormField } from "../../components/ui/FormField";
 import { Select } from "../../components/ui/Select";
+import { pesanGalat } from "../../lib/galat";
 import { UnduhLaporan, type JenisLaporan } from "./UnduhLaporan";
 
 /** Kartu dashboard dengan pemilih periode. Isi dirender untuk periode terpilih; angka selalu dari server. */
@@ -69,6 +71,8 @@ export function Topik({ judul, catatan, lebar, aksi, children }: { judul: string
  */
 export function RangkaDashboard({ nama, judul, unduh = [], children }: { nama: string; judul: string; unduh?: JenisLaporan[]; children: (periodeId: string) => ReactNode }) {
   const periode = usePeriode();
+  // Hanya Biro, Kaprodi, dan WR Akademik yang punya modul Program; peran lain tidak ditawari tautan yang akan ditolak.
+  const bisaProgram = useSaya().data?.menu.includes("program") ?? false;
   const [dipilih, setDipilih] = useState("");
   const terpilih = periode.data?.find((p) => p.id === dipilih) ?? periode.data?.[0];
   return (
@@ -98,17 +102,23 @@ export function RangkaDashboard({ nama, judul, unduh = [], children }: { nama: s
       </header>
       {periode.isPending ? (
         <p className="text-sm text-text-muted">Memuat periode…</p>
+      ) : periode.isError ? (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
+          {pesanGalat(periode.error)}
+        </p>
       ) : !terpilih ? (
         <Card>
           <CardBody>
             <EmptyState
               ikon={ChartNoAxesColumn}
               judul="Belum ada periode"
-              deskripsi="Dashboard dihitung per periode. Buat periode lebih dulu di modul Program."
+              deskripsi={bisaProgram ? "Dashboard dihitung per periode. Buat periode lebih dulu di modul Program." : "Dashboard dihitung per periode. Angkanya muncul setelah Biro Immersion membuat periode."}
               aksi={
-                <Link to="/modul/program" className={kelasButton("primary")}>
-                  Buka modul Program
-                </Link>
+                bisaProgram ? (
+                  <Link to="/modul/program" className={kelasButton("primary")}>
+                    Buka modul Program
+                  </Link>
+                ) : undefined
               }
             />
           </CardBody>
