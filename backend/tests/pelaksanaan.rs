@@ -3912,7 +3912,7 @@ async fn jam_logbook_dihitung_dari_presensi_tervalidasi_saja(pool: PgPool) {
     assert_eq!(lihat(&d, &d.mhs, &senin).await.json()["jam"], 20.5);
 }
 
-/// Pembimbing diganti lewat aksi Kaprodi (bukan SQL): logbook yang sudah dikonfirmasi Mentor dan laporan yang sudah
+/// Pembimbing diganti lewat aksi Staf Biro (bukan SQL): logbook yang sudah dikonfirmasi Mentor dan laporan yang sudah
 /// diperiksa Mentor pindah ke antrean dosen baru, dosen lama kehilangan akses, dan umur tugas tidak direset.
 #[sqlx::test]
 async fn antrean_logbook_dan_laporan_ikut_pindah_saat_pembimbing_diganti(pool: PgPool) {
@@ -3959,7 +3959,7 @@ async fn antrean_logbook_dan_laporan_ikut_pindah_saat_pembimbing_diganti(pool: P
         &d.pool,
         "POST",
         "/api/pembimbing",
-        &d.kaprodi,
+        &d.staf,
         Some(json!({ "aksi": "ganti_pembimbing", "berkas_ids": [d.berkas], "dosen_id": baru, "alasan": "Dosen lama cuti" })),
     )
     .await;

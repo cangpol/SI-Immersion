@@ -8,7 +8,7 @@ export type BodyPembimbing = components["schemas"]["BodyPembimbing"];
 
 export type ParameterPembimbing = { daftar: DaftarPembimbing; halaman: number; ukuran: number; cari: string };
 
-/** Berkas di prodi Kaprodi (tanpa atau sudah punya pembimbing) beserta dosen yang boleh dipilih. */
+/** Berkas di semua prodi (tanpa atau sudah punya pembimbing) beserta dosen yang boleh dipilih. */
 export function usePembimbing(p: ParameterPembimbing) {
   return useQuery({
     queryKey: ["pembimbing", p],

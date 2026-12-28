@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pasangServer, SAYA_KAPRODI, tampilRute, type PetaServer } from "../../test-utils";
+import { pasangServer, SAYA_KAPRODI, SAYA_STAF, tampilRute, type PetaServer } from "../../test-utils";
 import { HalamanBerkasSaya } from "./HalamanBerkas";
 import { HalamanPembimbing } from "./HalamanPembimbing";
 
@@ -29,7 +29,7 @@ const RUTE = [
 
 function server(tambahan: PetaServer = {}) {
   return pasangServer({
-    "GET /api/saya": () => Response.json(SAYA_KAPRODI),
+    "GET /api/saya": () => Response.json(SAYA_STAF),
     "GET /api/pembimbing": (req) =>
       Response.json(
         new URL(req.url).searchParams.get("daftar") === "ada"
@@ -60,6 +60,7 @@ describe("Penunjukan Pembimbing", () => {
     // Hanya dosen yang berperan di prodi mahasiswa terpilih yang ditawarkan.
     const pilihan = screen.getByLabelText("Dosen Pembimbing");
     expect(within(pilihan).queryByRole("option", { name: /Budi Dosen/ })).not.toBeInTheDocument();
+    expect(beban).not.toHaveTextContent("Budi Dosen");
     await userEvent.selectOptions(pilihan, "d1");
     await userEvent.click(tombol);
 
@@ -138,9 +139,16 @@ describe("Penunjukan Pembimbing", () => {
     expect(screen.getByRole("button", { name: "Lihat yang sudah punya pembimbing" })).toBeInTheDocument();
   });
 
-  it("halaman Berkas milik Kaprodi menaut ke penunjukan", async () => {
+  it("halaman Berkas milik Staf Biro menaut ke penunjukan", async () => {
     server();
     tampilRute(RUTE, "/modul/berkas");
     expect(await screen.findByRole("link", { name: "Buka Penunjukan Pembimbing" })).toHaveAttribute("href", "/modul/berkas/pembimbing");
+  });
+
+  it("Kaprodi tidak lagi ditawari penunjukan: pemilik keputusannya Biro Immersion", async () => {
+    server({ "GET /api/saya": () => Response.json(SAYA_KAPRODI) });
+    tampilRute(RUTE, "/modul/berkas");
+    expect(await screen.findByText("Berkas yang menunggu Anda ada di Inbox")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Buka Penunjukan Pembimbing" })).not.toBeInTheDocument();
   });
 });

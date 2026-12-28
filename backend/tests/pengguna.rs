@@ -544,12 +544,12 @@ async fn beri_lalu_cabut_peran_langsung_berlaku_dan_tercatat(pool: PgPool) {
     let prodi = buat_prodi(&pool, "TI", "Fakultas A").await;
     let (_, it) = akun(&pool, "it@uji.test", "biro_it").await;
     let (target, sesi_target) = pengguna_dengan_sesi(&pool, "t@uji.test", "kampus", &[]).await;
-    let lihat_pembimbing = || minta_json(&pool, "GET", "/api/pembimbing", &sesi_target, None);
-    assert_eq!(lihat_pembimbing().await.status, 403);
+    let lihat_periode = || minta_json(&pool, "GET", "/api/periode", &sesi_target, None);
+    assert_eq!(lihat_periode().await.status, 403);
 
     let body = json!({ "peran": "kaprodi", "prodi_id": prodi });
     assert_eq!(beri(&pool, &it, target, body.clone()).await.status, 204);
-    assert_eq!(lihat_pembimbing().await.status, 200, "akses langsung aktif");
+    assert_eq!(lihat_periode().await.status, 200, "akses langsung aktif");
     // Urutan salah: sudah memegang peran itu.
     assert_eq!(beri(&pool, &it, target, body.clone()).await.status, 409);
     let beda =
@@ -562,11 +562,7 @@ async fn beri_lalu_cabut_peran_langsung_berlaku_dan_tercatat(pool: PgPool) {
         cabut(&pool, &it, id, "Masa jabatan selesai").await.status,
         204
     );
-    assert_eq!(
-        lihat_pembimbing().await.status,
-        403,
-        "akses langsung hilang"
-    );
+    assert_eq!(lihat_periode().await.status, 403, "akses langsung hilang");
     assert_eq!(cabut(&pool, &it, id, "lagi").await.status, 409);
     assert_eq!(cabut(&pool, &it, Uuid::new_v4(), "x").await.status, 404);
 

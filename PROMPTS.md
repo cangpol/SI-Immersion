@@ -317,6 +317,8 @@ Jalankan setelah Prompt 8a, berurutan. Laporan review: https://claude.ai/artifac
 
 ### Prompt R1: penunjukan Dosen Pembimbing
 
+> Diubah 28 Des 2026 atas keputusan pemilik produk: yang menunjuk dan mengganti pembimbing adalah Staf Biro Immersion untuk semua prodi, bukan Kaprodi. Teks prompt di bawah disimpan sebagai riwayat; aturan yang berlaku ada di `docs/spesifikasi.md`.
+
 ```
 Review menemukan dosen_pembimbing_id tidak pernah diisi lewat aplikasi, sehingga logbook dan laporan tidak bisa divalidasi. Baca bagian "Peran dan hak akses" (Kaprodi menunjuk pembimbing) dan RACI di docs/spesifikasi.md.
 

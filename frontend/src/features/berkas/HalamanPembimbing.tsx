@@ -31,7 +31,7 @@ function gabungDosen(daftar: Dosen[]) {
   return [...peta.values()];
 }
 
-/** `/modul/berkas/pembimbing`: Kaprodi menunjuk atau mengganti Dosen Pembimbing di prodinya. */
+/** `/modul/berkas/pembimbing`: Staf Biro menunjuk atau mengganti Dosen Pembimbing untuk semua prodi. */
 export function HalamanPembimbing() {
   const [daftar, setDaftar] = useState<DaftarPembimbing>("tanpa");
   const [halaman, setHalaman] = useState(1);
@@ -144,7 +144,7 @@ export function HalamanPembimbing() {
         <div>
           <p className="font-semibold text-text">{b.mahasiswa}</p>
           <p className="text-sm text-text-muted">
-            {b.nim} <span className="hidden sm:inline">· {b.prodi}</span>
+            {b.nim} · {b.prodi}
           </p>
           {b.pembimbing && (
             <p className={b.pembimbing_nonaktif ? "text-sm font-medium text-warning" : "text-sm text-text-muted"}>
@@ -171,7 +171,7 @@ export function HalamanPembimbing() {
       </div>
 
       <Card aria-labelledby="judul-pilih-berkas">
-        <CardHeader id="judul-pilih-berkas" judul="Pilih berkas mahasiswa" deskripsi="Berkas di prodi Anda dari Eligible sampai pelaksanaan. Yang sedang berjalan tampil lebih dulu." />
+        <CardHeader id="judul-pilih-berkas" judul="Pilih berkas mahasiswa" deskripsi="Berkas dari Eligible sampai pelaksanaan, semua prodi. Yang sedang berjalan tampil lebih dulu." />
         <CardBody className="flex flex-col gap-3 pb-0 sm:flex-row sm:items-end sm:justify-between">
           <div className="w-full sm:w-72">
             <FormField label="Tampilkan">
@@ -212,7 +212,7 @@ export function HalamanPembimbing() {
             data={baris}
             kunci={(b) => b.id}
             memuat={q.isPending || q.isPlaceholderData}
-            cari={{ nilai: cari, onUbah: ubahCari, placeholder: "Cari nama atau NIM" }}
+            cari={{ nilai: cari, onUbah: ubahCari, placeholder: "Cari nama, NIM, atau prodi" }}
             halaman={{
               nomor: halaman,
               ukuran: UKURAN,
@@ -229,7 +229,7 @@ export function HalamanPembimbing() {
                 deskripsi={
                   daftarAda
                     ? "Tunjuk pembimbing lebih dulu; setelah itu penggantian dilakukan dari daftar ini."
-                    : "Semua berkas di prodi Anda dari Eligible sampai pelaksanaan sudah punya pembimbing, atau belum ada yang sampai tahap itu."
+                    : "Semua berkas dari Eligible sampai pelaksanaan sudah punya pembimbing, atau belum ada yang sampai tahap itu."
                 }
                 aksi={
                   <Button varian="outline" onClick={() => pindahDaftar(daftarAda ? "tanpa" : "ada")}>
@@ -251,11 +251,11 @@ export function HalamanPembimbing() {
           />
           <CardBody className="flex flex-col gap-4">
             {semuaDosen.length === 0 ? (
-              <p className="text-sm text-text-muted">Belum ada dosen berperan Dosen Pembimbing di prodi Anda. Minta Biro IT memberikan perannya.</p>
+              <p className="text-sm text-text-muted">Belum ada dosen berperan Dosen Pembimbing. Minta Biro IT memberikan perannya.</p>
             ) : (
               <>
                 <ul aria-label="Beban bimbingan dosen" className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                  {semuaDosen.map((d) => (
+                  {pilihanDosen.map((d) => (
                     <li key={d.id} className="flex justify-between gap-3 border-b border-border py-1.5">
                       <span className="text-text">{d.nama}</span>
                       <span className="text-text-muted">{d.aktif} bimbingan aktif</span>

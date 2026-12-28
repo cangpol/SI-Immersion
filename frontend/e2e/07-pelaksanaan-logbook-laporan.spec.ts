@@ -4,7 +4,7 @@ import { AKUN, PDF, PNG, api, masuk } from "./bantu";
 // Kriteria selesai Prompt 11, lewat antarmuka sungguhan: mahasiswa mengisi logbook (kegiatan, CPL, refleksi, bukti),
 // Mentor mengembalikan lalu mengonfirmasi, Dosen memvalidasi, dan logbook terkunci; lalu satu laporan berkala melewati
 // unggah, periksa Mentor, kembalikan Dosen, unggah ulang, periksa, dan terima. Bergantung pada spek 04 sampai 06:
-// Mahasiswa Contoh 6 sudah Berjalan. Kaprodi lebih dulu menunjuk Dosen Pembimbing lewat layar (dipakai juga oleh spek
+// Mahasiswa Contoh 6 sudah Berjalan. Staf Biro lebih dulu menunjuk Dosen Pembimbing lewat layar (dipakai juga oleh spek
 // 08 sampai 10). Seed e2e_m6.sql hanya memundurkan mulai penempatan 14 hari (lihat komentar di seed itu).
 const NAMA = "Mahasiswa Contoh 6";
 
@@ -19,24 +19,25 @@ test("Logbook dan laporan: mahasiswa, Mentor, dan Dosen menjalankan rantai penuh
   const idBerkas = (await (await api(mhs.konteks, "GET", "/api/pendaftaran/saya")).json()).berkas_id as string;
   expect((await (await api(mhs.konteks, "GET", `/api/berkas/${idBerkas}`)).json()).status).toBe("berjalan");
 
-  // --- Belum ada pembimbing: Dosen belum berwenang. Kaprodi melihat peringatan di Inbox lalu menunjuk lewat layar
+  // --- Belum ada pembimbing: Dosen belum berwenang. Staf Biro melihat peringatan di Inbox lalu menunjuk lewat layar
   expect((await api(dosen.konteks, "GET", `/api/pelaksanaan/berkas/${idBerkas}/logbook`)).status()).toBe(403);
-  const kp = kaprodi.halaman;
-  await kp.goto("/");
-  await expect(kp.getByText(/berkas berjalan belum punya Dosen Pembimbing/)).toBeVisible();
-  await kp.getByRole("link", { name: "Tunjuk pembimbing" }).click();
-  await expect(kp.getByRole("heading", { name: "Penunjukan Pembimbing", level: 1 })).toBeVisible();
-  await kp.getByRole("checkbox", { name: `Pilih ${NAMA}` }).check();
-  await kp.getByLabel("Dosen Pembimbing", { exact: true }).selectOption({ label: "Dosen Pembimbing Contoh (0 bimbingan aktif)" });
-  await kp.getByRole("button", { name: "Tunjuk pembimbing" }).click();
-  await expect(kp.getByText("Pembimbing ditunjuk").first()).toBeVisible();
-  await expect(kp.getByRole("checkbox", { name: `Pilih ${NAMA}` })).toHaveCount(0);
-  await expect(kp.getByRole("list", { name: "Beban bimbingan dosen" })).toContainText("1 bimbingan aktif");
-  await kp.getByLabel("Tampilkan").selectOption("ada");
-  await expect(kp.getByText("Pembimbing: Dosen Pembimbing Contoh")).toBeVisible();
-  await kp.goto("/");
-  await expect(kp.getByRole("heading", { name: "Selesaikan tugas yang menunggu Anda" })).toBeVisible();
-  await expect(kp.getByText(/berkas berjalan belum punya Dosen Pembimbing/)).toHaveCount(0);
+  const sb = staf.halaman;
+  expect((await api(kaprodi.konteks, "GET", "/api/pembimbing")).status()).toBe(403);
+  await sb.goto("/");
+  await expect(sb.getByText(/berkas berjalan belum punya Dosen Pembimbing/)).toBeVisible();
+  await sb.getByRole("link", { name: "Tunjuk pembimbing" }).click();
+  await expect(sb.getByRole("heading", { name: "Penunjukan Pembimbing", level: 1 })).toBeVisible();
+  await sb.getByRole("checkbox", { name: `Pilih ${NAMA}` }).check();
+  await sb.getByLabel("Dosen Pembimbing", { exact: true }).selectOption({ label: "Dosen Pembimbing Contoh (0 bimbingan aktif)" });
+  await sb.getByRole("button", { name: "Tunjuk pembimbing" }).click();
+  await expect(sb.getByText("Pembimbing ditunjuk").first()).toBeVisible();
+  await expect(sb.getByRole("checkbox", { name: `Pilih ${NAMA}` })).toHaveCount(0);
+  await expect(sb.getByRole("list", { name: "Beban bimbingan dosen" })).toContainText("1 bimbingan aktif");
+  await sb.getByLabel("Tampilkan").selectOption("ada");
+  await expect(sb.getByText("Pembimbing: Dosen Pembimbing Contoh")).toBeVisible();
+  await sb.goto("/");
+  await expect(sb.getByRole("heading", { name: "Selesaikan tugas yang menunggu Anda" })).toBeVisible();
+  await expect(sb.getByText(/berkas berjalan belum punya Dosen Pembimbing/)).toHaveCount(0);
   expect((await api(dosen.konteks, "GET", `/api/pelaksanaan/berkas/${idBerkas}/logbook`)).status()).toBe(200);
 
   // --- Mahasiswa melihat kalender minggu: tiga minggu sejak penempatan, terbaru di atas

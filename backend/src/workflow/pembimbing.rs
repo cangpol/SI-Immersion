@@ -16,7 +16,7 @@ use utoipa::ToSchema;
 use super::StatusBerkas;
 use crate::{
     audit::{self, Entri},
-    auth::{wajib_peran, Cakupan, Pengguna, Peran},
+    auth::{wajib_peran, Pengguna, Peran},
     error::GalatApi,
     konteks::KonteksPermintaan,
 };
@@ -44,17 +44,8 @@ pub fn status_bimbingan_teks() -> Vec<String> {
         .collect()
 }
 
-/// Prodi yang dipimpin pengguna (peran Kaprodi yang berlaku saat ini).
-pub fn prodi_kaprodi(pengguna: &Pengguna) -> Vec<Uuid> {
-    pengguna
-        .peran
-        .iter()
-        .filter_map(|p| match (&p.peran, &p.cakupan) {
-            (Peran::Kaprodi, Cakupan::Prodi(id)) => Some(*id),
-            _ => None,
-        })
-        .collect()
-}
+/// Satu-satunya peran yang menunjuk dan mengganti pembimbing. Perannya tingkat universitas, jadi cakupannya semua prodi.
+pub const PERAN_PENUNJUK: Peran = Peran::StafBiroImmersion;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -108,16 +99,15 @@ struct DosenBaru {
 /// Menjalankan satu aksi pembimbing pada satu atau banyak berkas dalam SATU transaksi: semua berhasil atau tidak ada
 /// yang berubah. Tiap berkas tetap punya baris `riwayat_status` dan `jejak_audit` sendiri.
 ///
-/// Urutan pemeriksaan (dan galatnya): peran Kaprodi (403) → jumlah berkas (422) → berkas ada (404) → semua di prodi
-/// Kaprodi (403) → status dan keberadaan pembimbing (409) → alasan (422) → dosen memenuhi syarat (422) → dosen
-/// berbeda dari yang lama (409).
+/// Urutan pemeriksaan (dan galatnya): peran Staf Biro (403) → jumlah berkas (422) → berkas ada (404) → status dan
+/// keberadaan pembimbing (409) → alasan (422) → dosen memenuhi syarat (422) → dosen berbeda dari yang lama (409).
 pub async fn jalankan(
     db: &PgPool,
     konteks: &KonteksPermintaan,
     pengguna: &Pengguna,
     perintah: Perintah<'_>,
 ) -> Result<Hasil, GalatApi> {
-    wajib_peran(pengguna, &[Peran::Kaprodi])?;
+    wajib_peran(pengguna, &[PERAN_PENUNJUK])?;
     let mut ids = perintah.berkas_ids.to_vec();
     // Urut dan unik: urutan kunci yang tetap mencegah dua permintaan saling mengunci.
     ids.sort_unstable();
@@ -133,15 +123,6 @@ pub async fn jalankan(
     if baris.len() != ids.len() {
         return Err(GalatApi::TidakDitemukan(
             "Ada berkas yang tidak ditemukan. Muat ulang daftar lalu pilih kembali.".into(),
-        ));
-    }
-
-    // Cakupan diperiksa untuk SEMUA berkas lebih dulu, agar status berkas prodi lain tidak terungkap lewat galat.
-    let prodi = prodi_kaprodi(pengguna);
-    if baris.iter().any(|b| !prodi.contains(&b.prodi_id)) {
-        return Err(GalatApi::Dilarang(
-            "Anda hanya dapat menunjuk pembimbing untuk mahasiswa di prodi yang Anda pimpin."
-                .into(),
         ));
     }
 
@@ -216,11 +197,12 @@ pub async fn jalankan(
         // Status tidak berubah: dari dan ke sama. Yang dicatat adalah aksinya.
         sqlx::query!(
             "INSERT INTO riwayat_status (entitas, entitas_id, dari_status, ke_status, aksi, pelaku_id, peran, alasan)
-             VALUES ('berkas_immersion', $1, $2, $2, $3, $4, 'kaprodi', $5)",
+             VALUES ('berkas_immersion', $1, $2, $2, $3, $4, $5::text::peran, $6)",
             b.id,
             b.status.sebagai_str(),
             perintah.aksi.sebagai_str(),
             pengguna.id,
+            PERAN_PENUNJUK.sebagai_str(),
             alasan
         )
         .execute(&mut *tx)
@@ -232,7 +214,7 @@ pub async fn jalankan(
                 aksi: perintah.aksi.sebagai_str(),
                 entitas: "berkas_immersion",
                 entitas_id: Some(b.id),
-                peran: Some(Peran::Kaprodi),
+                peran: Some(PERAN_PENUNJUK),
                 nilai_lama: Some(json!({ "dosen_pembimbing_id": b.dosen_lama_id, "dosen_pembimbing": b.dosen_lama })),
                 nilai_baru: Some(json!({ "dosen_pembimbing_id": perintah.dosen_id, "dosen_pembimbing": dosen.nama })),
                 alasan,

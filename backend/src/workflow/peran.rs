@@ -212,7 +212,7 @@ pub async fn beri(
         .await?;
         if !ada {
             return Err(GalatApi::DataTidakValid(
-                "Pengguna ini belum punya data dosen (NIDN), sehingga tidak akan muncul saat Kaprodi memilih pembimbing. Daftarkan lewat Impor CSV dengan kolom nidn.".into(),
+                "Pengguna ini belum punya data dosen (NIDN), sehingga tidak akan muncul saat Biro Immersion memilih pembimbing. Daftarkan lewat Impor CSV dengan kolom nidn.".into(),
             ));
         }
     }

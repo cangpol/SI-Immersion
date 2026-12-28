@@ -224,7 +224,7 @@ pub struct PeranTercatat {
     /// Diisi bila peran dikelola di tempat lain.
     pub dikelola_di: Option<&'static str>,
     /// Untuk Dosen Pembimbing: mahasiswa prodi ini yang masih dibimbing. Mencabut perannya membuat mereka tanpa
-    /// pembimbing aktif sampai Kaprodi menggantinya.
+    /// pembimbing aktif sampai Staf Biro menggantinya.
     pub bimbingan_terdampak: Option<i64>,
 }
 

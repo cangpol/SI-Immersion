@@ -40,12 +40,12 @@ Ada 16 peran. Akses diberikan menurut peran dan cakupan: seorang Kaprodi hanya m
 | Peran | Diisi oleh | Yang bisa dilakukan | Yang sengaja tidak bisa |
 | --- | --- | --- | --- |
 | Mahasiswa | mahasiswa aktif | mendaftar, memilih skema dan preferensi, menandatangani LA, mengisi logbook dan laporan, melaporkan masalah, mengisi survei dan tracer | mengubah data akademik, melihat berkas mahasiswa lain |
-| Dosen Pembimbing | dosen yang ditunjuk Kaprodi | memvalidasi logbook dan laporan, mencatat bimbingan, memberi nilai komponen akademik, membuka kasus | menyetujui eligibilitas atau penempatan |
-| Kaprodi | ketua program studi | merancang pemetaan SKS dan mata kuliah, memvalidasi eligibilitas akademik, menyetujui kesesuaian CPL di LA, menunjuk pembimbing, menetapkan nilai akhir | menetapkan penempatan, memutus gate |
+| Dosen Pembimbing | dosen yang ditunjuk Staf Biro Layanan Immersion | memvalidasi logbook dan laporan, mencatat bimbingan, memberi nilai komponen akademik, membuka kasus | menyetujui eligibilitas atau penempatan |
+| Kaprodi | ketua program studi | merancang pemetaan SKS dan mata kuliah, memvalidasi eligibilitas akademik, menyetujui kesesuaian CPL di LA, menetapkan nilai akhir | menunjuk pembimbing, menetapkan penempatan, memutus gate |
 | Dekan | dekan fakultas | melihat dashboard fakultas, memberi catatan pada desain program dan paket gate | tidak punya tombol persetujuan (peran Terlibat) |
 | PIC Mitra | admin di organisasi mitra | mengelola profil dan lowongan atau proyek, menerima atau menolak kandidat, menandatangani LA | melihat nilai akademik |
 | Mentor Mitra | pembimbing lapangan | mengonfirmasi logbook, mengisi progress report, memberi penilaian kinerja | melihat data mahasiswa di luar bimbingannya |
-| Staf Biro Layanan Immersion | staf biro | memverifikasi kelengkapan berkas, menjalankan matching, menjadwalkan kunjungan, memantau, menangani intervensi tingkat 1, menyusun rekap | menetapkan nilai, memutus gate |
+| Staf Biro Layanan Immersion | staf biro | memverifikasi kelengkapan berkas, menjalankan matching, menunjuk dan mengganti Dosen Pembimbing, menjadwalkan kunjungan, memantau, menangani intervensi tingkat 1, menyusun rekap | menetapkan nilai, memutus gate |
 | Kepala Biro Layanan Immersion | kepala biro | menetapkan penempatan, mengajukan paket gate, menutup kasus, mengelola Aturan Skema bersama Prodi | mengubah nilai yang sudah ditetapkan Kaprodi |
 | Biro Kerja Sama | staf biro | onboarding mitra, mengelola MoU/PKS dan masa berlakunya | menetapkan penempatan |
 | Wakil Rektor Akademik | WR Akademik | meninjau dan merekomendasikan keputusan gate, mengesahkan desain akademik program | mengubah data berkas |
@@ -237,6 +237,7 @@ Setiap baris punya tepat satu **A**, dan hanya pemegang A yang melihat tombol ke
 | 4. KRS paket Immersion | I | C |  |  |  |  | A |  |  | I |  |
 | 4. Tagihan dan status biaya | I |  |  |  |  |  |  | A |  | R |  |
 | Gate Placement | R | C |  |  | R | A | I | I |  | I | C |
+| 5. Penunjukan dan penggantian Dosen Pembimbing | A |  |  |  |  |  |  |  |  | I |  |
 | 5. Logbook dan laporan | I | A | R |  |  |  |  |  |  | R |  |
 | 5. Pendampingan mahasiswa | A | R | R |  |  |  |  |  | C |  |  |
 | 6. Kunjungan dan monitoring | A | R | C |  |  |  |  |  |  | I | I |
