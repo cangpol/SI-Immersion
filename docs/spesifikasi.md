@@ -88,9 +88,10 @@ Mahasiswa absen masuk dan pulang dengan **foto yang diambil langsung dari kamera
 | --- | --- |
 | Titik absen | PIC Mitra menandai satu atau lebih titik di peta (koordinat + radius, usulan awal 100 m) saat membuat lowongan. Staf Biro Immersion memverifikasi sebelum lowongan dipublikasikan. Skema dengan lokasi berpindah (misalnya Research & Outreach di beberapa desa) boleh punya beberapa titik. |
 | Jadwal | hari dan jam kerja mengikuti Learning Agreement; tombol absen hanya aktif di rentang jam itu |
-| Absen masuk dan pulang | mahasiswa menekan Absen, kamera depan terbuka, foto diambil, lalu aplikasi mengirim foto + koordinat + akurasi + waktu server. Jam di HP tidak dipakai. |
-| Hasil otomatis | **Sesuai titik** bila di dalam radius dan akurasi GPS cukup; **Di luar titik** bila di luar radius atau GPS lemah. Absen tetap tercatat, tidak ditolak, supaya mahasiswa tidak mencari jalan lain. |
-| Verifikasi | absen Di luar titik masuk Inbox Mentor Mitra untuk dikonfirmasi atau ditolak dengan alasan, tenggat 3 hari kerja. Absen Sesuai titik tidak perlu dikonfirmasi satu per satu. |
+| Absen masuk dan pulang | mahasiswa menekan Absen, kamera depan terbuka, foto diambil, lalu aplikasi mengirim foto + koordinat + akurasi + kode dari layar tempat magang. Jam dicatat server; jam di HP tidak dipakai. |
+| Kode di tempat magang | Mentor atau PIC Mitra menampilkan QR dan kode enam karakter yang berganti tiap 30 detik di layar atau HP. Mahasiswa memindai QR dengan kamera HP atau mengetik kodenya. Kode berlaku sekitar dua menit; kode salah atau lewat ditolak dan bisa dicoba lagi. Staf Biro Immersion dapat membebaskan lowongan yang tempatnya berpindah atau tidak punya layar, dengan alasan. Pada hari Izin Lokasi Lain kode tidak diminta. |
+| Hasil otomatis | **Sesuai titik** bila di dalam radius dan akurasi GPS cukup; **Di luar titik** bila di luar radius atau GPS lemah. Sesuai titik tetapi tanpa kode ikut menunggu Mentor. Dari absen yang lolos, server memilih sebagian secara acak (bawaan 10 persen) agar Mentor mengecek fotonya. Absen tetap tercatat, tidak ditolak, supaya mahasiswa tidak mencari jalan lain. |
+| Verifikasi | absen Di luar titik, tanpa kode, atau terpilih acak masuk antrean Mentor Mitra untuk dikonfirmasi atau ditolak dengan alasan, tenggat 3 hari kerja. Absen lain tidak perlu dikonfirmasi satu per satu. Absen yang menunggu belum dihitung hadir. |
 | Kerja di luar lokasi | kunjungan klien, kerja jarak jauh, atau tugas lapangan diajukan mahasiswa sebagai **Izin Lokasi Lain** sebelum hari itu, diputuskan Mentor Mitra. Absen hari itu lalu dibandingkan dengan lokasi di izin. |
 | Sakit atau izin | diajukan lewat tombol Izin dengan bukti, diputuskan Mentor Mitra. Tidak ada absen susulan lewat jalur lain. |
 | Tampilan | mahasiswa melihat kalender kehadiran; mentor dan dosen pembimbing melihat peta titik absen dan foto per hari; Biro melihat persentase kehadiran per program |
@@ -98,7 +99,7 @@ Mahasiswa absen masuk dan pulang dengan **foto yang diambil langsung dari kamera
 
 **Data baru:** entitas *Titik Absen* (lowongan, nama, koordinat, radius) dan *Presensi* (berkas, tanggal, jenis masuk/pulang, foto, koordinat, akurasi, waktu server, hasil, konfirmasi mentor, alasan). Sumber kebenarannya M6, dan kolomnya tidak bisa diubah setelah terkirim.
 
-**Batas yang perlu disadari:** GPS di dalam gedung bisa meleset puluhan meter, dan aplikasi lokasi palsu di HP tidak selalu terdeteksi dari aplikasi web. Karena itu foto wajah + waktu server + konfirmasi mentor dipakai bersama, bukan lokasi saja. Bila nanti dibangun aplikasi Android, deteksi lokasi palsu bisa diperketat.
+**Batas yang perlu disadari:** GPS di dalam gedung bisa meleset puluhan meter, dan aplikasi lokasi palsu di HP tidak selalu terdeteksi dari aplikasi web. Kode di layar juga masih bisa difoto lalu diteruskan orang lain dalam dua menit. Karena itu kode + foto wajah + waktu server + pemeriksaan mentor dipakai bersama, bukan lokasi saja. Bila nanti dibangun aplikasi Android, deteksi lokasi palsu bisa diperketat.
 
 **Privasi (UU 27/2022 tentang Pelindungan Data Pribadi):** lokasi hanya diambil saat tombol absen ditekan, tidak dilacak terus-menerus. Mahasiswa memberi persetujuan saat menandatangani LA. Foto presensi hanya bisa dilihat mentor, dosen pembimbing, dan Biro Immersion, dan dihapus otomatis setelah masa simpan yang ditetapkan (usulan: 1 tahun setelah rekognisi).
 

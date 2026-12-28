@@ -57,6 +57,8 @@ export default defineConfig({
         COOKIE_SECURE: "false",
         AUTH_RATE_LIMIT_PER_MENIT: "1000",
         RATE_LIMIT_PER_MENIT: "10000",
+        // Acak dimatikan agar hasil spek 08 pasti; aturannya diuji di backend/tests/pelaksanaan.rs.
+        PRESENSI_CEK_ACAK_PERSEN: "0",
         S3_ENDPOINT: env.S3_ENDPOINT ?? "http://127.0.0.1:9000",
         S3_ACCESS_KEY: env.S3_ACCESS_KEY ?? "",
         S3_SECRET_KEY: env.S3_SECRET_KEY ?? "",

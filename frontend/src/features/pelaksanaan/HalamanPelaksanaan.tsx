@@ -1,5 +1,5 @@
 import * as Tabs from "@radix-ui/react-tabs";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, QrCode } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSaya } from "../../api/kueri";
 import { usePendaftaranSaya } from "../../api/pendaftaran";
@@ -101,6 +101,12 @@ export function HalamanPelaksanaan({ tabAwal = "logbook" }: { tabAwal?: TabPelak
   if (!pemeriksa && !pemantau) return <HalamanModul kode="pelaksanaan" />;
   return (
     <div className="flex flex-col gap-6">
+      {punyaPeran(saya.data, "mentor_mitra", "pic_mitra") && (
+        <Link to="/modul/presensi/kode" className={kelasButton("outline", "w-full sm:w-auto sm:self-start")}>
+          <QrCode className="size-4" aria-hidden="true" />
+          Tampilkan kode absen
+        </Link>
+      )}
       {pemeriksa && <HalamanPemeriksa />}
       {pemantau && <Pemantauan judul={!pemeriksa} />}
     </div>

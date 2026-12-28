@@ -63,7 +63,7 @@ pub struct TugasPemeriksa {
     pub berkas_id: Uuid,
     pub mahasiswa: String,
     pub nim: String,
-    /// "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik", atau jenis izin.
+    /// "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik" (atau "tanpa kode", ": cek foto acak"), atau jenis izin.
     pub judul: String,
     /// Nomor slot laporan; kosong untuk logbook.
     pub nomor: Option<i32>,
@@ -145,7 +145,8 @@ pub async fn antrean(
                WHERE ($2 AND r.status = 'diunggah' AND pe.mentor_id = $1)
                   OR ($3 AND r.status = 'diperiksa_mentor' AND d.pengguna_id = $1)
                UNION ALL
-               SELECT 'presensi'::text, p.id, p.berkas_id, ('Absen ' || p.jenis::text || ' di luar titik')::text,
+               SELECT 'presensi'::text, p.id, p.berkas_id, ('Absen ' || p.jenis::text || CASE WHEN p.hasil = 'di_luar_titik' THEN ' di luar titik'
+                           WHEN p.kode_sah IS FALSE THEN ' tanpa kode' ELSE ': cek foto acak' END)::text,
                       NULL::int, p.tanggal, NULL::date, m.nama, m.nim, true, p.waktu, false
                FROM presensi p
                JOIN berkas_immersion b ON b.id = p.berkas_id

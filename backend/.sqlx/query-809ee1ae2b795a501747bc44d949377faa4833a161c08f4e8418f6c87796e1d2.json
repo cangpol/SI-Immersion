@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m,\n                               titik_id, izin_id, jarak_m, hasil, konfirmasi, kode_sah, dicek_acak)\n         VALUES ($1, $2, $3, $4::text::jenis_presensi, $5, $6::float8::numeric, $7::float8::numeric, $8::float8::numeric,\n                 $9, $10, $11::float8::numeric, $12::text::hasil_presensi, $13::text::konfirmasi_presensi, $14, $15)\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Text",
+        "Text",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Uuid",
+        "Uuid",
+        "Float8",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "809ee1ae2b795a501747bc44d949377faa4833a161c08f4e8418f6c87796e1d2"
+}

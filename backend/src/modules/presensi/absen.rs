@@ -13,6 +13,7 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{types::Uuid, PgConnection};
@@ -22,6 +23,7 @@ use utoipa::{IntoParams, ToSchema};
 use super::{
     geo::{self, HasilPresensi, Sebab, TitikBanding},
     jadwal::{self, SlotJadwal},
+    kode,
 };
 use crate::{
     app::Status,
@@ -100,7 +102,7 @@ pub struct PresensiDto {
     /// Jarak ke titik terdekat (meter), kosong bila tidak ada pembanding.
     pub jarak_m: Option<f64>,
     pub akurasi_m: f64,
-    /// Mengapa dinilai "Di luar titik"; kosong bila sesuai titik.
+    /// Mengapa perlu diperiksa Mentor; kosong bila tidak perlu.
     pub sebab: Option<Sebab>,
     /// Pembandingnya lokasi dari Izin Lokasi Lain yang disetujui, bukan titik absen.
     pub memakai_izin_lokasi: bool,
@@ -136,6 +138,8 @@ pub struct HariIni {
     pub sudah_pulang: bool,
     pub bisa_masuk: bool,
     pub bisa_pulang: bool,
+    /// Kode di layar tempat magang diminta. Tanpa kode absen tetap tercatat, tetapi menunggu Mentor.
+    pub perlu_kode: bool,
     /// Penjelasan mengapa belum bisa absen (cara memperbaikinya), bila ada.
     pub alasan: Option<String>,
 }
@@ -174,6 +178,8 @@ pub struct ParameterAbsen {
     pub longitude: f64,
     /// Akurasi GPS (meter) dari geolocation perangkat.
     pub akurasi_m: f64,
+    /// Kode yang sedang tampil di layar tempat magang. Kosong bila tidak ada; kode yang salah atau lewat ditolak 422.
+    pub kode: Option<String>,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -196,6 +202,8 @@ pub(super) struct Konteks {
     pub(super) berkas_berjalan: bool,
     pub(super) penempatan_id: Option<Uuid>,
     lowongan_id: Option<Uuid>,
+    wajib_kode: bool,
+    rahasia_absen: Vec<u8>,
     waktu: DateTime<Utc>,
     /// Tanggal hari ini menurut server (WIB).
     pub(super) tanggal: NaiveDate,
@@ -206,6 +214,13 @@ pub(super) struct Konteks {
     izin: Option<Izin>,
     sudah_masuk: bool,
     sudah_pulang: bool,
+}
+
+/// Lokasi lebih dulu, karena paling perlu dijelaskan; lalu kode; lalu pemeriksaan acak.
+fn sebab(lokasi: Option<Sebab>, kode_sah: Option<bool>, dicek_acak: bool) -> Option<Sebab> {
+    lokasi
+        .or((kode_sah == Some(false)).then_some(Sebab::TanpaKode))
+        .or(dicek_acak.then_some(Sebab::CekAcak))
 }
 
 fn jam(menit: u32) -> String {
@@ -228,6 +243,8 @@ pub(super) async fn muat_konteks(
         berkas_berjalan: matches!(b.status.as_str(), "berjalan" | "intervensi"),
         penempatan_id: None,
         lowongan_id: None,
+        wajib_kode: false,
+        rahasia_absen: Vec::new(),
         waktu: b.waktu,
         tanggal,
         hari,
@@ -239,7 +256,9 @@ pub(super) async fn muat_konteks(
         sudah_pulang: false,
     };
     let Some(p) = sqlx::query!(
-        "SELECT id, lowongan_id FROM penempatan WHERE berkas_id = $1 AND status = 'aktif'",
+        "SELECT pe.id, pe.lowongan_id, l.wajib_kode_absen, m.rahasia_absen
+         FROM penempatan pe JOIN lowongan l ON l.id = pe.lowongan_id JOIN mitra m ON m.id = l.mitra_id
+         WHERE pe.berkas_id = $1 AND pe.status = 'aktif'",
         berkas_id
     )
     .fetch_optional(&mut *db)
@@ -249,6 +268,8 @@ pub(super) async fn muat_konteks(
     };
     k.penempatan_id = Some(p.id);
     k.lowongan_id = Some(p.lowongan_id);
+    k.wajib_kode = p.wajib_kode_absen;
+    k.rahasia_absen = p.rahasia_absen;
 
     if let Some(la) = sqlx::query!(
         r#"SELECT la.jadwal_kerja AS "jadwal_kerja?",
@@ -302,6 +323,19 @@ pub(super) async fn muat_konteks(
 }
 
 impl Konteks {
+    /// Lokasi dari Izin Lokasi Lain yang disetujui untuk hari ini.
+    fn izin_lokasi(&self) -> Option<(Uuid, TitikBanding)> {
+        self.izin
+            .as_ref()
+            .filter(|i| i.jenis == "lokasi_lain" && i.status == "disetujui")
+            .and_then(|i| i.lokasi.clone().map(|l| (i.id, l)))
+    }
+
+    /// Di lokasi izin tidak ada layar mitra, jadi kode hanya diminta di tempat magang.
+    fn perlu_kode(&self) -> bool {
+        self.wajib_kode && self.izin_lokasi().is_none()
+    }
+
     fn dalam_jam_kerja(&self) -> bool {
         self.jadwal
             .as_deref()
@@ -367,8 +401,8 @@ impl Konteks {
 // ---------------------------------------------------------------- absen
 
 /// Mahasiswa pemilik berkas absen masuk atau pulang dengan foto dari kamera, koordinat, dan akurasi. Tanggal dan jam
-/// dicatat dari jam server; apa pun yang dikirim klien soal waktu diabaikan. Di luar titik tetap tercatat dan menunggu
-/// konfirmasi Mentor.
+/// dicatat dari jam server; apa pun yang dikirim klien soal waktu diabaikan. Di luar titik, tanpa kode dari layar tempat
+/// magang, atau terpilih acak: tetap tercatat dan menunggu konfirmasi Mentor.
 #[utoipa::path(post, path = "/api/presensi/berkas/{id}/absen", operation_id = "presensi_absen",
     params(("id" = Uuid, Path, description = "ID berkas"), ParameterAbsen),
     request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "Foto JPEG atau PNG dari kamera"),
@@ -379,7 +413,7 @@ impl Konteks {
     (status = 404, body = BodyGalat, description = "Berkas tidak ada"),
     (status = 409, body = BodyGalat, description = "Di luar jam kerja, LA belum berlaku, sudah absen, atau ada izin hari ini"),
     (status = 413, body = BodyGalat, description = "Lebih dari 5 MB"),
-    (status = 422, body = BodyGalat, description = "Foto atau koordinat tidak valid"),
+    (status = 422, body = BodyGalat, description = "Foto, koordinat, atau kode absen tidak valid"),
     (status = 503, body = BodyGalat, description = "Penyimpanan berkas belum tersedia"),
 ))]
 pub async fn absen(
@@ -436,11 +470,7 @@ pub async fn absen(
 
     // Pembanding: lokasi dari Izin Lokasi Lain yang disetujui hari ini, selain itu titik absen yang sudah
     // diverifikasi Staf Biro.
-    let izin_lokasi = k
-        .izin
-        .as_ref()
-        .filter(|i| i.jenis == "lokasi_lain" && i.status == "disetujui")
-        .and_then(|i| i.lokasi.clone().map(|l| (i.id, l)));
+    let izin_lokasi = k.izin_lokasi();
     let pembanding: Vec<TitikBanding> = match &izin_lokasi {
         Some((_, lokasi)) => vec![lokasi.clone()],
         None => sqlx::query!(
@@ -460,7 +490,20 @@ pub async fn absen(
         .collect(),
     };
     let nilai = geo::nilai(&pembanding, q.latitude, q.longitude, q.akurasi_m);
-    let konfirmasi = if nilai.hasil == HasilPresensi::SesuaiTitik {
+    let kode_sah = match q.kode.as_deref().map(str::trim).filter(|x| !x.is_empty()) {
+        _ if !k.perlu_kode() => None,
+        None => Some(false),
+        Some(x) if kode::cocok(&k.rahasia_absen, k.waktu, x) => Some(true),
+        Some(_) => {
+            return Err(GalatApi::DataTidakValid(
+                "Kode absen salah atau sudah berganti. Lihat lagi layar di tempat magang, masukkan kode yang baru, lalu kirim ulang.".into(),
+            ))
+        }
+    };
+    let lolos = nilai.hasil == HasilPresensi::SesuaiTitik && kode_sah != Some(false);
+    let dicek_acak =
+        lolos && rand::rng().random_range(0..100) < status.konfig.presensi_cek_acak_persen;
+    let konfirmasi = if lolos && !dicek_acak {
         "tidak_perlu"
     } else {
         "menunggu"
@@ -473,9 +516,9 @@ pub async fn absen(
     let kunci = format!("presensi/{berkas_id}/{}.{ekstensi}", Uuid::new_v4());
     let id = sqlx::query_scalar!(
         "INSERT INTO presensi (berkas_id, penempatan_id, tanggal, jenis, kunci_foto, latitude, longitude, akurasi_m,
-                               titik_id, izin_id, jarak_m, hasil, konfirmasi)
+                               titik_id, izin_id, jarak_m, hasil, konfirmasi, kode_sah, dicek_acak)
          VALUES ($1, $2, $3, $4::text::jenis_presensi, $5, $6::float8::numeric, $7::float8::numeric, $8::float8::numeric,
-                 $9, $10, $11::float8::numeric, $12::text::hasil_presensi, $13::text::konfirmasi_presensi)
+                 $9, $10, $11::float8::numeric, $12::text::hasil_presensi, $13::text::konfirmasi_presensi, $14, $15)
          RETURNING id",
         berkas_id,
         penempatan_id,
@@ -489,7 +532,9 @@ pub async fn absen(
         izin_id,
         nilai.jarak_m,
         nilai.hasil.sebagai_str(),
-        konfirmasi
+        konfirmasi,
+        kode_sah,
+        dicek_acak
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -523,6 +568,8 @@ pub async fn absen(
                 "hasil": nilai.hasil.sebagai_str(),
                 "jarak_m": nilai.jarak_m.map(f64::round),
                 "memakai_izin_lokasi": izin_id.is_some(),
+                "kode_sah": kode_sah,
+                "dicek_acak": dicek_acak,
             })),
             alasan: None,
         },
@@ -552,7 +599,7 @@ pub async fn absen(
             konfirmasi: konfirmasi.into(),
             jarak_m: nilai.jarak_m.map(|j| (j * 10.0).round() / 10.0),
             akurasi_m: q.akurasi_m,
-            sebab: nilai.sebab,
+            sebab: sebab(nilai.sebab, kode_sah, dicek_acak),
             memakai_izin_lokasi: izin_id.is_some(),
             foto_tersedia: true,
             alasan: None,
@@ -620,7 +667,7 @@ pub async fn daftar(
                   p.hasil::text AS "hasil!", p.konfirmasi::text AS "konfirmasi!",
                   p.jarak_m::float8 AS "jarak_m?", p.akurasi_m::float8 AS "akurasi_m!",
                   COALESCE(t.radius_m, i.radius_m) AS "radius?", p.izin_id IS NOT NULL AS "izin!",
-                  p.foto_dihapus_pada IS NULL AS "foto!", p.alasan
+                  p.foto_dihapus_pada IS NULL AS "foto!", p.alasan, p.kode_sah, p.dicek_acak
            FROM presensi p
            LEFT JOIN titik_absen t ON t.id = p.titik_id
            LEFT JOIN izin_presensi i ON i.id = p.izin_id
@@ -634,11 +681,15 @@ pub async fn daftar(
     .await?
     .into_iter()
     .map(|p| PresensiDto {
-        sebab: if p.hasil == "sesuai_titik" {
-            None
-        } else {
-            geo::sebab_dari(p.jarak_m, p.radius, p.akurasi_m)
-        },
+        sebab: sebab(
+            if p.hasil == "sesuai_titik" {
+                None
+            } else {
+                geo::sebab_dari(p.jarak_m, p.radius, p.akurasi_m)
+            },
+            p.kode_sah,
+            p.dicek_acak,
+        ),
         id: p.id,
         tanggal: p.tanggal,
         jenis: p.jenis,
@@ -716,6 +767,7 @@ pub async fn daftar(
             sudah_pulang: k.sudah_pulang,
             bisa_masuk: masuk.is_ok(),
             bisa_pulang: pulang.is_ok(),
+            perlu_kode: k.perlu_kode(),
             alasan,
         })
     } else {

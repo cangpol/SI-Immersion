@@ -67,7 +67,7 @@ export function KalenderKehadiran({ data, onGeser, aksiPresensi, aksiIzin }: Pro
                         </span>
                         <LencanaPresensi p={x} />
                       </div>
-                      {x.hasil === "di_luar_titik" && penjelasanSebab(x) && <p className="text-sm text-text-muted">{penjelasanSebab(x)}</p>}
+                      {penjelasanSebab(x) && <p className="text-sm text-text-muted">{penjelasanSebab(x)}</p>}
                       {x.konfirmasi === "ditolak" && x.alasan && <p className="text-sm text-danger">Alasan Mentor: {x.alasan}</p>}
                       {aksiPresensi?.(x)}
                     </div>

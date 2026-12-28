@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT p.id, to_char(p.tanggal, 'YYYY-MM-DD') AS \"tanggal!\", p.jenis::text AS \"jenis!\",\n                  to_char(p.waktu AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') AS \"jam!\",\n                  p.hasil::text AS \"hasil!\", p.konfirmasi::text AS \"konfirmasi!\",\n                  p.jarak_m::float8 AS \"jarak_m?\", p.akurasi_m::float8 AS \"akurasi_m!\",\n                  COALESCE(t.radius_m, i.radius_m) AS \"radius?\", p.izin_id IS NOT NULL AS \"izin!\",\n                  p.foto_dihapus_pada IS NULL AS \"foto!\", p.alasan\n           FROM presensi p\n           LEFT JOIN titik_absen t ON t.id = p.titik_id\n           LEFT JOIN izin_presensi i ON i.id = p.izin_id\n           WHERE p.berkas_id = $1 AND p.tanggal >= $2 AND p.tanggal < $3\n           ORDER BY p.tanggal, p.waktu",
+  "query": "SELECT p.id, to_char(p.tanggal, 'YYYY-MM-DD') AS \"tanggal!\", p.jenis::text AS \"jenis!\",\n                  to_char(p.waktu AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') AS \"jam!\",\n                  p.hasil::text AS \"hasil!\", p.konfirmasi::text AS \"konfirmasi!\",\n                  p.jarak_m::float8 AS \"jarak_m?\", p.akurasi_m::float8 AS \"akurasi_m!\",\n                  COALESCE(t.radius_m, i.radius_m) AS \"radius?\", p.izin_id IS NOT NULL AS \"izin!\",\n                  p.foto_dihapus_pada IS NULL AS \"foto!\", p.alasan, p.kode_sah, p.dicek_acak\n           FROM presensi p\n           LEFT JOIN titik_absen t ON t.id = p.titik_id\n           LEFT JOIN izin_presensi i ON i.id = p.izin_id\n           WHERE p.berkas_id = $1 AND p.tanggal >= $2 AND p.tanggal < $3\n           ORDER BY p.tanggal, p.waktu",
   "describe": {
     "columns": [
       {
@@ -62,6 +62,16 @@
         "ordinal": 11,
         "name": "alasan",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "kode_sah",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 13,
+        "name": "dicek_acak",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -83,8 +93,10 @@
       null,
       null,
       null,
-      true
+      true,
+      true,
+      false
     ]
   },
-  "hash": "e129936d23948e1597bb4e3adc44a7defa788d8d249fab225161bb64c68bc225"
+  "hash": "fe3d93b92ae625d20ad8e8ff091bcb52654c907a643cec714fa6c03b7baab021"
 }

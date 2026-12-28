@@ -67,6 +67,10 @@ pub fn rute() -> Router<Status> {
             "/api/lowongan/{id}",
             get(lowongan::lihat).put(lowongan::ubah),
         )
+        .route(
+            "/api/lowongan/{id}/kode-absen",
+            put(lowongan::atur_kode_absen),
+        )
         .route("/api/lowongan/{id}/aksi", post(lowongan::jalankan_aksi))
         .route("/api/lowongan/{id}/titik", post(lowongan::tambah_titik))
         .route(

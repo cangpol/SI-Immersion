@@ -88,6 +88,10 @@ pub struct DetailLowongan {
     pub jadwal_kerja: Option<Vec<SlotJadwal>>,
     /// Rupiah per bulan; kosong bila belum diumumkan.
     pub uang_saku: Option<i64>,
+    /// Absen di tempat ini memakai kode yang berganti di layar; tanpa kode menunggu Mentor.
+    pub wajib_kode_absen: bool,
+    /// Boleh mengubah kewajiban kode absen (Staf Biro Immersion).
+    pub boleh_atur_kode_absen: bool,
     pub status: String,
     pub status_label: String,
     /// Alasan pengembalian terakhir dari Staf Biro (hanya bila lowongan dikembalikan ke Draf).
@@ -238,7 +242,7 @@ async fn muat_detail(
 ) -> Result<DetailLowongan, GalatApi> {
     let l = sqlx::query!(
         r#"SELECT l.id, l.mitra_id, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode,
-                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.uang_saku::int8 AS "uang_saku?", l.jadwal_kerja AS "jadwal_kerja?", l.status::text AS "status!",
+                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.uang_saku::int8 AS "uang_saku?", l.wajib_kode_absen, l.jadwal_kerja AS "jadwal_kerja?", l.status::text AS "status!",
                   l.mentor_id, men.nama AS "mentor?", mentor_aktif(l.mentor_id, l.mitra_id) AS "mentor_aktif!"
            FROM lowongan l
            LEFT JOIN pengguna men ON men.id = l.mentor_id
@@ -334,6 +338,8 @@ async fn muat_detail(
         lokasi: l.lokasi,
         jadwal_kerja: l.jadwal_kerja.as_ref().and_then(jadwal::dari_json),
         uang_saku: l.uang_saku,
+        wajib_kode_absen: l.wajib_kode_absen,
+        boleh_atur_kode_absen: pengguna.punya_peran(Peran::StafBiroImmersion),
         status_label: label_status(&l.status),
         status: l.status,
         alasan_pengembalian,
@@ -890,6 +896,78 @@ pub async fn verifikasi_titik(
     .await?;
     tx.commit().await?;
     Ok(Json(muat_detail(&status.db, &pengguna, lowongan_id).await?))
+}
+
+// ---------------------------------------------------------------- kode absen
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BodyKodeAbsen {
+    pub wajib: bool,
+    /// Wajib diisi, misalnya "Lokasi berpindah antar desa, tidak ada layar".
+    pub alasan: String,
+}
+
+/// Staf Biro Immersion mewajibkan atau membebaskan kode absen untuk satu lowongan, status apa pun. Berlaku untuk absen
+/// berikutnya; absen yang sudah tercatat tidak berubah.
+#[utoipa::path(put, path = "/api/lowongan/{id}/kode-absen", operation_id = "atur_kode_absen", params(("id" = Uuid, Path)),
+    request_body = BodyKodeAbsen, responses(
+    (status = 200, body = DetailLowongan),
+    (status = 403, body = crate::error::BodyGalat),
+    (status = 404, body = crate::error::BodyGalat),
+    (status = 409, body = crate::error::BodyGalat, description = "Pengaturannya sudah seperti itu"),
+    (status = 422, body = crate::error::BodyGalat, description = "Alasan belum diisi"),
+))]
+pub async fn atur_kode_absen(
+    State(status): State<Status>,
+    pengguna: Pengguna,
+    konteks: KonteksPermintaan,
+    Path(id): Path<Uuid>,
+    JsonAman(b): JsonAman<BodyKodeAbsen>,
+) -> Result<Json<DetailLowongan>, GalatApi> {
+    wajib_peran(&pengguna, &PERAN_STAF)?;
+    let alasan = b.alasan.trim();
+    if alasan.is_empty() || alasan.chars().count() > 500 {
+        return Err(GalatApi::DataTidakValid(
+            "Isi alasan (maksimal 500 karakter) mengapa kode absen diwajibkan atau dibebaskan di tempat ini.".into(),
+        ));
+    }
+    let mut tx = status.db.begin().await?;
+    let lama = sqlx::query_scalar!(
+        "SELECT wajib_kode_absen FROM lowongan WHERE id = $1 FOR UPDATE",
+        id
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| GalatApi::TidakDitemukan("Lowongan tidak ditemukan.".into()))?;
+    if lama == b.wajib {
+        return Err(GalatApi::UrutanTidakSah(
+            "Pengaturan kode absen sudah seperti itu. Muat ulang halaman untuk melihat yang terbaru.".into(),
+        ));
+    }
+    sqlx::query!(
+        "UPDATE lowongan SET wajib_kode_absen = $2 WHERE id = $1",
+        id,
+        b.wajib
+    )
+    .execute(&mut *tx)
+    .await?;
+    audit::catat(
+        &mut tx,
+        &konteks,
+        Entri {
+            aksi: "atur_kode_absen",
+            entitas: "lowongan",
+            entitas_id: Some(id),
+            peran: peran_pemakai(&pengguna, &PERAN_STAF),
+            nilai_lama: Some(json!({ "wajib_kode_absen": lama })),
+            nilai_baru: Some(json!({ "wajib_kode_absen": b.wajib })),
+            alasan: Some(alasan),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(muat_detail(&status.db, &pengguna, id).await?))
 }
 
 // ---------------------------------------------------------------- aksi status

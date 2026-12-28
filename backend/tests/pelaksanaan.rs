@@ -5,7 +5,10 @@ mod common;
 
 use axum::{body::Body, http::Request};
 use common::{kirim, panggil, pengguna_dengan_sesi, status, Sesi};
-use immersion_backend::{app::bangun_router, integrations::penyimpanan::Penyimpanan};
+use immersion_backend::{
+    app::bangun_router, integrations::penyimpanan::Penyimpanan,
+    modules::presensi::kode::kode_sekarang,
+};
 use serde_json::{json, Value};
 use sqlx::{types::Uuid, PgPool};
 
@@ -2358,6 +2361,18 @@ async fn dunia_absen(pool: PgPool) -> Dunia {
     d
 }
 
+/// Kode di layar mitra penempatan berkas uji pada `waktu` (ekspresi SQL).
+async fn kode_layar(pool: &PgPool, waktu: &str) -> String {
+    let (rahasia, waktu): (Vec<u8>, chrono::DateTime<chrono::Utc>) = sqlx::query_as(&format!(
+        "SELECT m.rahasia_absen, {waktu} FROM penempatan pe JOIN lowongan l ON l.id = pe.lowongan_id
+         JOIN mitra m ON m.id = l.mitra_id LIMIT 1"
+    ))
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    kode_sekarang(&rahasia, waktu)
+}
+
 async fn absen_mentah(
     d: &Dunia,
     sesi: &Sesi,
@@ -2385,10 +2400,12 @@ async fn absen(
     lon: f64,
     akurasi: f64,
 ) -> common::Respons {
+    // Mahasiswa di tempat magang memasukkan kode yang sedang tampil di layar mitra.
+    let kode = kode_layar(&d.pool, "now()").await;
     absen_mentah(
         d,
         sesi,
-        &format!("jenis={jenis}&latitude={lat}&longitude={lon}&akurasi_m={akurasi}"),
+        &format!("jenis={jenis}&latitude={lat}&longitude={lon}&akurasi_m={akurasi}&kode={kode}"),
         &[],
         JPEG,
     )
@@ -4198,4 +4215,159 @@ async fn dosen_yang_perannya_di_prodi_mahasiswa_dicabut_kehilangan_akses_walau_m
     assert_eq!(jumlah("/api/laporan/bimbingan", "mahasiswa").await, 0);
     assert_eq!(jumlah("/api/asesmen/berkas", "").await, 0);
     assert_eq!(status_db(&d, &logbook).await, "dikonfirmasi_mentor");
+}
+
+// ---------------------------------------------------------------- kode di layar tempat magang dan pemeriksaan acak
+
+fn query_absen(jenis: &str, kode: &str) -> String {
+    format!("jenis={jenis}&latitude={LAT}&longitude={LON}&akurasi_m=10{kode}")
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn absen_tanpa_kode_menunggu_mentor_dan_kode_salah_atau_lewat_ditolak(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    assert_eq!(
+        kalender(&d, &d.mhs, "").await.json()["hari_ini"]["perlu_kode"],
+        true
+    );
+    // Salah dan kedaluwarsa ditolak tanpa tercatat, sehingga mahasiswa bisa mencoba lagi dengan kode baru.
+    let lama = kode_layar(&d.pool, "now() - interval '5 minutes'").await;
+    for kode in ["AAAAAA", lama.as_str()] {
+        let q = query_absen("masuk", &format!("&kode={kode}"));
+        let r = absen_mentah(&d, &d.mhs, &q, &[], JPEG).await;
+        assert_eq!(r.status, 422, "{kode}");
+        assert!(r.json()["pesan"]
+            .as_str()
+            .unwrap()
+            .contains("kode yang baru"));
+    }
+    assert_eq!(jumlah_presensi(&d).await, 0);
+
+    // Lokasi "benar" saja (bisa dari aplikasi lokasi palsu) tidak lagi lolos otomatis.
+    let r = absen_mentah(&d, &d.mhs, &query_absen("masuk", ""), &[], JPEG).await;
+    assert_eq!(r.status, 201);
+    let j = r.json();
+    assert_eq!(
+        (&j["hasil"], &j["konfirmasi"], &j["sebab"]),
+        (
+            &json!("sesuai_titik"),
+            &json!("menunggu"),
+            &json!("tanpa_kode")
+        )
+    );
+    let antrean = panggil(&d.pool, "GET", "/api/pelaksanaan/antrean", &d.mentor, None)
+        .await
+        .json();
+    assert_eq!(antrean["tugas"][0]["judul"], "Absen masuk tanpa kode");
+    let url = format!("/api/presensi/{}/aksi", j["id"].as_str().unwrap());
+    let r = panggil(
+        &d.pool,
+        "POST",
+        &url,
+        &d.mentor,
+        Some(json!({ "aksi": "konfirmasi" })),
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    let k = kalender(&d, &d.mhs, "").await.json();
+    assert_eq!(k["presensi"][0]["konfirmasi"], "dikonfirmasi");
+
+    // Dengan kode dari layar (huruf kecil dan tanda hubung boleh): lolos otomatis.
+    let kode = kode_layar(&d.pool, "now()").await.to_lowercase();
+    let q = query_absen("pulang", &format!("&kode={}-{}", &kode[..3], &kode[3..]));
+    let r = absen_mentah(&d, &d.mhs, &q, &[], JPEG).await;
+    assert_eq!(r.json()["konfirmasi"], "tidak_perlu", "{:?}", r.json());
+
+    // Tanda kode tidak dapat diubah setelah terkirim.
+    assert!(
+        sqlx::query("UPDATE presensi SET kode_sah = true WHERE jenis = 'masuk'")
+            .execute(&d.pool)
+            .await
+            .is_err()
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn pemeriksaan_acak_mengirim_absen_sah_ke_mentor_dengan_sebabnya(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let kode = kode_layar(&d.pool, "now()").await;
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!(
+            "/api/presensi/berkas/{}/absen?{}",
+            d.berkas,
+            query_absen("masuk", &format!("&kode={kode}"))
+        ))
+        .header(
+            "cookie",
+            format!("sesi={}; csrf={}", d.mhs.token, d.mhs.csrf),
+        )
+        .header("x-csrf-token", d.mhs.csrf.as_str())
+        .body(Body::from(JPEG.to_vec()))
+        .unwrap();
+    let s = status(&d.pool, &[("PRESENSI_CEK_ACAK_PERSEN", "100")]);
+    let r = kirim(&bangun_router(s.dengan_penyimpanan(d.toko.clone())), req).await;
+    assert_eq!(r.status, 201, "{:?}", r.json());
+    let j = r.json();
+    assert_eq!(
+        (&j["hasil"], &j["konfirmasi"], &j["sebab"]),
+        (
+            &json!("sesuai_titik"),
+            &json!("menunggu"),
+            &json!("cek_acak")
+        )
+    );
+    let antrean = panggil(&d.pool, "GET", "/api/pelaksanaan/antrean", &d.mentor, None)
+        .await
+        .json();
+    assert_eq!(antrean["tugas"][0]["judul"], "Absen masuk: cek foto acak");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn kode_absen_hanya_ditampilkan_mentor_dan_pic_mitra(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    for s in [&d.mentor, &d.pic] {
+        let r = panggil(&d.pool, "GET", "/api/presensi/kode", s, None).await;
+        assert_eq!(r.status, 200);
+        let j = r.json();
+        assert_eq!(j["kode"].as_str().unwrap().len(), 6);
+        assert!((1..=30).contains(&j["sisa_detik"].as_i64().unwrap()));
+    }
+    for s in [&d.mhs, &d.dosen, &d.staf] {
+        let r = panggil(&d.pool, "GET", "/api/presensi/kode", s, None).await;
+        assert_eq!(r.status, 403);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn staf_biro_membebaskan_kode_dengan_alasan_dan_audit(pool: PgPool) {
+    let d = dunia_absen(pool).await;
+    let lowongan: Uuid =
+        sqlx::query_scalar("SELECT lowongan_id FROM penempatan WHERE status = 'aktif' LIMIT 1")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    let url = format!("/api/lowongan/{lowongan}/kode-absen");
+    let isi = |wajib: bool, alasan: &str| Some(json!({ "wajib": wajib, "alasan": alasan }));
+    for s in [&d.mentor, &d.mhs, &d.dosen] {
+        let r = panggil(&d.pool, "PUT", &url, s, isi(false, "Tidak ada layar")).await;
+        assert_eq!(r.status, 403);
+    }
+    let atur = |b| panggil(&d.pool, "PUT", &url, &d.staf, b);
+    assert_eq!(atur(isi(false, "  ")).await.status, 422);
+    assert_eq!(atur(isi(true, "Sama")).await.status, 409);
+    let r = atur(isi(false, "Lokasi berpindah antar desa")).await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    assert_eq!(r.json()["wajib_kode_absen"], false);
+    let alasan: Option<String> =
+        sqlx::query_scalar("SELECT alasan FROM jejak_audit WHERE aksi = 'atur_kode_absen'")
+            .fetch_one(&d.pool)
+            .await
+            .unwrap();
+    assert_eq!(alasan.as_deref(), Some("Lokasi berpindah antar desa"));
+
+    let k = kalender(&d, &d.mhs, "").await.json();
+    assert_eq!(k["hari_ini"]["perlu_kode"], false);
+    let r = absen_mentah(&d, &d.mhs, &query_absen("masuk", ""), &[], JPEG).await;
+    assert_eq!(r.json()["konfirmasi"], "tidak_perlu");
 }

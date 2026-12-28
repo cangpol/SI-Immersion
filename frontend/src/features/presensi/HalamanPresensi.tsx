@@ -54,7 +54,7 @@ export function HalamanPresensi() {
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="mb-1 text-2xl font-extrabold text-navy">Presensi</h1>
-        <p className="text-sm text-text-muted">Absen di luar titik dan izin diputuskan Mentor Mitra.</p>
+        <p className="text-sm text-text-muted">Absen di luar titik, tanpa kode, atau terpilih acak, serta izin, diputuskan Mentor Mitra.</p>
       </div>
       {punyaPeran(saya.data, "staf_biro_immersion", "kepala_biro_immersion") && <RingkasanProgram />}
       <DaftarBerkas varian="presensi" />

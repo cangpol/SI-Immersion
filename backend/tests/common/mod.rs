@@ -41,6 +41,8 @@ pub fn konfig(ubah: &[(&str, &str)]) -> Konfigurasi {
         ("AUTH_RATE_LIMIT_PER_MENIT".into(), "10000".into()),
         ("AUTH_RATE_LIMIT_AKUN_PER_MENIT".into(), "10000".into()),
         ("APP_ENV".into(), "development".into()),
+        // Acak dimatikan agar hasil tes pasti; tes pemeriksaan acak memakai 100.
+        ("PRESENSI_CEK_ACAK_PERSEN".into(), "0".into()),
     ];
     for (k, v) in ubah {
         peta.retain(|(n, _)| n != k);

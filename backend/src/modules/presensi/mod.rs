@@ -7,6 +7,7 @@ pub mod geo;
 pub mod izin;
 pub mod jadwal;
 pub mod keputusan;
+pub mod kode;
 pub mod ringkasan;
 
 use axum::Router;
@@ -17,6 +18,7 @@ pub fn rute() -> Router<Status> {
     use axum::routing::{get, post};
     absen::rute()
         .merge(izin::rute())
+        .route("/api/presensi/kode", get(kode::kode))
         .route("/api/presensi/ringkasan", get(ringkasan::ringkasan))
         .route("/api/presensi/{id}/aksi", post(keputusan::aksi))
 }

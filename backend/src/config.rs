@@ -193,6 +193,8 @@ pub struct Konfigurasi {
     /// Masa simpan foto presensi dan bukti izin (hari) sejak berkas direkognisi atau ditutup; sesudahnya dihapus
     /// otomatis (UU 27/2022).
     pub presensi_masa_simpan_hari: u32,
+    /// Persen absen yang lolos otomatis tetapi dipilih acak supaya Mentor mengecek fotonya (0 sampai 100).
+    pub presensi_cek_acak_persen: u32,
 }
 
 impl Konfigurasi {
@@ -300,6 +302,13 @@ impl Konfigurasi {
             "PRESENSI_MASA_SIMPAN_HARI",
             "365",
             "jumlah hari antara 30 dan 3650",
+            &mut masalah,
+        );
+        let presensi_cek_acak_persen = pilihan(
+            &nilai,
+            "PRESENSI_CEK_ACAK_PERSEN",
+            "10",
+            "persentase antara 0 dan 100",
             &mut masalah,
         );
         let percaya_proxy = pilihan_bool(&nilai, "TRUST_PROXY", false, &mut masalah);
@@ -490,6 +499,13 @@ impl Konfigurasi {
                 ));
             }
         }
+        if let Some(n) = presensi_cek_acak_persen {
+            if n > 100u32 {
+                masalah.push(format!(
+                    "PRESENSI_CEK_ACAK_PERSEN={n} di luar rentang 0 sampai 100."
+                ));
+            }
+        }
         if let Some(n) = batas_laju_per_menit {
             if !(1..=100_000u32).contains(&n) {
                 masalah.push(format!(
@@ -507,6 +523,7 @@ impl Konfigurasi {
             lingkungan,
             batas_laju_auth_per_menit,
             presensi_masa_simpan_hari,
+            presensi_cek_acak_persen,
         ) {
             (
                 true,
@@ -517,6 +534,7 @@ impl Konfigurasi {
                 Some(lingkungan),
                 Some(batas_laju_auth_per_menit),
                 Some(presensi_masa_simpan_hari),
+                Some(presensi_cek_acak_persen),
             ) => Ok(Self {
                 lingkungan,
                 cookie_secure,
@@ -541,6 +559,7 @@ impl Konfigurasi {
                 s3,
                 smtp,
                 presensi_masa_simpan_hari,
+                presensi_cek_acak_persen,
             }),
             _ => Err(GalatKonfigurasi { masalah }),
         }

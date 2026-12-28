@@ -1103,6 +1103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lowongan/{id}/kode-absen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Staf Biro Immersion mewajibkan atau membebaskan kode absen untuk satu lowongan, status apa pun. Berlaku untuk absen
+         *     berikutnya; absen yang sudah tercatat tidak berubah.
+         */
+        put: operations["atur_kode_absen"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lowongan/{id}/mentor": {
         parameters: {
             query?: never;
@@ -2369,8 +2389,8 @@ export interface paths {
         put?: never;
         /**
          * Mahasiswa pemilik berkas absen masuk atau pulang dengan foto dari kamera, koordinat, dan akurasi. Tanggal dan jam
-         *     dicatat dari jam server; apa pun yang dikirim klien soal waktu diabaikan. Di luar titik tetap tercatat dan menunggu
-         *     konfirmasi Mentor.
+         *     dicatat dari jam server; apa pun yang dikirim klien soal waktu diabaikan. Di luar titik, tanpa kode dari layar tempat
+         *     magang, atau terpilih acak: tetap tercatat dan menunggu konfirmasi Mentor.
          */
         post: operations["presensi_absen"];
         delete?: never;
@@ -2459,6 +2479,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presensi/kode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kode absen mitra Anda saat ini, untuk ditampilkan di layar tempat magang. Hanya Mentor dan PIC mitra itu. */
+        get: operations["presensi_kode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/presensi/ringkasan": {
         parameters: {
             query?: never;
@@ -2486,7 +2523,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mentor mengonfirmasi atau menolak absen di luar titik. Absen yang ditolak tidak dihitung hadir dan tidak ada absen
+         * Mentor mengonfirmasi atau menolak absen yang menunggu. Absen yang ditolak tidak dihitung hadir dan tidak ada absen
          *     susulan; mahasiswa melihat alasannya di kalender kehadiran.
          */
         post: operations["presensi_aksi"];
@@ -3236,6 +3273,11 @@ export interface components {
         BodyJawaban: {
             jawaban: components["schemas"]["ButirJawaban"][];
         };
+        BodyKodeAbsen: {
+            /** @description Wajib diisi, misalnya "Lokasi berpindah antar desa, tidak ada layar". */
+            alasan: string;
+            wajib: boolean;
+        };
         BodyKomponen: {
             /**
              * Format: int64
@@ -3721,6 +3763,8 @@ export interface components {
             aksi_tersedia: string[];
             /** @description Alasan pengembalian terakhir dari Staf Biro (hanya bila lowongan dikembalikan ke Draf). */
             alasan_pengembalian?: string | null;
+            /** @description Boleh mengubah kewajiban kode absen (Staf Biro Immersion). */
+            boleh_atur_kode_absen: boolean;
             /** @description Boleh menautkan atau mengganti Mentor (PIC mitra ini, status apa pun). */
             boleh_tautkan_mentor: boolean;
             /** @description Boleh menambah atau mengubah isi dan titik (PIC mitra ini, status Draf). */
@@ -3759,6 +3803,8 @@ export interface components {
              * @description Rupiah per bulan; kosong bila belum diumumkan.
              */
             uang_saku?: number | null;
+            /** @description Absen di tempat ini memakai kode yang berganti di layar; tanpa kode menunggu Mentor. */
+            wajib_kode_absen: boolean;
         };
         DetailMitra: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
@@ -4052,6 +4098,8 @@ export interface components {
             bisa_pulang: boolean;
             dalam_jam_kerja: boolean;
             jadwal_hari_ini: string;
+            /** @description Kode di layar tempat magang diminta. Tanpa kode absen tetap tercatat, tetapi menunggu Mentor. */
+            perlu_kode: boolean;
             sudah_masuk: boolean;
             sudah_pulang: boolean;
             tanggal: string;
@@ -4521,6 +4569,15 @@ export interface components {
              */
             persen_lunas?: number | null;
             skema: string;
+        };
+        KodeAbsen: {
+            kode: string;
+            mitra: string;
+            /**
+             * Format: int64
+             * @description Detik sampai kode berganti (1 sampai 30); minta lagi sesudahnya.
+             */
+            sisa_detik: number;
         };
         KomponenBiayaDto: {
             /** Format: uuid */
@@ -5416,10 +5473,10 @@ export interface components {
             tipe: string;
         };
         /**
-         * @description Mengapa sebuah absen dinilai "Di luar titik". Dipakai untuk menjelaskan kepada mahasiswa dan Mentor.
+         * @description Mengapa sebuah absen perlu diperiksa Mentor. Dipakai untuk menjelaskan kepada mahasiswa dan Mentor.
          * @enum {string}
          */
-        Sebab: "tanpa_titik" | "gps_lemah" | "di_luar_radius";
+        Sebab: "tanpa_titik" | "gps_lemah" | "di_luar_radius" | "tanpa_kode" | "cek_acak";
         SemesterPenilaian: {
             aksi_tersedia: components["schemas"]["AksiPenilaian"][];
             ditetapkan_pada?: string | null;
@@ -5747,7 +5804,7 @@ export interface components {
              *     sesuai jenis ini; `progress_report` diisi lewat `/api/monitoring/berkas/{berkas_id}/progress-report`.
              */
             jenis: string;
-            /** @description "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik", atau jenis izin. */
+            /** @description "Logbook", nama jenis laporan menurut Aturan Skema, "Absen masuk di luar titik" (atau "tanpa kode", ": cek foto acak"), atau jenis izin. */
             judul: string;
             mahasiswa: string;
             nim: string;
@@ -9014,6 +9071,65 @@ export interface operations {
                 };
             };
             /** @description Prasyarat belum terpenuhi */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    atur_kode_absen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BodyKodeAbsen"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailLowongan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Pengaturannya sudah seperti itu */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Alasan belum diisi */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -13409,6 +13525,8 @@ export interface operations {
                 longitude: number;
                 /** @description Akurasi GPS (meter) dari geolocation perangkat. */
                 akurasi_m: number;
+                /** @description Kode yang sedang tampil di layar tempat magang. Kosong bila tidak ada; kode yang salah atau lewat ditolak 422. */
+                kode?: string;
             };
             header?: never;
             path: {
@@ -13477,7 +13595,7 @@ export interface operations {
                     "application/json": components["schemas"]["BodyGalat"];
                 };
             };
-            /** @description Foto atau koordinat tidak valid */
+            /** @description Foto, koordinat, atau kode absen tidak valid */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -13793,6 +13911,43 @@ export interface operations {
             };
             /** @description Penyimpanan berkas belum tersedia */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    presensi_kode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KodeAbsen"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan Mentor atau PIC mitra */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

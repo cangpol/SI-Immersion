@@ -37,8 +37,14 @@ test("Presensi foto berlokasi: absen, antrean dan foto Mentor, jam logbook, sert
   const geser = (n: number) => new Date(Date.UTC(y!, mo! - 1, d! + n)).toISOString().slice(0, 10);
 
   // --- Mahasiswa absen masuk di titik: kamera depan palsu, foto dan lokasi diambil bersamaan, tanpa unggah galeri
-  await m.goto("/modul/pelaksanaan");
-  await m.getByRole("tab", { name: "Presensi" }).click();
+  // Mentor menampilkan kode yang berganti di layar; QR-nya membuka alamat dengan kode itu di HP mahasiswa.
+  const layar = mentor.halaman;
+  await layar.goto("/modul/pelaksanaan");
+  await layar.getByRole("link", { name: "Tampilkan kode absen" }).click();
+  await expect(layar.getByRole("img", { name: "QR kode absen" })).toBeVisible();
+  const kodeLayar = (await layar.getByTestId("kode-absen").innerText()).replace(" ", "");
+  expect((await api(mhs.konteks, "GET", "/api/presensi/kode")).status()).toBe(403);
+  await m.goto(`/modul/presensi?kode=${kodeLayar}`);
   await expect(m.getByRole("heading", { name: "Absen hari ini" })).toBeVisible();
   await expect(m.getByRole("button", { name: "Absen pulang" })).toBeDisabled();
   expect(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true); // tanpa gulir horizontal di HP
@@ -49,6 +55,10 @@ test("Presensi foto berlokasi: absen, antrean dan foto Mentor, jam logbook, sert
   await dialog.getByRole("button", { name: "Ambil foto" }).click();
   await expect(dialog.getByRole("img", { name: "Foto absen Anda" })).toBeVisible();
   await expect(dialog.getByText(/Akurasi GPS sekitar 12 m/)).toBeVisible();
+  await dialog.getByLabel("Kode di layar tempat magang").fill("AAAAAA");
+  await dialog.getByRole("button", { name: "Kirim absen masuk" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Kode absen salah"); // tidak tercatat, bisa dicoba lagi
+  await dialog.getByLabel("Kode di layar tempat magang").fill(kodeLayar);
   await dialog.getByRole("button", { name: "Kirim absen masuk" }).click();
   await expect(dialog.getByText("Sesuai titik")).toBeVisible();
   await dialog.getByRole("button", { name: "Selesai" }).click();
