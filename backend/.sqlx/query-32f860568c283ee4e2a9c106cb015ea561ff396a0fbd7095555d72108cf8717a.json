@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT lowongan_id, nama, latitude::float8 AS \"latitude!\", longitude::float8 AS \"longitude!\", radius_m\n           FROM titik_absen WHERE lowongan_id = ANY($1) AND diverifikasi_pada IS NOT NULL ORDER BY nama, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lowongan_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "nama",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "latitude!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "longitude!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "radius_m",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "32f860568c283ee4e2a9c106cb015ea561ff396a0fbd7095555d72108cf8717a"
+}

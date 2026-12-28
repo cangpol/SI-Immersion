@@ -43,7 +43,7 @@ use crate::{
             self, dashboard as dsb, dashboard_peran as dpr, ekspor as eks, indikator as ind,
         },
         matching::{
-            self, kandidat as kan, la as lear, penempatan as pen, preferensi as pref,
+            self, bursa as brs, kandidat as kan, la as lear, penempatan as pen, preferensi as pref,
             rekomendasi as rek,
         },
         mitra::{
@@ -222,6 +222,7 @@ impl Status {
         berkas::pembimbing::jalankan,
         berkas::dokumen::unggah,
         berkas::dokumen::unduh,
+        brs::bursa,
         pref::lihat,
         pref::simpan,
         rek::daftar,
@@ -425,6 +426,11 @@ impl Status {
         berkas::dokumen::DokumenBerkas,
         berkas::dokumen::TautanUnduh,
         pref::LowonganPilihan,
+        brs::HalamanBursa,
+        brs::LowonganBursa,
+        brs::ProgramBursa,
+        brs::TitikBursa,
+        brs::UrutanBursa,
         pref::PreferensiBerkas,
         pref::BodyPreferensi,
         rek::BerkasMatching,

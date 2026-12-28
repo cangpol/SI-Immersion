@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.judul, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode, l.lokasi,\n                  l.deskripsi, l.kompetensi, l.kuota, l.uang_saku::int8 AS \"uang_saku?\", l.jadwal_kerja AS \"jadwal_kerja?\",\n                  l.kuota - (SELECT count(*) FROM penempatan pn WHERE pn.lowongan_id = l.id AND pn.status = 'aktif') AS \"sisa!\"\n           FROM lowongan l\n           JOIN mitra m ON m.id = l.mitra_id\n           JOIN program pr ON pr.id = l.program_id\n           JOIN skema s ON s.id = pr.skema_id\n           JOIN periode pe ON pe.id = pr.periode_id\n           WHERE lowongan_tayang(l.id) AND pe.tanggal_tutup >= (now() AT TIME ZONE 'Asia/Jakarta')::date\n           ORDER BY l.dibuat_pada DESC, l.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "judul",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "mitra",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "program_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "periode",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "lokasi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "deskripsi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "kompetensi",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "kuota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "uang_saku?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "jadwal_kerja?",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "sisa!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "af56db8a710987199ffc89b29e79edd6cb085d7bd2e577b0bb809e9894be26de"
+}

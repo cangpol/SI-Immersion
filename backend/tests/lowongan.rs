@@ -839,3 +839,34 @@ async fn pilihan_program_untuk_formulir_hanya_nama_skema_dan_periode(pool: PgPoo
     .await;
     assert_eq!(r.json().as_array().unwrap().len(), 0);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn uang_saku_diisi_pic_boleh_kosong_dan_dibatasi(pool: PgPool) {
+    let d = dunia(pool).await;
+    let l = buat(&d, &d.pic_a, d.mitra_a).await;
+    let url = format!("/api/lowongan/{l}");
+    let r = panggil(&d.pool, "GET", &url, &d.pic_a, None).await.json();
+    assert!(r["uang_saku"].is_null(), "belum diumumkan: {r}");
+
+    let mut b = isi(&d);
+    b.as_object_mut().unwrap().remove("program_id");
+    for (nilai, status) in [
+        (json!(2_500_000), 200),
+        (json!(0), 200),
+        (json!(-1), 422),
+        (json!(100_000_001), 422),
+        (Value::Null, 200),
+    ] {
+        b["uang_saku"] = nilai.clone();
+        let r = panggil(&d.pool, "PUT", &url, &d.pic_a, Some(b.clone())).await;
+        assert_eq!(
+            r.status,
+            status,
+            "{nilai}: {}",
+            String::from_utf8_lossy(&r.body)
+        );
+        if status == 200 {
+            assert_eq!(r.json()["uang_saku"], nilai);
+        }
+    }
+}

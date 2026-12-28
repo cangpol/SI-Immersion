@@ -33,6 +33,7 @@ fn menu_peran(peran: Peran) -> &'static [&'static str] {
         Mahasiswa => &[
             "asesmen",
             "berkas",
+            "lowongan",
             "pelaksanaan",
             "presensi",
             "monitoring",

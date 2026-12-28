@@ -55,7 +55,16 @@ function MulaiPendaftaran({ data }: { data: components["schemas"]["PendaftaranSa
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-extrabold text-navy">Daftar Immersion</h1>
+      <div>
+        <h1 className="text-2xl font-extrabold text-navy">Daftar Immersion</h1>
+        <p className="mt-1 text-sm text-text-muted">
+          Belum yakin program mana yang cocok?{" "}
+          <Link to="/modul/lowongan" className="font-semibold text-primary underline">
+            Lihat lowongan tiap program di Cari Magang
+          </Link>
+          .
+        </p>
+      </div>
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
       <KartuAkademik d={{ nim: m.nim, nama: m.nama, prodi: m.prodi, ipk: m.ipk, sks_lulus: m.sks_lulus, semester: m.semester, status_aktif: m.status_aktif, disinkronkan_pada: m.disinkronkan_pada }} />
       <Card aria-labelledby="judul-pilih-program">

@@ -166,8 +166,8 @@ pub async fn shortlist(
         ));
     };
     let sah = sqlx::query!(
-        "SELECT l.id, l.judul, l.mitra_id FROM lowongan l JOIN mitra m ON m.id = l.mitra_id
-         WHERE l.id = ANY($1) AND l.program_id = $2 AND l.status = 'dipublikasikan' AND m.status = 'aktif'",
+        "SELECT l.id, l.judul, l.mitra_id FROM lowongan l
+         WHERE l.id = ANY($1) AND l.program_id = $2 AND lowongan_tayang(l.id)",
         &b.lowongan_ids,
         program
     )

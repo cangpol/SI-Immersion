@@ -82,9 +82,11 @@ describe("Daftar lowongan", () => {
     await userEvent.type(within(dialog).getByLabelText("Deskripsi pekerjaan atau proyek"), "Membantu tim analitik.");
     await userEvent.clear(within(dialog).getByLabelText("Kuota"));
     await userEvent.type(within(dialog).getByLabelText("Kuota"), "3");
+    await userEvent.type(within(dialog).getByLabelText(/Uang saku per bulan/), "Rp2.500.000");
+    expect(within(dialog).getByText(/Tertulis: Rp2\.500\.000/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Buat lowongan" }));
     await waitFor(() =>
-      expect(panggilan.find((p) => p.metode === "POST")?.body).toEqual({ program_id: "p1", judul: "Analis Data", deskripsi: "Membantu tim analitik.", kompetensi: null, kuota: 3, lokasi: null, jadwal_kerja: null }),
+      expect(panggilan.find((p) => p.metode === "POST")?.body).toEqual({ program_id: "p1", judul: "Analis Data", deskripsi: "Membantu tim analitik.", kompetensi: null, kuota: 3, lokasi: null, jadwal_kerja: null, uang_saku: 2500000 }),
     );
     // Pindah ke halaman detail lowongan yang baru dibuat.
     expect(await screen.findByRole("heading", { name: "Analis Data", level: 1 })).toBeInTheDocument();

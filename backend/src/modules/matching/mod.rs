@@ -3,6 +3,7 @@
 //! penempatan setelah catatan CPL Kaprodi; Learning Agreement ditandatangani berurutan.
 //! Perpindahan status Berkas tetap HANYA lewat `workflow::jalankan_aksi`.
 
+pub mod bursa;
 pub mod kandidat;
 pub mod kecocokan;
 pub mod la;
@@ -24,6 +25,7 @@ pub fn rute() -> Router<Status> {
             "/api/berkas/{id}/preferensi",
             get(preferensi::lihat).put(preferensi::simpan),
         )
+        .route("/api/lowongan/bursa", get(bursa::bursa))
         .route("/api/matching/berkas", get(rekomendasi::daftar))
         .route(
             "/api/matching/berkas/{id}/rekomendasi",

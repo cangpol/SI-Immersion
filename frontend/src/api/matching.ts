@@ -1,9 +1,23 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pastikan } from "../lib/galat";
 import { klien } from "./klien";
-import type { components } from "./schema";
+import type { components, paths } from "./schema";
 
 export type TahapMatching = components["schemas"]["TahapMatching"];
+
+export type LowonganBursa = components["schemas"]["LowonganBursa"];
+export type UrutanBursa = components["schemas"]["UrutanBursa"];
+type ParameterBursa = NonNullable<paths["/api/lowongan/bursa"]["get"]["parameters"]["query"]>;
+
+/** Bursa lowongan untuk mahasiswa: hanya membaca; memilih lewat `useSimpanPreferensi`. */
+export function useBursa(p: ParameterBursa, aktif = true) {
+  return useQuery({
+    queryKey: ["bursa", p],
+    enabled: aktif,
+    queryFn: async () => pastikan(await klien.GET("/api/lowongan/bursa", { params: { query: p } })),
+    placeholderData: keepPreviousData,
+  });
+}
 
 /** Preferensi lowongan berkas (maks. 3) dan, untuk pemilik, lowongan yang bisa dipilih. */
 export function usePreferensi(berkasId: string) {

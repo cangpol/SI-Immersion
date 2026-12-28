@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM berkas_immersion b\n         WHERE mahasiswa_id = $1\n         ORDER BY EXISTS (SELECT 1 FROM program p WHERE p.periode_id = b.periode_id AND p.status = 'dibuka') DESC,\n                  dibuat_pada DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0975ced2bbde5ef3505d0efe79ee81dbf5797f3717b8e906df3bfd7ff233b500"
+}

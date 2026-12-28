@@ -1,8 +1,9 @@
-import { ArrowDown, ArrowUp, Briefcase, CircleCheck, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Briefcase, CircleCheck, Plus, Search, X } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { usePreferensi, useSimpanPreferensi } from "../../api/matching";
 import type { components } from "../../api/schema";
-import { Button } from "../../components/ui/Button";
+import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { pesanGalat } from "../../lib/galat";
@@ -164,6 +165,12 @@ export function KartuPreferensi({ berkasId }: { berkasId: string }) {
         id="judul-preferensi"
         judul="Preferensi lowongan"
         deskripsi="Pilih sampai 3 lowongan sesuai urutan keinginan Anda. Biro Immersion memakainya sebagai masukan; keputusan akhir ada pada mitra dan Biro."
+        aksi={
+          <Link to="/modul/lowongan" className={kelasButton("outline")}>
+            <Search className="size-4" aria-hidden="true" />
+            Bandingkan di Cari Magang
+          </Link>
+        }
       />
       {q.isPending ? (
         <p role="status" className="px-4 py-4 text-sm text-text-muted sm:px-6">

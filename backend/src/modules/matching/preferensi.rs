@@ -70,7 +70,7 @@ pub fn periksa_daftar(ids: &[Uuid]) -> Result<(), GalatApi> {
     Ok(())
 }
 
-fn status_boleh(status: &str) -> bool {
+pub(super) fn status_boleh(status: &str) -> bool {
     matches!(status, "eligible" | "matching")
 }
 
@@ -108,7 +108,7 @@ async fn susun(
                 r#"SELECT l.id, l.judul, m.nama AS mitra, l.lokasi, l.kompetensi, l.kuota,
                           (SELECT p.urutan FROM preferensi p WHERE p.berkas_id = $1 AND p.lowongan_id = l.id) AS "urutan?"
                    FROM lowongan l JOIN mitra m ON m.id = l.mitra_id
-                   WHERE l.program_id = $2 AND l.status = 'dipublikasikan' AND m.status = 'aktif'
+                   WHERE l.program_id = $2 AND lowongan_tayang(l.id)
                    ORDER BY m.nama, l.judul"#,
                 berkas_id,
                 program
@@ -192,8 +192,7 @@ pub async fn simpan(
 
     if !b.lowongan_ids.is_empty() {
         let sah: Vec<Uuid> = sqlx::query_scalar!(
-            "SELECT l.id FROM lowongan l JOIN mitra m ON m.id = l.mitra_id
-             WHERE l.id = ANY($1) AND l.program_id = $2 AND l.status = 'dipublikasikan' AND m.status = 'aktif'",
+            "SELECT l.id FROM lowongan l WHERE l.id = ANY($1) AND l.program_id = $2 AND lowongan_tayang(l.id)",
             &b.lowongan_ids,
             program
         )
