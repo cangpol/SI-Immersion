@@ -3,6 +3,8 @@
 mod common;
 
 use common::{panggil, pengguna_dengan_sesi, Sesi};
+use std::collections::BTreeSet;
+
 use serde_json::{json, Value};
 use sqlx::{types::Uuid, PgPool};
 
@@ -3220,4 +3222,184 @@ async fn penetapan_ditolak_409_bila_lowongan_belum_punya_mentor_aktif(pool: PgPo
         .unwrap();
     let r = tetapkan(&d, &d.kepala, b).await;
     assert_eq!(r.status, 200, "{:?}", r.json());
+}
+
+// ======================================================= bursa lowongan
+
+async fn bursa(d: &Dunia, s: &Sesi, kueri: &str) -> Value {
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/lowongan/bursa{kueri}"),
+        s,
+        None,
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.json());
+    r.json()
+}
+
+fn judul_bursa(j: &Value) -> Vec<String> {
+    j["lowongan"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["judul"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn bursa_hanya_lowongan_tayang_dan_menjelaskan_kapan_bisa_dipilih(pool: PgPool) {
+    let d = dunia(pool).await;
+    // Budi belum mendaftar: boleh melihat semua yang tayang (bukan draf atau ditutup), belum boleh memilih.
+    let j = bursa(&d, &d.budi, "").await;
+    assert_eq!(
+        judul_bursa(&j).into_iter().collect::<BTreeSet<_>>(),
+        ["Analis Data", "Desainer Grafis", "Peneliti Data"]
+            .map(String::from)
+            .into()
+    );
+    assert!(j["berkas_id"].is_null());
+    assert_eq!(j["masih_memilih"], true);
+    assert!(j["lowongan"][0]["alasan_belum_bisa"]
+        .as_str()
+        .unwrap()
+        .contains("Mulai pendaftaran"));
+    assert_eq!(j["pilihan_program"].as_array().unwrap().len(), 2);
+    assert_eq!(bursa(&d, &d.budi, "?bisa_dipilih=true").await["total"], 0);
+
+    // Ani Eligible: hanya lowongan program berkasnya yang bisa dipilih.
+    let berkas = berkas_ani(&d, "eligible").await;
+    let j = bursa(&d, &d.ani, "").await;
+    assert_eq!(j["berkas_id"], berkas.to_string());
+    for l in j["lowongan"].as_array().unwrap() {
+        let lain = l["judul"] == "Peneliti Data";
+        assert_eq!(l["alasan_belum_bisa"].is_string(), lain, "{l}");
+    }
+    assert_eq!(bursa(&d, &d.ani, "?bisa_dipilih=true").await["total"], 2);
+
+    for s in [&d.staf, &d.kepala, &d.kaprodi_x, &d.pic_a] {
+        let r = panggil(&d.pool, "GET", "/api/lowongan/bursa", s, None).await;
+        assert_eq!(r.status, 403);
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn bursa_dan_preferensi_menolak_lowongan_dengan_pks_kedaluwarsa(pool: PgPool) {
+    let d = dunia(pool).await;
+    let berkas = berkas_ani(&d, "eligible").await;
+    // PKS lewat tanggal, tetapi pekerjaan harian belum menonaktifkan mitranya.
+    sqlx::query("UPDATE pks SET tanggal_berakhir = (now() AT TIME ZONE 'Asia/Jakarta')::date - 1")
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    assert_eq!(bursa(&d, &d.ani, "").await["total"], 0);
+    let r = panggil(
+        &d.pool,
+        "GET",
+        &format!("/api/berkas/{berkas}/preferensi"),
+        &d.ani,
+        None,
+    )
+    .await;
+    assert!(r.json()["tersedia"].as_array().unwrap().is_empty());
+    assert_eq!(
+        simpan_pilihan(&d, &d.ani, berkas, &[d.l_data]).await.status,
+        422
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn bursa_mencari_menyaring_mengurutkan_dan_menghitung_sisa(pool: PgPool) {
+    let d = dunia(pool).await;
+    let berkas = berkas_ani(&d, "matching").await;
+    sqlx::query(
+        "INSERT INTO isian_berkas (berkas_id, isi) VALUES ($1, '{\"minat\": \"ilustrasi figma\"}')",
+    )
+    .bind(berkas)
+    .execute(&d.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE lowongan SET uang_saku = 2500000, lokasi = 'Solo' WHERE id = $1")
+        .bind(d.l_data)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE lowongan SET uang_saku = 0 WHERE id = $1")
+        .bind(d.l_desain)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    for (nama, terverifikasi) in [("Gerbang", true), ("Belakang", false)] {
+        sqlx::query(
+            "INSERT INTO titik_absen (lowongan_id, nama, latitude, longitude, radius_m, diverifikasi_oleh, diverifikasi_pada)
+             VALUES ($1, $2, -7.5, 110.8, 100, CASE WHEN $3 THEN $4::uuid END, CASE WHEN $3 THEN now() END)",
+        )
+        .bind(d.l_data)
+        .bind(nama)
+        .bind(terverifikasi)
+        .bind(d.ani_id)
+        .execute(&d.pool)
+        .await
+        .unwrap();
+    }
+
+    // Minat Ani cocok dengan desain: bawaan urut kecocokan, dan istilahnya dijelaskan.
+    let j = bursa(&d, &d.ani, "").await;
+    assert_eq!(j["lowongan"][0]["judul"], "Desainer Grafis");
+    assert_eq!(
+        j["lowongan"][0]["istilah_minat"],
+        json!(["figma", "ilustrasi"])
+    );
+    assert_eq!(j["minat_terisi"], true);
+    assert_eq!(j["pilihan_lokasi"], json!(["Jakarta", "Solo"]));
+
+    // Uang saku tertinggi dulu, yang belum diumumkan di akhir.
+    assert_eq!(
+        judul_bursa(&bursa(&d, &d.ani, "?urut=uang_saku").await),
+        ["Analis Data", "Desainer Grafis", "Peneliti Data"]
+    );
+    assert_eq!(
+        judul_bursa(&bursa(&d, &d.ani, "?ada_uang_saku=true").await),
+        ["Analis Data"]
+    );
+    let data = &bursa(&d, &d.ani, "?lokasi=Solo").await["lowongan"][0].clone();
+    assert_eq!(data["uang_saku"], 2_500_000);
+    // Hanya titik yang sudah diverifikasi Biro.
+    assert_eq!(data["titik"].as_array().unwrap().len(), 1);
+    assert_eq!(data["titik"][0]["nama"], "Gerbang");
+    // Semua kata harus ada, di kolom mana pun.
+    assert_eq!(
+        judul_bursa(&bursa(&d, &d.ani, "?cari=alfa%20PYTHON%20analis").await),
+        ["Analis Data"]
+    );
+    assert_eq!(bursa(&d, &d.ani, "?cari=alfa%20koki").await["total"], 0);
+    let kueri = format!("?program_id={}", d.program_lain);
+    assert_eq!(
+        judul_bursa(&bursa(&d, &d.ani, &kueri).await),
+        ["Peneliti Data"]
+    );
+    let hal = bursa(&d, &d.ani, "?ukuran=2&halaman=2").await;
+    assert_eq!(
+        (hal["total"].as_i64(), judul_bursa(&hal).len()),
+        (Some(3), 1)
+    );
+
+    // Sisa kuota berkurang saat mahasiswa lain ditempatkan.
+    let berkas_budi =
+        diterima_mitra(&d, id_pengguna(&d.pool, "budi@uji.test").await, d.l_data).await;
+    catat_cpl(&d, &d.kaprodi_x, berkas_budi, true, None).await;
+    assert_eq!(tetapkan(&d, &d.kepala, berkas_budi).await.status, 200);
+    let data = &bursa(&d, &d.ani, "?lokasi=Solo").await["lowongan"][0].clone();
+    assert_eq!(
+        (data["kuota"].as_i64(), data["sisa_kuota"].as_i64()),
+        (Some(2), Some(1))
+    );
+    // Budi sudah ditempatkan: masih bisa melihat, tetapi tidak lagi diajak memilih.
+    let b = bursa(&d, &d.budi, "").await;
+    assert_eq!(b["masih_memilih"], false);
+    assert!(b["lowongan"][0]["alasan_belum_bisa"]
+        .as_str()
+        .unwrap()
+        .contains("sudah lewat"));
 }

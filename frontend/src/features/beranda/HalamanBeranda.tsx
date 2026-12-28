@@ -16,6 +16,7 @@ import { DashboardKeuangan } from "../laporan/DashboardKeuangan";
 import { DashboardMitra } from "../laporan/DashboardMitra";
 import { DashboardOperasional } from "../laporan/DashboardOperasional";
 import { DashboardProdi } from "../laporan/DashboardProdi";
+import { LowonganCocok } from "../matching/LowonganCocok";
 import { InboxTugas } from "./InboxTugas";
 
 /** Ringkasan di bawah Inbox. Hanya angka yang sudah dihitung server dari data operasional (tidak ada angka karangan). */
@@ -104,6 +105,7 @@ export function HalamanBeranda() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-extrabold text-navy">Halo, {saya.nama}</h1>
       <InboxTugas />
+      {saya.menu.includes("lowongan") && <LowonganCocok />}
       <Ringkasan mahasiswa={mahasiswa} dashboard={dashboard} />
       {lihatPks && <PksAkanBerakhir />}
     </div>

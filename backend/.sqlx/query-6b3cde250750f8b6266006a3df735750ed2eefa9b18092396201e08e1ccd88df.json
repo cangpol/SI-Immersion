@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.status::text AS \"status!\", b.program_id AS \"program_id?\", s.nama AS \"skema?\"\n                   FROM berkas_immersion b\n                   LEFT JOIN program pr ON pr.id = b.program_id LEFT JOIN skema s ON s.id = pr.skema_id\n                   WHERE b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "program_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "skema?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "6b3cde250750f8b6266006a3df735750ed2eefa9b18092396201e08e1ccd88df"
+}

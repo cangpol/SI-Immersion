@@ -14,6 +14,7 @@ import { Input, Textarea } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { pastikan, pesanGalat } from "../../lib/galat";
 import type { SlotJadwal } from "../../api/presensi";
+import { FieldUangSaku, uangSakuDariTeks } from "./FieldUangSaku";
 import { JadwalKerja } from "./JadwalKerja";
 import { LencanaLowongan } from "./lencana";
 
@@ -39,6 +40,7 @@ function DialogBaru({ mitraId, onTutup }: { mitraId: string; onTutup: () => void
   const [kompetensi, setKompetensi] = useState("");
   const [kuota, setKuota] = useState("1");
   const [lokasi, setLokasi] = useState("");
+  const [uangSaku, setUangSaku] = useState("");
   const [jadwal, setJadwal] = useState<SlotJadwal[]>([]);
   const [galatLokal, setGalatLokal] = useState<string>();
 
@@ -55,6 +57,7 @@ function DialogBaru({ mitraId, onTutup }: { mitraId: string; onTutup: () => void
             kuota: Number(kuota),
             lokasi: lokasi.trim() || null,
             jadwal_kerja: jadwal.length ? jadwal : null,
+            uang_saku: uangSakuDariTeks(uangSaku),
           },
         }),
       ),
@@ -100,6 +103,7 @@ function DialogBaru({ mitraId, onTutup }: { mitraId: string; onTutup: () => void
         <FormField label="Kuota">{(p) => <Input {...p} type="number" inputMode="numeric" min={1} value={kuota} onChange={(e) => setKuota(e.target.value)} />}</FormField>
         <FormField label="Lokasi (opsional)">{(p) => <Input {...p} value={lokasi} onChange={(e) => setLokasi(e.target.value)} />}</FormField>
       </div>
+      <FieldUangSaku nilai={uangSaku} onUbah={setUangSaku} />
       <JadwalKerja nilai={jadwal} onUbah={setJadwal} />
     </DialogForm>
   );

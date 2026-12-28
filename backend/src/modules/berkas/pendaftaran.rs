@@ -70,8 +70,8 @@ pub(crate) fn wajib_pemilik(
     }
 }
 
-struct Saya {
-    id: Uuid,
+pub(crate) struct Saya {
+    pub(crate) id: Uuid,
 }
 
 fn tidak_tertaut() -> GalatApi {
@@ -80,7 +80,7 @@ fn tidak_tertaut() -> GalatApi {
     )
 }
 
-async fn mahasiswa_saya(status: &Status, pengguna: &Pengguna) -> Result<Saya, GalatApi> {
+pub(crate) async fn mahasiswa_saya(status: &Status, pengguna: &Pengguna) -> Result<Saya, GalatApi> {
     wajib_peran(pengguna, &[Peran::Mahasiswa])?;
     sqlx::query_scalar!(
         "SELECT id FROM mahasiswa_siakad WHERE pengguna_id = $1",
@@ -90,6 +90,22 @@ async fn mahasiswa_saya(status: &Status, pengguna: &Pengguna) -> Result<Saya, Ga
     .await?
     .map(|id| Saya { id })
     .ok_or_else(tidak_tertaut)
+}
+
+/// Berkas mahasiswa yang dipakai layarnya: di periode yang pendaftarannya dibuka lebih dulu, lalu yang terbaru.
+pub(crate) async fn berkas_terkini(
+    db: &sqlx::PgPool,
+    mahasiswa_id: Uuid,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        "SELECT id FROM berkas_immersion b
+         WHERE mahasiswa_id = $1
+         ORDER BY EXISTS (SELECT 1 FROM program p WHERE p.periode_id = b.periode_id AND p.status = 'dibuka') DESC,
+                  dibuat_pada DESC LIMIT 1",
+        mahasiswa_id
+    )
+    .fetch_optional(db)
+    .await
 }
 
 /// Data akademik Anda (hanya baca), program yang membuka pendaftaran, dan nomor berkas Anda bila sudah ada.
@@ -124,17 +140,7 @@ pub async fn saya(
     )
     .fetch_all(&status.db)
     .await?;
-    let periode_dibuka: Vec<Uuid> = program.iter().map(|p| p.periode_id).collect();
-
-    let berkas_id = sqlx::query_scalar!(
-        "SELECT id FROM berkas_immersion
-         WHERE mahasiswa_id = $1
-         ORDER BY (periode_id = ANY($2)) DESC, dibuat_pada DESC LIMIT 1",
-        s.id,
-        &periode_dibuka
-    )
-    .fetch_optional(&status.db)
-    .await?;
+    let berkas_id = berkas_terkini(&status.db, s.id).await?;
 
     Ok(Json(PendaftaranSaya {
         mahasiswa: ProfilMahasiswa {

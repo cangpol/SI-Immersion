@@ -1031,6 +1031,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lowongan/bursa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lowongan yang sedang tayang beserta kecocokannya dengan Anda. Hanya untuk mahasiswa. */
+        get: operations["lowongan_bursa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lowongan/program-tersedia": {
         parameters: {
             query?: never;
@@ -3101,6 +3118,11 @@ export interface components {
             lokasi?: string | null;
             /** Format: uuid */
             program_id: string;
+            /**
+             * Format: int64
+             * @description Uang saku dalam rupiah per bulan; null bila belum diumumkan, 0 bila tidak ada.
+             */
+            uang_saku?: number | null;
         };
         BodyBuatTindakan: {
             /**
@@ -3401,6 +3423,11 @@ export interface components {
             /** Format: int32 */
             kuota: number;
             lokasi?: string | null;
+            /**
+             * Format: int64
+             * @description Uang saku dalam rupiah per bulan; null bila belum diumumkan, 0 bila tidak ada.
+             */
+            uang_saku?: number | null;
         };
         BodyUndang: {
             jenis: components["schemas"]["JenisMitra"];
@@ -3727,6 +3754,11 @@ export interface components {
             status: string;
             status_label: string;
             titik: components["schemas"]["TitikDto"][];
+            /**
+             * Format: int64
+             * @description Rupiah per bulan; kosong bila belum diumumkan.
+             */
+            uang_saku?: number | null;
         };
         DetailMitra: {
             /** @description Aksi yang boleh Anda lakukan sekarang. Hanya petunjuk tampilan; server memeriksa ulang. */
@@ -3909,6 +3941,27 @@ export interface components {
             /** @description 12 sampai 128 karakter, berbeda dari kata sandi lama dan dari email, dan bukan kata sandi umum atau berpola. */
             sandi_baru: string;
             sandi_lama: string;
+        };
+        HalamanBursa: {
+            /**
+             * Format: uuid
+             * @description Berkas Anda yang terkini; kosong bila belum mendaftar.
+             */
+            berkas_id?: string | null;
+            /** Format: int64 */
+            halaman: number;
+            lowongan: components["schemas"]["LowonganBursa"][];
+            /** @description Anda belum ditempatkan: belum mendaftar, atau berkas Anda masih Draf sampai Matching. */
+            masih_memilih: boolean;
+            /** @description Minat atau motivasi sudah diisi di formulir pendaftaran, sehingga kecocokan tidak hanya dari CPL prodi. */
+            minat_terisi: boolean;
+            pilihan_lokasi: string[];
+            /** @description Isi saringan, dari semua lowongan yang tayang. */
+            pilihan_program: components["schemas"]["ProgramBursa"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            ukuran: number;
         };
         HalamanDaftarBerkas: {
             berkas: components["schemas"]["BarisBerkas"][];
@@ -4585,6 +4638,45 @@ export interface components {
             /** Format: int64 */
             draf: number;
         };
+        LowonganBursa: {
+            /** @description Mengapa lowongan ini belum bisa dijadikan preferensi dan apa langkahnya; kosong bila sudah bisa. */
+            alasan_belum_bisa?: string | null;
+            deskripsi?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Kata dari CPL prodi Anda yang muncul di lowongan ini. */
+            istilah_cpl: string[];
+            /** @description Kata dari minat dan motivasi Anda yang muncul di lowongan ini. */
+            istilah_minat: string[];
+            jadwal_kerja?: components["schemas"]["SlotJadwal"][] | null;
+            judul: string;
+            kompetensi?: string | null;
+            /** Format: int32 */
+            kuota: number;
+            lokasi?: string | null;
+            mitra: string;
+            periode: string;
+            /** Format: uuid */
+            program_id: string;
+            /**
+             * Format: int64
+             * @description Kuota dikurangi mahasiswa yang sudah ditempatkan.
+             */
+            sisa_kuota: number;
+            skema: string;
+            /**
+             * Format: int32
+             * @description 0 sampai 100. Hanya petunjuk; keputusan ada pada mitra dan Biro Immersion.
+             */
+            skor: number;
+            /** @description Titik absen yang sudah diverifikasi Biro Immersion. */
+            titik: components["schemas"]["TitikBursa"][];
+            /**
+             * Format: int64
+             * @description Rupiah per bulan; kosong bila mitra belum mengumumkannya.
+             */
+            uang_saku?: number | null;
+        };
         /** @description Lowongan kandidat yang diterima mitra: bahan penilaian kesesuaian CPL oleh Kaprodi. */
         LowonganDiterima: {
             deskripsi?: string | null;
@@ -4971,6 +5063,12 @@ export interface components {
             nama: string;
             nim: string;
             prodi: string;
+        };
+        ProgramBursa: {
+            /** Format: uuid */
+            id: string;
+            periode: string;
+            skema: string;
         };
         ProgramDto: {
             /** Format: uuid */
@@ -5578,6 +5676,15 @@ export interface components {
             tenggat: string;
             terlambat: boolean;
         };
+        TitikBursa: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            nama: string;
+            /** Format: int32 */
+            radius_m: number;
+        };
         TitikDto: {
             /** @description Aksi yang boleh Anda lakukan pada titik ini: `verifikasi`, `ubah`, `hapus`. */
             aksi_tersedia: string[];
@@ -5678,6 +5785,8 @@ export interface components {
             pertanyaan: components["schemas"]["PertanyaanResponden"][];
             sudah_diisi: boolean;
         };
+        /** @enum {string} */
+        UrutanBursa: "cocok" | "terbaru" | "uang_saku";
         UsulSkor: {
             /** @description Nama komponen persis seperti di rubrik. */
             komponen: string;
@@ -8679,6 +8788,59 @@ export interface operations {
                     "application/json": components["schemas"]["HalamanLowongan"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+        };
+    };
+    lowongan_bursa: {
+        parameters: {
+            query?: {
+                /** @description Mulai dari 1. */
+                halaman?: number;
+                /** @description 1 sampai 50 (bawaan 10). */
+                ukuran?: number;
+                /** @description Setiap kata harus muncul di posisi, mitra, kompetensi, deskripsi, atau lokasi. */
+                cari?: string;
+                /** @description Batasi pada satu program (skema dan periode). */
+                program_id?: string;
+                /** @description Batasi pada satu lokasi dari `pilihan_lokasi`. */
+                lokasi?: string;
+                /** @description Hanya yang uang sakunya diumumkan dan lebih dari nol. */
+                ada_uang_saku?: boolean;
+                /** @description Hanya yang bisa Anda jadikan preferensi sekarang. */
+                bisa_dipilih?: boolean;
+                urut?: components["schemas"]["UrutanBursa"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HalamanBursa"];
+                };
+            };
+            /** @description Belum masuk */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyGalat"];
+                };
+            };
+            /** @description Bukan mahasiswa, atau akun belum tertaut ke SIAKAD */
             403: {
                 headers: {
                     [name: string]: unknown;

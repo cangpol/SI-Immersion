@@ -86,6 +86,8 @@ pub struct DetailLowongan {
     /// Hari dan jam kerja (WIB) tempat mahasiswa boleh absen; kosong bila belum ditetapkan. Disalin beku ke
     /// Learning Agreement saat LA dibuat.
     pub jadwal_kerja: Option<Vec<SlotJadwal>>,
+    /// Rupiah per bulan; kosong bila belum diumumkan.
+    pub uang_saku: Option<i64>,
     pub status: String,
     pub status_label: String,
     /// Alasan pengembalian terakhir dari Staf Biro (hanya bila lowongan dikembalikan ke Draf).
@@ -236,7 +238,7 @@ async fn muat_detail(
 ) -> Result<DetailLowongan, GalatApi> {
     let l = sqlx::query!(
         r#"SELECT l.id, l.mitra_id, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode,
-                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.jadwal_kerja AS "jadwal_kerja?", l.status::text AS "status!",
+                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.uang_saku::int8 AS "uang_saku?", l.jadwal_kerja AS "jadwal_kerja?", l.status::text AS "status!",
                   l.mentor_id, men.nama AS "mentor?", mentor_aktif(l.mentor_id, l.mitra_id) AS "mentor_aktif!"
            FROM lowongan l
            LEFT JOIN pengguna men ON men.id = l.mentor_id
@@ -331,6 +333,7 @@ async fn muat_detail(
         kuota: l.kuota,
         lokasi: l.lokasi,
         jadwal_kerja: l.jadwal_kerja.as_ref().and_then(jadwal::dari_json),
+        uang_saku: l.uang_saku,
         status_label: label_status(&l.status),
         status: l.status,
         alasan_pengembalian,
@@ -372,6 +375,8 @@ pub struct BodyBuatLowongan {
     pub lokasi: Option<String>,
     /// Hari dan jam kerja WIB; kosongkan (null) bila belum ditetapkan.
     pub jadwal_kerja: Option<Vec<SlotJadwal>>,
+    /// Uang saku dalam rupiah per bulan; null bila belum diumumkan, 0 bila tidak ada.
+    pub uang_saku: Option<i64>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -384,6 +389,8 @@ pub struct BodyUbahLowongan {
     pub lokasi: Option<String>,
     /// Hari dan jam kerja WIB; null menghapus jadwal.
     pub jadwal_kerja: Option<Vec<SlotJadwal>>,
+    /// Uang saku dalam rupiah per bulan; null bila belum diumumkan, 0 bila tidak ada.
+    pub uang_saku: Option<i64>,
 }
 
 fn opsional(t: &Option<String>, nama: &str, maks: usize) -> Result<Option<String>, GalatApi> {
@@ -403,6 +410,7 @@ struct Isi {
     kuota: i32,
     lokasi: Option<String>,
     jadwal_kerja: Option<serde_json::Value>,
+    uang_saku: Option<i64>,
 }
 
 fn periksa_isi(
@@ -412,6 +420,7 @@ fn periksa_isi(
     kuota: i32,
     lokasi: &Option<String>,
     jadwal_kerja: &Option<Vec<SlotJadwal>>,
+    uang_saku: Option<i64>,
 ) -> Result<Isi, GalatApi> {
     let judul = judul.trim();
     if judul.is_empty() || judul.chars().count() > 150 {
@@ -424,6 +433,11 @@ fn periksa_isi(
             "Kuota harus antara 1 dan 1000 mahasiswa.".into(),
         ));
     }
+    if uang_saku.is_some_and(|u| !(0..=100_000_000).contains(&u)) {
+        return Err(GalatApi::DataTidakValid(
+            "Uang saku per bulan harus antara Rp0 dan Rp100.000.000. Kosongkan bila belum diumumkan.".into(),
+        ));
+    }
     if let Some(j) = jadwal_kerja {
         jadwal::validasi(j).map_err(GalatApi::DataTidakValid)?;
     }
@@ -434,6 +448,7 @@ fn periksa_isi(
         kuota,
         lokasi: opsional(lokasi, "Lokasi", 300)?,
         jadwal_kerja: jadwal_kerja.as_ref().map(|j| json!(j)),
+        uang_saku,
     })
 }
 
@@ -459,6 +474,7 @@ pub async fn buat(
         b.kuota,
         &b.lokasi,
         &b.jadwal_kerja,
+        b.uang_saku,
     )?;
 
     let mut tx = status.db.begin().await?;
@@ -480,8 +496,8 @@ pub async fn buat(
         return Err(GalatApi::PrasyaratBelumTerpenuhi(vec![PESAN_PKS.into()]));
     }
     let id = sqlx::query_scalar!(
-        "INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, jadwal_kerja)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO lowongan (mitra_id, program_id, judul, deskripsi, kompetensi, kuota, lokasi, jadwal_kerja, uang_saku)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::int8) RETURNING id",
         mitra_id,
         b.program_id,
         isi.judul,
@@ -489,7 +505,8 @@ pub async fn buat(
         isi.kompetensi,
         isi.kuota,
         isi.lokasi,
-        isi.jadwal_kerja
+        isi.jadwal_kerja,
+        isi.uang_saku
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -561,18 +578,20 @@ pub async fn ubah(
         b.kuota,
         &b.lokasi,
         &b.jadwal_kerja,
+        b.uang_saku,
     )?;
     let mut tx = status.db.begin().await?;
     kunci_draf(&mut tx, &pengguna, id).await?;
     sqlx::query!(
-        "UPDATE lowongan SET judul = $2, deskripsi = $3, kompetensi = $4, kuota = $5, lokasi = $6, jadwal_kerja = $7 WHERE id = $1",
+        "UPDATE lowongan SET judul = $2, deskripsi = $3, kompetensi = $4, kuota = $5, lokasi = $6, jadwal_kerja = $7, uang_saku = $8::int8 WHERE id = $1",
         id,
         isi.judul,
         isi.deskripsi,
         isi.kompetensi,
         isi.kuota,
         isi.lokasi,
-        isi.jadwal_kerja
+        isi.jadwal_kerja,
+        isi.uang_saku
     )
     .execute(&mut *tx)
     .await?;

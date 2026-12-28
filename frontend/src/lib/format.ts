@@ -42,6 +42,11 @@ export function formatDesimal(n: number, digit = 2): string {
   return n.toFixed(digit).replace(".", ",");
 }
 
+/** Rupiah utuh dengan titik ribuan: 2500000 menjadi `Rp2.500.000`. */
+export function formatRupiah(n: number): string {
+  return `Rp${String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ".")}`;
+}
+
 const JENIS_DOKUMEN: Record<string, string> = {
   cv: "CV",
   portofolio: "Portofolio",

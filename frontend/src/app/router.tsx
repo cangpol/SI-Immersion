@@ -9,6 +9,7 @@ import { HalamanBeranda } from "../features/beranda/HalamanBeranda";
 import { HalamanGate } from "../features/gate/HalamanGate";
 import { HalamanPaketGate } from "../features/gate/HalamanPaketGate";
 import { HalamanKesehatan } from "../features/kesehatan/HalamanKesehatan";
+import { HalamanBursa } from "../features/matching/HalamanBursa";
 import { HalamanMatching } from "../features/matching/HalamanMatching";
 import { HalamanModul } from "../features/modul/HalamanModul";
 import { HalamanLogbookMinggu } from "../features/pelaksanaan/HalamanLogbookMinggu";
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
       { path: "/modul/pengguna/impor", element: <HalamanImporPengguna /> },
       { path: "/modul/pengguna/:id", element: <HalamanDetailPengguna /> },
       { path: "/modul/siakad", element: <HalamanSinkronSiakad /> },
+      { path: "/modul/lowongan", element: <HalamanBursa /> },
       { path: "/modul/matching", element: <HalamanMatching /> },
       { path: "/modul/gate", element: <HalamanGate /> },
       { path: "/modul/gate/paket/:id", element: <HalamanPaketGate /> },

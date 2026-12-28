@@ -230,6 +230,50 @@ pub async fn daftar(
     }))
 }
 
+/// Bahan kecocokan seorang mahasiswa: isian minat dan motivasi berkasnya, dan CPL prodinya.
+pub(super) struct Profil {
+    minat: String,
+    motivasi: String,
+    cpl: Vec<String>,
+}
+
+impl Profil {
+    pub(super) fn sebagai_mahasiswa(&self) -> Mahasiswa<'_> {
+        Mahasiswa {
+            minat: &self.minat,
+            motivasi: &self.motivasi,
+            cpl: &self.cpl,
+        }
+    }
+
+    pub(super) fn minat_terisi(&self) -> bool {
+        !(self.minat.trim().is_empty() && self.motivasi.trim().is_empty())
+    }
+}
+
+/// `berkas_id` kosong berarti mahasiswa belum mendaftar: hanya CPL prodi yang dipakai.
+pub(super) async fn muat_profil(
+    db: &sqlx::PgPool,
+    berkas_id: Option<Uuid>,
+    prodi_id: Uuid,
+) -> Result<Profil, sqlx::Error> {
+    let isian = sqlx::query_scalar!(
+        "SELECT isi FROM isian_berkas WHERE berkas_id = $1",
+        berkas_id
+    )
+    .fetch_optional(db)
+    .await?
+    .map(|v| isian_dari_json(&v))
+    .unwrap_or_default();
+    Ok(Profil {
+        minat: isian.minat.unwrap_or_default(),
+        motivasi: isian.motivasi.unwrap_or_default(),
+        cpl: sqlx::query_scalar!("SELECT deskripsi FROM cpl WHERE prodi_id = $1", prodi_id)
+            .fetch_all(db)
+            .await?,
+    })
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct LowonganRekomendasi {
     pub lowongan_id: Uuid,
@@ -291,15 +335,7 @@ pub async fn rekomendasi(
         ));
     }
 
-    let isian = sqlx::query_scalar!("SELECT isi FROM isian_berkas WHERE berkas_id = $1", id)
-        .fetch_optional(&status.db)
-        .await?
-        .map(|v| isian_dari_json(&v))
-        .unwrap_or_default();
-    let cpl: Vec<String> =
-        sqlx::query_scalar!("SELECT deskripsi FROM cpl WHERE prodi_id = $1", b.prodi_id)
-            .fetch_all(&status.db)
-            .await?;
+    let profil = muat_profil(&status.db, Some(id), b.prodi_id).await?;
     let pilihan = sqlx::query!(
         "SELECT lowongan_id, urutan FROM preferensi WHERE berkas_id = $1",
         id
@@ -312,7 +348,7 @@ pub async fn rekomendasi(
             sqlx::query!(
                 "SELECT l.id, l.judul, l.deskripsi, l.kompetensi, l.lokasi, l.kuota, m.nama AS mitra
                  FROM lowongan l JOIN mitra m ON m.id = l.mitra_id
-                 WHERE l.program_id = $1 AND l.status = 'dipublikasikan' AND m.status = 'aktif'",
+                 WHERE l.program_id = $1 AND lowongan_tayang(l.id)",
                 program
             )
             .fetch_all(&status.db)
@@ -321,11 +357,7 @@ pub async fn rekomendasi(
         None => Vec::new(),
     };
 
-    let mhs = Mahasiswa {
-        minat: isian.minat.as_deref().unwrap_or(""),
-        motivasi: isian.motivasi.as_deref().unwrap_or(""),
-        cpl: &cpl,
-    };
+    let mhs = profil.sebagai_mahasiswa();
     let mut lowongan: Vec<LowonganRekomendasi> = kandidat
         .into_iter()
         .map(|l| {

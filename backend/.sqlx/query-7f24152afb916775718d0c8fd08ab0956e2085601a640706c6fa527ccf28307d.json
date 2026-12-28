@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.judul, l.mitra_id FROM lowongan l JOIN mitra m ON m.id = l.mitra_id\n         WHERE l.id = ANY($1) AND l.program_id = $2 AND l.status = 'dipublikasikan' AND m.status = 'aktif'",
+  "query": "SELECT l.id, l.judul, l.mitra_id FROM lowongan l\n         WHERE l.id = ANY($1) AND l.program_id = $2 AND lowongan_tayang(l.id)",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       false
     ]
   },
-  "hash": "8808aa81b4e8bad4f21a1500168e2b4de28861345e1dbe028eb968f206ab490f"
+  "hash": "7f24152afb916775718d0c8fd08ab0956e2085601a640706c6fa527ccf28307d"
 }
