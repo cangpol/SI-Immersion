@@ -6,6 +6,7 @@ import { axe } from "vitest-axe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "../../app/Layout";
 import { ToastProvider } from "../../components/ui/Toast";
+import { DASHBOARD_PERAN } from "../../lib/peran";
 import { HalamanMasuk } from "../auth/HalamanMasuk";
 import { HalamanModul } from "../modul/HalamanModul";
 import { HalamanBeranda } from "./HalamanBeranda";
@@ -214,6 +215,19 @@ describe("Beranda", () => {
     await screen.findByText("Ani Lestari");
     const hasil = await axe(container, { rules: { "color-contrast": { enabled: false } } }); // jsdom tidak dapat menghitung warna; dicek di kontras.test.ts
     expect(hasil.violations).toEqual([]);
+  });
+});
+
+describe("dashboard peran di Beranda", () => {
+  it.each(Object.entries(DASHBOARD_PERAN))("%s melihat dashboard %s tanpa kartu \"belum tersedia\"", async (peran) => {
+    pasangServer({
+      "GET /api/saya": () => Response.json({ ...KAPRODI, peran: [{ ...KAPRODI.peran[0], peran }] }),
+      "GET /api/inbox": () => Response.json(inbox([])),
+    });
+    const { container } = tampil();
+    await screen.findByText("Tidak ada tugas yang menunggu Anda");
+    expect(container.querySelectorAll("#judul-dashboard")).toHaveLength(1);
+    expect(screen.queryByText("Dashboard belum tersedia")).not.toBeInTheDocument();
   });
 });
 

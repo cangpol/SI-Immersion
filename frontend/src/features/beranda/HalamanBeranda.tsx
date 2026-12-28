@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, ClipboardList } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useInbox, useSaya } from "../../api/kueri";
 import { useLihatPeringatanPks } from "../../api/mitra";
@@ -79,16 +79,6 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
       {dashboard === "Bimbingan" && <DashboardBimbingan />}
       {dashboard === "Mitra" && <DashboardMitra />}
       {dashboard === "Keuangan" && <DashboardKeuangan />}
-      {dashboard && !["Pimpinan", "Mutu", "Operasional", "Prodi"].includes(dashboard) && (
-        <Card aria-labelledby="judul-dashboard">
-          <CardHeader id="judul-dashboard" judul={`Dashboard ${dashboard}`} />
-          <EmptyState
-            ikon={ChartNoAxesColumn}
-            judul="Dashboard belum tersedia"
-            deskripsi="Dashboard ini dihitung dari data pelaksanaan (logbook, penilaian, kuota) yang modulnya belum dibuka. Sampai saat itu, kerjakan tugas di Inbox di atas."
-          />
-        </Card>
-      )}
     </div>
   );
 }
