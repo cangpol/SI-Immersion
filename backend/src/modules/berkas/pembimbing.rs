@@ -1,4 +1,4 @@
-//! Layar Kaprodi "Penunjukan Pembimbing": daftar berkas (tanpa atau sudah punya pembimbing) dan dosen yang boleh
+//! Layar Staf Biro "Penunjukan Pembimbing": daftar berkas (tanpa atau sudah punya pembimbing) dan dosen yang boleh
 //! dipilih. Aturan aksinya ada di `workflow::pembimbing`; di sini hanya HTTP dan kueri baca.
 
 use axum::{
@@ -11,12 +11,12 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     app::Status,
-    auth::{wajib_peran, Pengguna, Peran},
+    auth::{wajib_peran, Pengguna},
     error::{GalatApi, JsonAman},
     konteks::KonteksPermintaan,
     modules::inbox::pola_cari,
     workflow::{
-        pembimbing::{self, prodi_kaprodi, status_bimbingan_teks, AksiPembimbing, Perintah},
+        pembimbing::{self, status_bimbingan_teks, AksiPembimbing, Perintah, PERAN_PENUNJUK},
         StatusBerkas,
     },
 };
@@ -41,7 +41,7 @@ pub struct ParameterPembimbing {
     pub halaman: Option<i64>,
     /// 1 sampai 50 (bawaan 20).
     pub ukuran: Option<i64>,
-    /// Cari nama atau NIM mahasiswa.
+    /// Cari nama mahasiswa, NIM, atau nama prodi.
     pub cari: Option<String>,
     /// Bawaan `tanpa`.
     pub daftar: Option<DaftarPembimbing>,
@@ -79,37 +79,36 @@ pub struct HalamanPembimbing {
     pub total: i64,
     pub halaman: i64,
     pub ukuran: i64,
-    /// Semua dosen yang boleh dipilih di prodi yang Anda pimpin.
+    /// Semua dosen yang boleh dipilih, satu baris per prodi tempat perannya berlaku.
     pub dosen: Vec<DosenPilihan>,
 }
 
-/// Berkas di prodi Anda yang pembimbingnya dapat ditunjuk atau diganti, beserta dosen pilihan dan beban bimbingannya.
+/// Berkas di semua prodi yang pembimbingnya dapat ditunjuk atau diganti, beserta dosen pilihan dan beban bimbingannya.
 #[utoipa::path(get, path = "/api/pembimbing", operation_id = "pembimbing_daftar", params(ParameterPembimbing), responses(
     (status = 200, body = HalamanPembimbing),
     (status = 401, body = crate::error::BodyGalat, description = "Belum masuk"),
-    (status = 403, body = crate::error::BodyGalat, description = "Hanya Kaprodi"),
+    (status = 403, body = crate::error::BodyGalat, description = "Hanya Staf Biro Immersion"),
 ))]
 pub async fn daftar(
     State(status): State<Status>,
     pengguna: Pengguna,
     Query(q): Query<ParameterPembimbing>,
 ) -> Result<Json<HalamanPembimbing>, GalatApi> {
-    wajib_peran(&pengguna, &[Peran::Kaprodi])?;
+    wajib_peran(&pengguna, &[PERAN_PENUNJUK])?;
     let halaman = q.halaman.unwrap_or(1).clamp(1, 1_000_000);
     let ukuran = q.ukuran.unwrap_or(UKURAN_BAWAAN).clamp(1, UKURAN_MAKS);
     let tanpa = q.daftar.unwrap_or_default() == DaftarPembimbing::Tanpa;
     let pola = pola_cari(q.cari.as_deref());
-    let prodi = prodi_kaprodi(&pengguna);
     let statuses = status_bimbingan_teks();
 
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) AS "total!"
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           WHERE m.prodi_id = ANY($1) AND b.status::text = ANY($2)
-             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $3
-             AND ($4::text IS NULL OR m.nama ILIKE $4 OR m.nim ILIKE $4)"#,
-        &prodi,
+           JOIN prodi pr ON pr.id = m.prodi_id
+           WHERE b.status::text = ANY($1)
+             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $2
+             AND ($3::text IS NULL OR m.nama ILIKE $3 OR m.nim ILIKE $3 OR pr.nama ILIKE $3)"#,
         &statuses,
         tanpa,
         pola
@@ -126,12 +125,11 @@ pub async fn daftar(
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
            JOIN prodi pr ON pr.id = m.prodi_id
            LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id
-           WHERE m.prodi_id = ANY($1) AND b.status::text = ANY($2)
-             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $3
-             AND ($4::text IS NULL OR m.nama ILIKE $4 OR m.nim ILIKE $4)
+           WHERE b.status::text = ANY($1)
+             AND (NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)) = $2
+             AND ($3::text IS NULL OR m.nama ILIKE $3 OR m.nim ILIKE $3 OR pr.nama ILIKE $3)
            ORDER BY (b.status IN ('berjalan', 'intervensi')) DESC, b.status_sejak, b.id
-           LIMIT $5 OFFSET $6"#,
-        &prodi,
+           LIMIT $4 OFFSET $5"#,
         &statuses,
         tanpa,
         pola,
@@ -158,14 +156,13 @@ pub async fn daftar(
         DosenPilihan,
         r#"SELECT DISTINCT d.id, d.nama, d.nidn, pp.prodi_id AS "prodi_id!",
                   (SELECT count(*) FROM berkas_immersion b
-                    WHERE b.dosen_pembimbing_id = d.id AND b.status::text = ANY($2)) AS "bimbingan_aktif!"
+                    WHERE b.dosen_pembimbing_id = d.id AND b.status::text = ANY($1)) AS "bimbingan_aktif!"
            FROM dosen d
            JOIN pengguna p ON p.id = d.pengguna_id
            JOIN peran_pengguna pp ON pp.pengguna_id = p.id AND pp.peran = 'dosen_pembimbing'
                 AND pp.berlaku_mulai <= now() AND (pp.berlaku_sampai IS NULL OR pp.berlaku_sampai > now())
-           WHERE d.aktif AND p.aktif AND pp.prodi_id = ANY($1)
-           ORDER BY d.nama, d.id"#,
-        &prodi,
+           WHERE d.aktif AND p.aktif AND pp.prodi_id IS NOT NULL
+           ORDER BY d.nama, d.id, pp.prodi_id"#,
         &statuses
     )
     .fetch_all(&status.db)
@@ -204,7 +201,7 @@ pub struct HasilPembimbing {
 #[utoipa::path(post, path = "/api/pembimbing", operation_id = "pembimbing_aksi", request_body = BodyPembimbing, responses(
     (status = 200, body = HasilPembimbing),
     (status = 401, body = crate::error::BodyGalat, description = "Belum masuk"),
-    (status = 403, body = crate::error::BodyGalat, description = "Bukan Kaprodi, atau ada berkas di luar prodi Anda"),
+    (status = 403, body = crate::error::BodyGalat, description = "Bukan Staf Biro Immersion"),
     (status = 404, body = crate::error::BodyGalat, description = "Berkas tidak ada"),
     (status = 409, body = crate::error::BodyGalat, description = "Status berkas atau keberadaan pembimbing tidak sesuai aksi"),
     (status = 422, body = crate::error::BodyGalat, description = "Alasan kosong, pilihan berkas tidak sah, atau dosen tidak memenuhi syarat"),
@@ -233,23 +230,21 @@ pub async fn jalankan(
     }))
 }
 
-/// Berkas Berjalan (termasuk Intervensi) tanpa pembimbing aktif di prodi yang dipimpin pengguna; 0 bagi selain Kaprodi.
+/// Berkas Berjalan (termasuk Intervensi) tanpa pembimbing aktif di semua prodi; 0 bagi selain Staf Biro.
 /// Dipakai peringatan di Inbox.
 pub(crate) async fn jumlah_berjalan_tanpa_pembimbing(
     db: &PgPool,
     pengguna: &Pengguna,
 ) -> Result<i64, sqlx::Error> {
-    let prodi = prodi_kaprodi(pengguna);
-    if prodi.is_empty() {
+    if !pengguna.punya_peran(PERAN_PENUNJUK) {
         return Ok(0);
     }
     sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!"
            FROM berkas_immersion b
            JOIN mahasiswa_siakad m ON m.id = b.mahasiswa_id
-           WHERE m.prodi_id = ANY($1) AND b.status IN ('berjalan', 'intervensi')
-             AND NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)"#,
-        &prodi
+           WHERE b.status IN ('berjalan', 'intervensi')
+             AND NOT pembimbing_aktif(b.dosen_pembimbing_id, m.prodi_id)"#
     )
     .fetch_one(db)
     .await

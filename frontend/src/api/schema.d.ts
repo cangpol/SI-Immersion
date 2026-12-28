@@ -2057,7 +2057,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Berkas di prodi Anda yang pembimbingnya dapat ditunjuk atau diganti, beserta dosen pilihan dan beban bimbingannya. */
+        /** Berkas di semua prodi yang pembimbingnya dapat ditunjuk atau diganti, beserta dosen pilihan dan beban bimbingannya. */
         get: operations["pembimbing_daftar"];
         put?: never;
         /** Menunjuk atau mengganti Dosen Pembimbing. Semua berkas berhasil, atau tidak ada yang berubah. */
@@ -3860,7 +3860,7 @@ export interface components {
         HalamanInbox: {
             /**
              * Format: int64
-             * @description Peringatan bagi Kaprodi: berkas Berjalan atau Intervensi di prodinya yang belum punya Dosen Pembimbing
+             * @description Peringatan bagi Staf Biro: berkas Berjalan atau Intervensi di semua prodi yang belum punya Dosen Pembimbing
              *     (logbook dan laporannya tidak bisa divalidasi). 0 bagi peran lain; tidak ikut pencarian dan paginasi.
              */
             berjalan_tanpa_pembimbing: number;
@@ -3911,7 +3911,7 @@ export interface components {
         };
         HalamanPembimbing: {
             berkas: components["schemas"]["BerkasPembimbing"][];
-            /** @description Semua dosen yang boleh dipilih di prodi yang Anda pimpin. */
+            /** @description Semua dosen yang boleh dipilih, satu baris per prodi tempat perannya berlaku. */
             dosen: components["schemas"]["DosenPilihan"][];
             /** Format: int64 */
             halaman: number;
@@ -4686,7 +4686,7 @@ export interface components {
             /**
              * Format: int64
              * @description Untuk Dosen Pembimbing: mahasiswa prodi ini yang masih dibimbing. Mencabut perannya membuat mereka tanpa
-             *     pembimbing aktif sampai Kaprodi menggantinya.
+             *     pembimbing aktif sampai Staf Biro menggantinya.
              */
             bimbingan_terdampak?: number | null;
             boleh_dicabut: boolean;
@@ -12149,7 +12149,7 @@ export interface operations {
                 halaman?: number;
                 /** @description 1 sampai 50 (bawaan 20). */
                 ukuran?: number;
-                /** @description Cari nama atau NIM mahasiswa. */
+                /** @description Cari nama mahasiswa, NIM, atau nama prodi. */
                 cari?: string;
                 /** @description Bawaan `tanpa`. */
                 daftar?: components["schemas"]["DaftarPembimbing"];
@@ -12177,7 +12177,7 @@ export interface operations {
                     "application/json": components["schemas"]["BodyGalat"];
                 };
             };
-            /** @description Hanya Kaprodi */
+            /** @description Hanya Staf Biro Immersion */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12218,7 +12218,7 @@ export interface operations {
                     "application/json": components["schemas"]["BodyGalat"];
                 };
             };
-            /** @description Bukan Kaprodi, atau ada berkas di luar prodi Anda */
+            /** @description Bukan Staf Biro Immersion */
             403: {
                 headers: {
                     [name: string]: unknown;

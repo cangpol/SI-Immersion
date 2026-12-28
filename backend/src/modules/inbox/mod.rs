@@ -84,7 +84,7 @@ pub struct HalamanInbox {
     pub ukuran: i64,
     /// Rincian seluruh tugas per status, untuk ringkasan di Beranda.
     pub per_status: Vec<JumlahPerStatus>,
-    /// Peringatan bagi Kaprodi: berkas Berjalan atau Intervensi di prodinya yang belum punya Dosen Pembimbing
+    /// Peringatan bagi Staf Biro: berkas Berjalan atau Intervensi di semua prodi yang belum punya Dosen Pembimbing
     /// (logbook dan laporannya tidak bisa divalidasi). 0 bagi peran lain; tidak ikut pencarian dan paginasi.
     pub berjalan_tanpa_pembimbing: i64,
     /// Peringatan bagi PIC Mitra: penempatan berjalan di organisasinya tanpa Mentor aktif. 0 bagi peran lain.

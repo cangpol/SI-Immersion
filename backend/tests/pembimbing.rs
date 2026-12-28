@@ -1,5 +1,5 @@
-//! Tes penunjukan Dosen Pembimbing (`tunjuk_pembimbing`, `ganti_pembimbing`): aksi sah, urutan salah 409, peran dan
-//! cakupan salah 403, isian salah 422, satu transaksi untuk banyak berkas, daftar Kaprodi, dan peringatan Inbox.
+//! Tes penunjukan Dosen Pembimbing (`tunjuk_pembimbing`, `ganti_pembimbing`): aksi sah, urutan salah 409, peran
+//! salah 403, isian salah 422, satu transaksi untuk banyak berkas, daftar Staf Biro, dan peringatan Inbox.
 //! Perpindahan antrean logbook dan laporan saat pembimbing diganti diuji di tests/pelaksanaan.rs. Butuh PostgreSQL.
 
 mod common;
@@ -23,8 +23,8 @@ struct Dunia {
     pool: PgPool,
     prodi: [Uuid; 2],
     periode: Uuid,
+    staf: Sesi,
     kaprodi: Sesi,
-    kaprodi_lain: Sesi,
     /// (id tabel dosen, id pengguna)
     dosen_a: (Uuid, Uuid),
     dosen_b: (Uuid, Uuid),
@@ -76,11 +76,11 @@ async fn dunia(pool: PgPool) -> Dunia {
         &[("kaprodi", Some(prodi[0]), None)],
     )
     .await;
-    let (_, kaprodi_lain) = pengguna_dengan_sesi(
+    let (_, staf) = pengguna_dengan_sesi(
         &pool,
-        "kaprodi2@uji.test",
+        "staf@uji.test",
         "kampus",
-        &[("kaprodi", Some(prodi[1]), None)],
+        &[("staf_biro_immersion", None, None)],
     )
     .await;
     let a = dosen(&pool, "D1", "Ani Dosen", prodi[0]).await;
@@ -90,8 +90,8 @@ async fn dunia(pool: PgPool) -> Dunia {
         pool,
         prodi,
         periode,
+        staf,
         kaprodi,
-        kaprodi_lain,
         dosen_a: (a.0, a.1),
         dosen_b: (b.0, b.1),
         dosen_prodi_lain: (c.0, c.1),
@@ -164,11 +164,11 @@ async fn kirim_aksi(
 }
 
 async fn tunjuk(d: &Dunia, berkas: &[Uuid], dosen: Uuid) -> Respons {
-    kirim_aksi(d, &d.kaprodi, "tunjuk_pembimbing", berkas, dosen, None).await
+    kirim_aksi(d, &d.staf, "tunjuk_pembimbing", berkas, dosen, None).await
 }
 
 async fn ganti(d: &Dunia, berkas: &[Uuid], dosen: Uuid, alasan: Option<&str>) -> Respons {
-    kirim_aksi(d, &d.kaprodi, "ganti_pembimbing", berkas, dosen, alasan).await
+    kirim_aksi(d, &d.staf, "ganti_pembimbing", berkas, dosen, alasan).await
 }
 
 async fn pembimbing_db(d: &Dunia, berkas: Uuid) -> Option<Uuid> {
@@ -186,7 +186,7 @@ async fn hitung(d: &Dunia, sql: &str) -> i64 {
 const RIWAYAT: &str = "SELECT count(*) FROM riwayat_status WHERE aksi LIKE '%_pembimbing'";
 
 #[sqlx::test]
-async fn kaprodi_menunjuk_dari_eligible_sampai_intervensi_dan_tiap_berkas_tercatat(pool: PgPool) {
+async fn staf_biro_menunjuk_dari_eligible_sampai_intervensi_dan_tiap_berkas_tercatat(pool: PgPool) {
     let d = dunia(pool).await;
     let status = [
         "eligible",
@@ -215,7 +215,7 @@ async fn kaprodi_menunjuk_dari_eligible_sampai_intervensi_dan_tiap_berkas_tercat
         let (dari, ke, kini): (String, String, String) = sqlx::query_as(
             "SELECT r.dari_status, r.ke_status, b.status::text FROM riwayat_status r
              JOIN berkas_immersion b ON b.id = r.entitas_id
-             WHERE r.entitas_id = $1 AND r.aksi = 'tunjuk_pembimbing' AND r.peran = 'kaprodi'",
+             WHERE r.entitas_id = $1 AND r.aksi = 'tunjuk_pembimbing' AND r.peran = 'staf_biro_immersion'",
         )
         .bind(id)
         .fetch_one(&d.pool)
@@ -224,7 +224,7 @@ async fn kaprodi_menunjuk_dari_eligible_sampai_intervensi_dan_tiap_berkas_tercat
         assert_eq!((dari.as_str(), ke.as_str(), kini.as_str()), (s, s, s));
     }
     assert_eq!(
-        hitung(&d, "SELECT count(*) FROM jejak_audit WHERE aksi = 'tunjuk_pembimbing' AND pelaku_id IS NOT NULL AND peran = 'kaprodi'").await,
+        hitung(&d, "SELECT count(*) FROM jejak_audit WHERE aksi = 'tunjuk_pembimbing' AND pelaku_id IS NOT NULL AND peran = 'staf_biro_immersion'").await,
         7
     );
     // Dosen dan mahasiswa diberi tahu per berkas.
@@ -239,20 +239,9 @@ async fn kaprodi_menunjuk_dari_eligible_sampai_intervensi_dan_tiap_berkas_tercat
 }
 
 #[sqlx::test]
-async fn peran_lain_dan_kaprodi_prodi_lain_ditolak_403(pool: PgPool) {
+async fn selain_staf_biro_ditolak_403_termasuk_kaprodi(pool: PgPool) {
     let d = dunia(pool).await;
     let id = berkas(&d, "N1", 0, "berjalan").await;
-    let r = kirim_aksi(
-        &d,
-        &d.kaprodi_lain,
-        "tunjuk_pembimbing",
-        &[id],
-        d.dosen_a.0,
-        None,
-    )
-    .await;
-    assert_eq!(r.status, 403, "{}", r.json());
-
     let mitra: Uuid = sqlx::query_scalar(
         "INSERT INTO mitra (nama, jenis, status) VALUES ('PT', 'industri', 'aktif') RETURNING id",
     )
@@ -262,7 +251,8 @@ async fn peran_lain_dan_kaprodi_prodi_lain_ditolak_403(pool: PgPool) {
     for (peran, prodi, mitra) in [
         ("mahasiswa", None, None),
         ("dosen_pembimbing", Some(d.prodi[0]), None),
-        ("staf_biro_immersion", None, None),
+        // Kaprodi prodi mahasiswa itu sendiri pun tidak: pemilik keputusannya hanya Biro Immersion.
+        ("kaprodi", Some(d.prodi[0]), None),
         ("kepala_biro_immersion", None, None),
         ("pic_mitra", None, Some(mitra)),
         ("mentor_mitra", None, Some(mitra)),
@@ -398,14 +388,14 @@ async fn dosen_yang_tidak_memenuhi_syarat_ditolak_422(pool: PgPool) {
     assert_eq!(pembimbing_db(&d, id).await, None);
 
     // Dosen yang tidak memenuhi syarat juga tidak ditawarkan.
-    let r = panggil(&d.pool, "GET", "/api/pembimbing", &d.kaprodi, None).await;
+    let r = panggil(&d.pool, "GET", "/api/pembimbing", &d.staf, None).await;
     let nama: Vec<String> = r.json()["dosen"]
         .as_array()
         .unwrap()
         .iter()
         .map(|x| x["nama"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(nama, ["Ani Dosen", "Budi Dosen"]);
+    assert_eq!(nama, ["Ani Dosen", "Budi Dosen", "Citra Dosen"]);
 }
 
 #[sqlx::test]
@@ -419,9 +409,9 @@ async fn banyak_berkas_satu_transaksi_semua_atau_tidak_sama_sekali(pool: PgPool)
     assert_eq!(r.status, 409, "{}", r.json());
     assert!(r.json()["pesan"].as_str().unwrap().contains("Mahasiswa N2"));
     let r = tunjuk(&d, &[baik, prodi_lain], d.dosen_a.0).await;
-    assert_eq!(r.status, 403, "{}", r.json());
-    // Galat cakupan tidak membocorkan data berkas prodi lain.
-    assert!(!r.json()["pesan"].as_str().unwrap().contains("N3"));
+    // Biro mencakup semua prodi, tetapi dosennya tetap harus berperan di prodi tiap mahasiswa.
+    assert_eq!(r.status, 422, "{}", r.json());
+    assert!(r.json()["pesan"].as_str().unwrap().contains("Mahasiswa N3"));
     let r = tunjuk(&d, &[baik, Uuid::new_v4()], d.dosen_a.0).await;
     assert_eq!(r.status, 404, "{}", r.json());
     assert_eq!(pembimbing_db(&d, baik).await, None);
@@ -439,20 +429,20 @@ async fn banyak_berkas_satu_transaksi_semua_atau_tidak_sama_sekali(pool: PgPool)
         json!({ "aksi": "tunjuk_pembimbing", "berkas_ids": [baik], "dosen_id": d.dosen_a.0, "status": "berjalan" }),
         json!({ "aksi": "ajukan", "berkas_ids": [baik], "dosen_id": d.dosen_a.0 }),
     ] {
-        let r = panggil(&d.pool, "POST", "/api/pembimbing", &d.kaprodi, Some(body)).await;
+        let r = panggil(&d.pool, "POST", "/api/pembimbing", &d.staf, Some(body)).await;
         assert_eq!(r.status, 422, "{}", r.json());
     }
     assert_eq!(pembimbing_db(&d, baik).await, None);
 }
 
 #[sqlx::test]
-async fn daftar_kaprodi_disaring_prodi_dan_menghitung_bimbingan_aktif(pool: PgPool) {
+async fn daftar_staf_biro_mencakup_semua_prodi_dan_menghitung_bimbingan_aktif(pool: PgPool) {
     let d = dunia(pool).await;
     let eligible = berkas(&d, "N1", 0, "eligible").await;
     let berjalan = berkas(&d, "N2", 0, "berjalan").await;
     let selesai = berkas(&d, "N3", 0, "selesai").await;
     berkas(&d, "N4", 0, "draf").await;
-    berkas(&d, "N5", 1, "berjalan").await;
+    let prodi_lain = berkas(&d, "N5", 1, "berjalan").await;
     // Bimbingan yang sudah selesai pelaksanaan tidak lagi dihitung aktif.
     sqlx::query("UPDATE berkas_immersion SET dosen_pembimbing_id = $2 WHERE id = $1")
         .bind(selesai)
@@ -468,7 +458,7 @@ async fn daftar_kaprodi_disaring_prodi_dan_menghitung_bimbingan_aktif(pool: PgPo
                 &d.pool,
                 "GET",
                 &format!("/api/pembimbing{q}"),
-                &d.kaprodi,
+                &d.staf,
                 None,
             )
             .await;
@@ -485,12 +475,23 @@ async fn daftar_kaprodi_disaring_prodi_dan_menghitung_bimbingan_aktif(pool: PgPo
             .collect()
     };
 
-    // Bawaan: tanpa pembimbing, yang sedang berjalan lebih dulu; draf, selesai, dan prodi lain tidak ikut.
+    // Bawaan: tanpa pembimbing, yang sedang berjalan lebih dulu; draf dan selesai tidak ikut.
     let v = daftar("").await;
-    assert_eq!(v["total"], 2);
-    assert_eq!(ids(&v), [berjalan.to_string(), eligible.to_string()]);
+    assert_eq!(v["total"], 3);
+    assert_eq!(
+        ids(&v),
+        [
+            berjalan.to_string(),
+            prodi_lain.to_string(),
+            eligible.to_string()
+        ]
+    );
     assert_eq!(daftar("?daftar=ada").await["total"], 0);
     assert_eq!(daftar("?cari=N1").await["total"], 1);
+    // Pencarian juga mengenali nama prodi, agar Biro dapat menyaring per prodi.
+    let v = daftar("?cari=P2").await;
+    assert_eq!(v["total"], 1);
+    assert_eq!(ids(&v), [prodi_lain.to_string()]);
 
     assert_eq!(tunjuk(&d, &[berjalan], d.dosen_a.0).await.status, 200);
     let v = daftar("?daftar=ada").await;
@@ -502,19 +503,12 @@ async fn daftar_kaprodi_disaring_prodi_dan_menghitung_bimbingan_aktif(pool: PgPo
 }
 
 #[sqlx::test]
-async fn inbox_memperingatkan_kaprodi_tentang_berkas_berjalan_tanpa_pembimbing(pool: PgPool) {
+async fn inbox_memperingatkan_staf_biro_tentang_berkas_berjalan_tanpa_pembimbing(pool: PgPool) {
     let d = dunia(pool).await;
     let berjalan = berkas(&d, "N1", 0, "berjalan").await;
     let intervensi = berkas(&d, "N2", 0, "intervensi").await;
     berkas(&d, "N3", 0, "eligible").await; // belum pelaksanaan: tidak diperingatkan
     berkas(&d, "N4", 1, "berjalan").await;
-    let (_, staf) = pengguna_dengan_sesi(
-        &d.pool,
-        "staf@uji.test",
-        "kampus",
-        &[("staf_biro_immersion", None, None)],
-    )
-    .await;
     let jumlah = |sesi: &Sesi| {
         let sesi = Sesi {
             token: sesi.token.clone(),
@@ -528,9 +522,8 @@ async fn inbox_memperingatkan_kaprodi_tentang_berkas_berjalan_tanpa_pembimbing(p
                 .clone()
         }
     };
-    assert_eq!(jumlah(&d.kaprodi).await, 2);
-    assert_eq!(jumlah(&d.kaprodi_lain).await, 1);
-    assert_eq!(jumlah(&staf).await, 0);
+    assert_eq!(jumlah(&d.staf).await, 3);
+    assert_eq!(jumlah(&d.kaprodi).await, 0);
 
     assert_eq!(
         tunjuk(&d, &[berjalan, intervensi], d.dosen_a.0)
@@ -538,12 +531,11 @@ async fn inbox_memperingatkan_kaprodi_tentang_berkas_berjalan_tanpa_pembimbing(p
             .status,
         200
     );
-    assert_eq!(jumlah(&d.kaprodi).await, 0);
-    assert_eq!(jumlah(&d.kaprodi_lain).await, 1);
+    assert_eq!(jumlah(&d.staf).await, 1);
 }
 
 #[sqlx::test]
-async fn pembimbing_yang_perannya_dicabut_kembali_masuk_daftar_dan_peringatan_kaprodi(
+async fn pembimbing_yang_perannya_dicabut_kembali_masuk_daftar_dan_peringatan_staf_biro(
     pool: PgPool,
 ) {
     let d = dunia(pool).await;
@@ -552,8 +544,8 @@ async fn pembimbing_yang_perannya_dicabut_kembali_masuk_daftar_dan_peringatan_ka
     let ambil = |daftar: &'static str| {
         let pool = d.pool.clone();
         let sesi = Sesi {
-            token: d.kaprodi.token.clone(),
-            csrf: d.kaprodi.csrf.clone(),
+            token: d.staf.token.clone(),
+            csrf: d.staf.csrf.clone(),
         };
         async move {
             panggil(
@@ -605,7 +597,7 @@ async fn pembimbing_yang_perannya_dicabut_kembali_masuk_daftar_dan_peringatan_ka
     assert_eq!(tanpa["berkas"][0]["pembimbing"], "Ani Dosen");
     assert_eq!(tanpa["berkas"][0]["pembimbing_nonaktif"], true);
     assert_eq!(ambil("ada").await["total"], 0);
-    let inbox = panggil(&d.pool, "GET", "/api/inbox", &d.kaprodi, None).await;
+    let inbox = panggil(&d.pool, "GET", "/api/inbox", &d.staf, None).await;
     assert_eq!(inbox.json()["berjalan_tanpa_pembimbing"], 1);
 
     // Masih tercatat punya pembimbing, jadi aksinya ganti dengan alasan; tunjuk ditolak.

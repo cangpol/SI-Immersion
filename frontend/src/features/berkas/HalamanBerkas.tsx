@@ -107,13 +107,13 @@ export function HalamanBerkasSaya() {
   if (!saya) return null;
 
   if (!mahasiswa) {
-    const kaprodi = saya.peran.some((p) => p.peran === "kaprodi");
+    const stafBiro = saya.peran.some((p) => p.peran === "staf_biro_immersion");
     return (
       <div className="flex flex-col gap-4">
         <h1 className="text-2xl font-extrabold text-navy">Berkas</h1>
-        {kaprodi && (
+        {stafBiro && (
           <Card aria-labelledby="judul-penunjukan">
-            <CardHeader id="judul-penunjukan" judul="Tunjuk Dosen Pembimbing" deskripsi="Pilih pembimbing untuk mahasiswa prodi Anda, atau ganti pembimbing yang sudah ditunjuk." />
+            <CardHeader id="judul-penunjukan" judul="Tunjuk Dosen Pembimbing" deskripsi="Pilih pembimbing untuk mahasiswa di semua prodi, atau ganti pembimbing yang sudah ditunjuk." />
             <CardBody>
               <Link to="/modul/berkas/pembimbing" className={kelasButton("primary", "w-full sm:w-auto")}>
                 Buka Penunjukan Pembimbing

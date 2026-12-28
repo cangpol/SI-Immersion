@@ -6,7 +6,7 @@
 -- kode aplikasi: penempatan dimulai pada GREATEST(tanggal buka periode, hari ini) dan periode seed baru dibuka tahun
 -- depan, sehingga belum ada minggu logbook. Di database e2e, penempatan baru diperlakukan sudah berjalan 14 hari
 -- (waktu server tidak dipalsukan; hanya tanggal mulai penempatan yang digeser).
--- Dosen Pembimbing TIDAK diisi di sini: spek 07 menunjuknya lewat layar Kaprodi.
+-- Dosen Pembimbing TIDAK diisi di sini: spek 07 menunjuknya lewat layar Staf Biro.
 -- Aturan Skema program e2e juga diberi satu jenis laporan dua mingguan.
 BEGIN;
 
