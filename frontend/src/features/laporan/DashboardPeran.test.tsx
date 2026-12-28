@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pasangServer, tampilRute, type PetaServer } from "../../test-utils";
+import { pasangServer, SAYA_STAF, tampilRute, type PetaServer } from "../../test-utils";
 import { DashboardBerkasSaya } from "./DashboardBerkasSaya";
 import { DashboardBimbingan } from "./DashboardBimbingan";
 import { DashboardKeuangan } from "./DashboardKeuangan";
@@ -70,6 +70,27 @@ function pasang(peta: PetaServer = {}) {
 const tampil = (el: React.ReactElement) => tampilRute([{ path: "/", element: el }], "/");
 afterEach(() => vi.unstubAllGlobals());
 const AKSES = { kode: "dilarang", pesan: "Peran Anda tidak memiliki izin untuk aksi ini. Hubungi Biro IT bila seharusnya Anda memilikinya." };
+
+describe("Pemilih periode dashboard", () => {
+  it("periode gagal dimuat: menampilkan pesan server, bukan Belum ada periode", async () => {
+    pasang({ "GET /api/periode": () => Response.json(AKSES, { status: 403 }) });
+    tampil(<DashboardMitra />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Hubungi Biro IT");
+    expect(screen.queryByText("Belum ada periode")).not.toBeInTheDocument();
+  });
+
+  it("tanpa periode: tautan ke modul Program hanya bagi yang menunya punya", async () => {
+    const kosong = { "GET /api/periode": () => Response.json([]) };
+    pasang({ ...kosong, "GET /api/saya": () => Response.json({ ...SAYA_STAF, menu: ["keuangan"] }) });
+    const { unmount } = tampil(<DashboardKeuangan />);
+    expect(await screen.findByText("Belum ada periode")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Buka modul Program" })).not.toBeInTheDocument();
+    unmount();
+    pasang({ ...kosong, "GET /api/saya": () => Response.json(SAYA_STAF) });
+    tampil(<DashboardKeuangan />);
+    expect(await screen.findByRole("link", { name: "Buka modul Program" })).toBeInTheDocument();
+  });
+});
 
 describe("Dashboard Berkas Saya", () => {
   it("menampilkan logbook, SKS, nilai semester, dan administrasi dari server", async () => {

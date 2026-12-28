@@ -109,6 +109,12 @@ DATABASE_URL="$MIGRATOR_DATABASE_URL" cargo test
 - Frontend: token desain ada di `frontend/src/styles/index.css` (satu sumber, dibaca juga oleh tes kontras). Komponen di
   `src/components/ui/`, kerangka di `src/app/`, fitur di `src/features/<modul>/`. Menu dan rute hanya dari `/api/saya`;
   modul yang belum dibangun menampilkan halaman "belum dibuka", bukan jalur sementara.
+- `GET /api/berkas?halaman=&ukuran=&cari=&kelompok=`: daftar berkas menurut cakupan (`peran_boleh_lihat_berkas`), hanya
+  membaca, untuk menu Berkas, Pelaksanaan (Biro, Kaprodi, PIC Mitra), dan Presensi (Biro, Mentor). `kelompok` adalah
+  tahap: `pendaftaran`, `penempatan`, `pelaksanaan`, `asesmen`, `berhenti`. Berkas yang sedang berjalan memuat jumlah
+  logbook menunggu dan persentase kehadiran; `boleh_buka_pelaksanaan` salah bagi PIC Mitra, yang hanya melihat jumlahnya.
+- Menu Laporan (`/modul/laporan`) menampilkan indikator satu periode dan unduhan untuk peran yang boleh membaca
+  `GET /api/laporan/indikator`; BAA, Biro Keuangan, dan Biro IT tidak punya menu ini.
 - Aksi dari Inbox memakai satu-satunya pintu `POST /api/berkas/{id}/aksi`; frontend tidak pernah mengirim status.
 - Masuk mode pengembangan (`npm run dev`) menampilkan panel "Masuk (pengembangan)"; tidak ikut build produksi.
 
@@ -236,7 +242,7 @@ npm run e2e:siapkan                 # hanya menyiapkan lingkungannya
 - **Tenggat** dari waktu server: Senin 23.59 WIB sesudah periode berakhir; lewat tenggat hanya penanda `terlambat`. Antrean pemeriksa (`GET /api/pelaksanaan/antrean`) diturunkan saat dibaca, jadi ikut pindah saat PIC mengganti Mentor; umur 7, 10, dan 14 hari hanya ditampilkan (pekerja eskalasi ada di Prompt 13).
 - **Antrean pemeriksa** (irisan E): Mentor dan Dosen membuka `/modul/pelaksanaan` (daftar tugas gabungan, terlama dulu, badge tahap 7/10/14 hari) lalu halaman tinjauan hanya-baca (`/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu` dan `.../laporan/:berkasId/:laporanId`); tombol aksi mengikuti flag `boleh_*` dari server. e2e spek 07 menjalankan rantai penuh, diawali penunjukan pembimbing lewat layar Staf Biro. `seeds/e2e_m6.sql` hanya menggeser tanggal mulai penempatan 14 hari agar ada minggu logbook.
 - **Penunjukan Pembimbing** (hanya Staf Biro, untuk semua prodi; Kaprodi tidak; `/modul/berkas/pembimbing`): `GET /api/pembimbing` (berkas semua prodi tanpa atau sudah punya pembimbing, plus dosen pilihan dan jumlah bimbingan aktif) dan `POST /api/pembimbing` dengan aksi `tunjuk_pembimbing` atau `ganti_pembimbing` (alasan wajib), 1 sampai 50 berkas dalam satu transaksi, dari Eligible sampai Berjalan termasuk Intervensi. Dosen harus berperan `dosen_pembimbing` aktif di prodi mahasiswa. Status berkas tidak berubah, jadi aturannya ada di `workflow/pembimbing.rs`, bukan `transisi_berkas`; tiap berkas tercatat di `riwayat_status` dan `jejak_audit`. Antrean Dosen ikut pindah karena diturunkan saat dibaca; umur tugas tidak direset. Inbox Staf Biro memperingatkan berkas Berjalan atau Intervensi tanpa pembimbing aktif; pembimbing yang perannya dicabut ikut dihitung dan diganti lewat `ganti_pembimbing`. Kunjungan terjadwal dan kasus milik dosen lama tidak ikut dipindahkan.
-- **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Peran lain masih melihat tempat sementara sampai antrean pemeriksa dibuka.
+- **Frontend** `/modul/pelaksanaan` (mahasiswa): tab Logbook (kartu per minggu dengan badge dan penanda terlambat) dan Laporan; `/modul/pelaksanaan/logbook/:minggu` adalah form satu minggu (halaman penuh, mobile-first). Draf yang belum tersimpan ke server disimpan di `localStorage` perangkat (hanya teks isian dan versi dasar) dan bisa dikirim saat daring; bila versi server berubah, pengguna memilih "Pakai isian server" atau "Timpa dengan draf saya". Biro Immersion, Kaprodi, dan PIC Mitra melihat daftar mahasiswa yang sedang berjalan; Biro dan Kaprodi membuka logbook dan laporannya di `/modul/pelaksanaan/berkas/:berkasId` (hanya membaca). e2e `08b-menu-biro.spec.ts`.
 
 ## Presensi foto berlokasi (M6, irisan A sampai E)
 
@@ -246,6 +252,8 @@ Baru fondasi; endpoint absen menyusul. Yang sudah ada: migrasi `20261118000012_p
 - **Jadwal kerja**: PIC Mitra mengisi `jadwal_kerja` di lowongan (hari 1 sampai 7 dan jam `HH:MM`; kosong = belum ditetapkan). Nilainya disalin beku ke Learning Agreement saat LA dibuat; mengubah jadwal sesudahnya hanya lewat amandemen LA.
 - **Persetujuan lokasi** dicatat pada tanda tangan mahasiswa (`persetujuan_lokasi`), terpisah dari persetujuan data pribadi; keduanya wajib (422). Tanda tangan yang sudah ada tidak diubah: mahasiswa yang menandatangani sebelum migrasi ini harus menyetujui ulang lewat amandemen LA sebelum bisa absen.
 - **Tabel `presensi` dan `izin_presensi`** dijaga trigger: presensi tidak bisa diubah atau dihapus setelah terkirim (hanya keputusan Mentor sekali dari `menunggu`, dan penanda foto sudah dihapus sekali); izin hanya diputuskan sekali dari `diajukan`; satu presensi per jenis per hari, satu izin berlaku per hari.
+
+- **Persentase per program**: `GET /api/presensi/ringkasan` (hanya Biro Immersion) dan menu Presensi. Perhitungannya satu dengan peringatan dini kehadiran (`monitoring::peringatan`): hari hadir tervalidasi dibagi hari kerja menurut LA, sampai kemarin.
 
 ### Irisan B: absen, kalender, dan foto
 

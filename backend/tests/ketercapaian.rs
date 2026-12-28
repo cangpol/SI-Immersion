@@ -337,13 +337,15 @@ async fn cakupan_kaprodi_dekan_dan_peran_lain(pool: PgPool) {
     for s in [&d.mhs, &d.pic, &d.keuangan] {
         assert_eq!(ambil(&d, s, "").await.status, 403);
     }
-    // Pemilih periode: pembaca laporan boleh membaca daftar periode; peran lain tetap tidak.
+    // Pemilih periode: pembaca laporan dan dashboard boleh membaca daftar periode; peran lain tetap tidak.
     for (sesi, status) in [
         (&d.lpm, 200),
         (&d.dekan2, 200),
         (&d.kaprodi1, 200),
+        // Dashboard Mitra dan Keuangan juga memilih periode.
+        (&d.pic, 200),
+        (&d.keuangan, 200),
         (&d.mhs, 403),
-        (&d.keuangan, 403),
     ] {
         assert_eq!(
             panggil(&d.pool, "GET", "/api/periode", sesi, None)

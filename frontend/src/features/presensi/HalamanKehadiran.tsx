@@ -1,14 +1,15 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowLeft, FileText, Image as IkonFoto } from "lucide-react";
+import { FileText, Image as IkonFoto } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useSaya } from "../../api/kueri";
 import { useAksiIzin, useAksiPresensi, useBuktiIzin, useFotoPresensi, usePresensi, type IzinDto, type PresensiDto } from "../../api/presensi";
-import { Button, kelasButton } from "../../components/ui/Button";
+import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { FormField } from "../../components/ui/FormField";
 import { Textarea } from "../../components/ui/Input";
+import { TautanKembali } from "../../components/ui/TautanKembali";
 import { useToast } from "../../components/ui/Toast";
 import { pesanGalat } from "../../lib/galat";
 import { KalenderKehadiran } from "./KalenderKehadiran";
@@ -136,6 +137,7 @@ function KeputusanMentor({
 export function HalamanKehadiran() {
   const { berkasId = "" } = useParams();
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const bulan = params.get("bulan") ?? undefined;
   const saya = useSaya();
   const toast = useToast();
@@ -145,12 +147,7 @@ export function HalamanKehadiran() {
   const bukti = useBuktiIzin();
   const mentor = saya.data?.peran.some((p) => p.peran === "mentor_mitra") ?? false;
 
-  const kembali = (
-    <Link to="/modul/pelaksanaan" className={kelasButton("ghost", "mb-2 -ml-3 self-start")}>
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Kembali ke antrean
-    </Link>
-  );
+  const kembali = <TautanKembali path="/modul/pelaksanaan" label="Kembali ke antrean" />;
   if (q.isPending) {
     return (
       <div className="flex flex-col">
@@ -245,7 +242,7 @@ export function HalamanKehadiran() {
         <Card aria-labelledby="judul-kalender">
           <CardHeader id="judul-kalender" judul="Kalender kehadiran" />
           <CardBody>
-            <KalenderKehadiran data={d} onGeser={(b) => setParams({ bulan: b })} aksiPresensi={barisPresensi} aksiIzin={barisIzin} />
+            <KalenderKehadiran data={d} onGeser={(b) => setParams({ bulan: b }, { state })} aksiPresensi={barisPresensi} aksiIzin={barisIzin} />
           </CardBody>
         </Card>
       </div>

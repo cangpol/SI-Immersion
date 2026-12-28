@@ -43,7 +43,7 @@ const PERAN_LIHAT: [Peran; 4] = [
 
 /// Daftar periode hanya berisi nama, tanggal, dan ambang CPL; pemilih periode di laporan Outcome memerlukannya, jadi
 /// peran pembaca laporan ikut boleh membacanya (tanpa akses ke Program atau Aturan Skema).
-const PERAN_LIHAT_PERIODE: [Peran; 7] = [
+const PERAN_LIHAT_PERIODE: [Peran; 10] = [
     Peran::StafBiroImmersion,
     Peran::KepalaBiroImmersion,
     Peran::Kaprodi,
@@ -51,6 +51,10 @@ const PERAN_LIHAT_PERIODE: [Peran; 7] = [
     Peran::Lpm,
     Peran::Dekan,
     Peran::Rektor,
+    // Pemilih periode di dashboard Mitra dan Keuangan.
+    Peran::PicMitra,
+    Peran::BiroKerjaSama,
+    Peran::BiroKeuangan,
 ];
 
 pub fn rute() -> Router<Status> {

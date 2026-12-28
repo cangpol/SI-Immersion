@@ -10,6 +10,8 @@
 //! Hanya berkas yang sedang berjalan atau dalam intervensi dinilai. Tenggat respons 2 hari kerja dan eskalasi ke Kepala
 //! Biro dikerjakan pekerja notifikasi, karena butuh waktu "pertama terdeteksi".
 
+use std::collections::HashMap;
+
 use axum::{
     extract::{Path, Query, State},
     Json,
@@ -317,9 +319,24 @@ struct Kandidat {
     nilai_formatif: Option<i16>,
     hadir: Vec<NaiveDate>,
     dikecualikan: Vec<NaiveDate>,
+    program_id: Option<Uuid>,
     ambang_logbook: Option<i16>,
     ambang_nilai: Option<i16>,
     ambang_kehadiran: Option<i16>,
+}
+
+impl Kandidat {
+    /// Kosong bila LA belum punya jadwal kerja.
+    fn kehadiran(&self) -> Option<Kehadiran> {
+        let slot = self.jadwal.as_ref().and_then(jadwal::dari_json)?;
+        Some(hitung_kehadiran(
+            &slot,
+            self.mulai,
+            self.hari_ini,
+            &self.hadir,
+            &self.dikecualikan,
+        ))
+    }
 }
 
 fn periksa(k: &Kandidat) -> Vec<PeringatanDto> {
@@ -358,8 +375,7 @@ fn periksa(k: &Kandidat) -> Vec<PeringatanDto> {
         ));
     }
     let a_hadir = k.ambang_kehadiran.unwrap_or(BAWAAN_KEHADIRAN_PERSEN);
-    if let Some(slot) = k.jadwal.as_ref().and_then(jadwal::dari_json) {
-        let h = hitung_kehadiran(&slot, k.mulai, k.hari_ini, &k.hadir, &k.dikecualikan);
+    if let Some(h) = k.kehadiran() {
         if h.rendah(a_hadir) {
             let persen = h.persen().unwrap_or(0.0);
             hasil.push(dasar(
@@ -416,19 +432,19 @@ pub async fn peringatan(
     ))
 }
 
-/// Menghitung peringatan yang berlaku sekarang. Dipakai endpoint (disaring menurut peran) dan pembangkit (semua berkas).
+/// Berkas Berjalan atau Intervensi dengan penempatan aktif, beserta fakta untuk peringatan dan kehadiran.
 /// `semua` = tanpa penyaringan peran; selain itu hanya berkas bimbingan `pengguna_id` atau prodi dalam `prodi`.
-pub(crate) async fn hitung(
+async fn muat_kandidat(
     db: &sqlx::PgPool,
-    berkas_id: Option<Uuid>,
+    berkas_ids: Option<&[Uuid]>,
     semua: bool,
     pengguna_id: Uuid,
     prodi: &[Uuid],
     batas: i64,
-) -> Result<Vec<PeringatanDto>, sqlx::Error> {
-    let kandidat = sqlx::query_as!(
+) -> Result<Vec<Kandidat>, sqlx::Error> {
+    sqlx::query_as!(
         Kandidat,
-        r#"SELECT b.id AS berkas_id, m.nama AS mahasiswa, m.nim, pr.nama AS prodi,
+        r#"SELECT b.id AS berkas_id, m.nama AS mahasiswa, m.nim, pr.nama AS prodi, b.program_id AS "program_id?",
                   pe.tanggal_mulai AS mulai,
                   (now() AT TIME ZONE 'Asia/Jakarta')::date AS "hari_ini!",
                   la.jadwal_kerja AS "jadwal?: serde_json::Value",
@@ -459,19 +475,83 @@ pub(crate) async fn hitung(
            LEFT JOIN dosen d ON d.id = b.dosen_pembimbing_id AND pembimbing_aktif(d.id, m.prodi_id)
            LEFT JOIN ambang_peringatan a ON a.periode_id = b.periode_id
            WHERE b.status IN ('berjalan', 'intervensi')
-             AND ($1::uuid IS NULL OR b.id = $1)
+             AND ($1::uuid[] IS NULL OR b.id = ANY($1))
              AND ($2::bool OR d.pengguna_id = $3 OR m.prodi_id = ANY($4))
            ORDER BY m.nama, b.id
            LIMIT $5"#,
-        berkas_id,
+        berkas_ids as Option<&[Uuid]>,
         semua,
         pengguna_id,
         prodi,
         batas
     )
     .fetch_all(db)
+    .await
+}
+
+/// Menghitung peringatan yang berlaku sekarang. Dipakai endpoint (disaring menurut peran) dan pembangkit (semua berkas).
+/// Penyaringan `semua`, `pengguna_id`, dan `prodi` sama dengan `muat_kandidat`.
+pub(crate) async fn hitung(
+    db: &sqlx::PgPool,
+    berkas_id: Option<Uuid>,
+    semua: bool,
+    pengguna_id: Uuid,
+    prodi: &[Uuid],
+    batas: i64,
+) -> Result<Vec<PeringatanDto>, sqlx::Error> {
+    let ids = berkas_id.map(|id| [id]);
+    let kandidat = muat_kandidat(
+        db,
+        ids.as_ref().map(|i| i.as_slice()),
+        semua,
+        pengguna_id,
+        prodi,
+        batas,
+    )
     .await?;
     Ok(kandidat.iter().flat_map(periksa).collect())
+}
+
+/// Kehadiran tervalidasi tiap berkas, dengan perhitungan yang sama dengan peringatan dini. Pemanggil sudah menyaring
+/// cakupannya. Berkas tanpa jadwal kerja di LA tidak ikut.
+pub(crate) async fn kehadiran_berkas(
+    db: &sqlx::PgPool,
+    berkas_ids: &[Uuid],
+) -> Result<HashMap<Uuid, Kehadiran>, sqlx::Error> {
+    Ok(
+        muat_kandidat(db, Some(berkas_ids), true, Uuid::nil(), &[], i64::MAX)
+            .await?
+            .iter()
+            .filter_map(|k| Some((k.berkas_id, k.kehadiran()?)))
+            .collect(),
+    )
+}
+
+/// Kehadiran seluruh peserta satu program.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct KehadiranProgram {
+    pub peserta: i64,
+    pub hadir: i32,
+    pub wajib: i32,
+}
+
+/// Kehadiran per program yang punya peserta sedang berjalan, dari seluruh berkas.
+pub(crate) async fn kehadiran_per_program(
+    db: &sqlx::PgPool,
+) -> Result<HashMap<Uuid, KehadiranProgram>, sqlx::Error> {
+    let mut hasil: HashMap<Uuid, KehadiranProgram> = HashMap::new();
+    for k in muat_kandidat(db, None, true, Uuid::nil(), &[], i64::MAX).await? {
+        let Some(program) = k.program_id else {
+            continue;
+        };
+        let h = hasil.entry(program).or_default();
+        h.peserta += 1;
+        if let Some(x) = k.kehadiran() {
+            h.hadir += x.hadir;
+            h.wajib += x.wajib;
+        }
+    }
+    Ok(hasil)
 }
 
 #[cfg(test)]

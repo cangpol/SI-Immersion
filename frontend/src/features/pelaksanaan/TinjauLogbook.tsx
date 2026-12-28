@@ -1,9 +1,10 @@
-import { ArrowLeft, CalendarCheck, Download, Info } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { CalendarCheck, Download, Info } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAksiLogbookPemeriksa, useDetailLogbook, useUnduhBukti, type DetailLogbook } from "../../api/pelaksanaan";
 import { Button, kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { TautanKembali } from "../../components/ui/TautanKembali";
 import { useToast } from "../../components/ui/Toast";
 import { formatTanggal, formatTanggalJam, formatUkuran } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
@@ -111,16 +112,12 @@ function Isi({ d }: { d: DetailLogbook }) {
 export function TinjauLogbook() {
   const { berkasId = "", minggu = "" } = useParams();
   const navigasi = useNavigate();
+  const { state } = useLocation();
   const toast = useToast();
   const detail = useDetailLogbook(berkasId, minggu);
   const aksi = useAksiLogbookPemeriksa();
 
-  const kembali = (
-    <Link to="/modul/pelaksanaan" className={kelasButton("ghost", "mb-2 -ml-3 self-start")}>
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Kembali ke antrean
-    </Link>
-  );
+  const kembali = <TautanKembali path="/modul/pelaksanaan" label="Kembali ke antrean" />;
 
   if (detail.isPending) {
     return (
@@ -168,7 +165,7 @@ export function TinjauLogbook() {
   return (
     <div className="flex flex-col">
       {kembali}
-      <Link to={`/modul/pelaksanaan/kehadiran/${berkasId}`} className={kelasButton("ghost", "mb-2 -ml-3 self-start")}>
+      <Link to={`/modul/pelaksanaan/kehadiran/${berkasId}`} state={state} className={kelasButton("ghost", "mb-2 -ml-3 self-start")}>
         <CalendarCheck className="size-4" aria-hidden="true" />
         Lihat kehadiran mahasiswa
       </Link>

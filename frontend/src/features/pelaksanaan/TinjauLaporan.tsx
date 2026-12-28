@@ -1,9 +1,10 @@
-import { ArrowLeft, Download, Info } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Download, Info } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAksiLaporanPemeriksa, useDaftarLaporan, useUnduhLaporan } from "../../api/pelaksanaan";
-import { Button, kelasButton } from "../../components/ui/Button";
+import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { TautanKembali } from "../../components/ui/TautanKembali";
 import { useToast } from "../../components/ui/Toast";
 import { formatTanggal, formatTanggalJam, formatUkuran } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
@@ -19,12 +20,7 @@ export function TinjauLaporan() {
   const aksi = useAksiLaporanPemeriksa();
   const unduh = useUnduhLaporan();
 
-  const kembali = (
-    <Link to="/modul/pelaksanaan" className={kelasButton("ghost", "mb-2 -ml-3 self-start")}>
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Kembali ke antrean
-    </Link>
-  );
+  const kembali = <TautanKembali path="/modul/pelaksanaan" label="Kembali ke antrean" />;
 
   if (daftar.isPending) {
     return (

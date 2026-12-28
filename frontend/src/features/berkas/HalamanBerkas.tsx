@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardList, Inbox, UserRoundPlus } from "lucide-react";
+import { ClipboardList, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { klien } from "../../api/klien";
@@ -11,8 +11,11 @@ import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormField } from "../../components/ui/FormField";
 import { Select } from "../../components/ui/Select";
+import { TautanKembali } from "../../components/ui/TautanKembali";
 import { formatDesimal, labelJenisDokumen } from "../../lib/format";
 import { pastikan, pesanGalat } from "../../lib/galat";
+import { HalamanModul } from "../modul/HalamanModul";
+import { DaftarBerkas } from "./DaftarBerkas";
 import { DetailBerkas } from "./DetailBerkas";
 import { KartuAkademik } from "./KartuAkademik";
 
@@ -99,7 +102,7 @@ function MulaiPendaftaran({ data }: { data: components["schemas"]["PendaftaranSa
   );
 }
 
-/** `/modul/berkas`: halaman "Daftar Immersion" untuk mahasiswa; peran lain diarahkan ke Inbox. */
+/** `/modul/berkas`: halaman "Daftar Immersion" untuk mahasiswa; peran lain mendapat daftar berkas menurut cakupannya. */
 export function HalamanBerkasSaya() {
   const saya = useSaya().data;
   const mahasiswa = saya?.peran.some((p) => p.peran === "mahasiswa") ?? false;
@@ -107,10 +110,20 @@ export function HalamanBerkasSaya() {
   if (!saya) return null;
 
   if (!mahasiswa) {
+    if (!saya.menu.includes("berkas")) return <HalamanModul kode="berkas" />;
     const stafBiro = saya.peran.some((p) => p.peran === "staf_biro_immersion");
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-extrabold text-navy">Berkas</h1>
+        <div>
+          <h1 className="mb-1 text-2xl font-extrabold text-navy">Berkas</h1>
+          <p className="text-sm text-text-muted">
+            Berkas yang menunggu keputusan Anda ada di{" "}
+            <Link to="/" className="font-semibold text-primary underline">
+              Inbox di Beranda
+            </Link>
+            .
+          </p>
+        </div>
         {stafBiro && (
           <Card aria-labelledby="judul-penunjukan">
             <CardHeader id="judul-penunjukan" judul="Tunjuk Dosen Pembimbing" deskripsi="Pilih pembimbing untuk mahasiswa di semua prodi, atau ganti pembimbing yang sudah ditunjuk." />
@@ -121,18 +134,7 @@ export function HalamanBerkasSaya() {
             </CardBody>
           </Card>
         )}
-        <Card>
-          <EmptyState
-            ikon={Inbox}
-            judul="Berkas yang menunggu Anda ada di Inbox"
-            deskripsi="Buka Inbox di Beranda, lalu pilih nama mahasiswa untuk melihat data, dokumen, dan hasil eligibilitas sebelum bertindak."
-            aksi={
-              <Link to="/" className={kelasButton("primary")}>
-                Buka Inbox di Beranda
-              </Link>
-            }
-          />
-        </Card>
+        <DaftarBerkas varian="berkas" />
       </div>
     );
   }
@@ -161,10 +163,7 @@ export function HalamanDetailBerkas() {
   const { id = "" } = useParams();
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/" className={kelasButton("ghost", "-ml-3 w-fit")}>
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Kembali ke Inbox
-      </Link>
+      <TautanKembali path="/" label="Kembali ke Inbox" />
       <DetailBerkas id={id} />
     </div>
   );

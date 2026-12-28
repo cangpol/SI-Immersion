@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pg.id, s.nama AS skema, p.nama AS periode\n         FROM program pg JOIN skema s ON s.id = pg.skema_id JOIN periode p ON p.id = pg.periode_id\n         WHERE pg.id = ANY($1) ORDER BY p.tanggal_buka DESC, s.nama",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "skema",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "periode",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3da89043e4ae581acb662c986f1ee4eec2346346095c5135ee59abe8736c21bf"
+}

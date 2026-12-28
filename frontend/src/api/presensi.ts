@@ -101,6 +101,14 @@ export function useAksiIzin() {
   });
 }
 
+/** Kehadiran tervalidasi per program; hanya Biro Immersion. */
+export function useRingkasanPresensi() {
+  return useQuery({
+    queryKey: ["presensi", "ringkasan"],
+    queryFn: async () => pastikan(await klien.GET("/api/presensi/ringkasan")),
+  });
+}
+
 /** Tautan foto bertanda tangan 5 menit; hanya Mentor, Dosen, dan Biro. Tautan tidak disimpan di mana pun. */
 export function useFotoPresensi() {
   return useMutation({

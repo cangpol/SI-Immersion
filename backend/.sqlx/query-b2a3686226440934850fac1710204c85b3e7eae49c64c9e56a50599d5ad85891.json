@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id AS \"id!\",\n                  (SELECT count(*) FROM logbook WHERE berkas_id = b.id AND status = 'diajukan') AS \"mentor!\",\n                  (SELECT count(*) FROM logbook WHERE berkas_id = b.id AND status = 'dikonfirmasi_mentor') AS \"dosen!\",\n                  (SELECT count(*) FROM logbook WHERE berkas_id = b.id AND status = 'divalidasi_pembimbing') AS \"valid!\",\n                  (SELECT count(*) FROM presensi WHERE berkas_id = b.id AND konfirmasi = 'menunggu')\n                + (SELECT count(*) FROM izin_presensi WHERE berkas_id = b.id AND status = 'diajukan') AS \"presensi!\"\n           FROM unnest($1::uuid[]) AS b(id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "mentor!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "dosen!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "valid!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "presensi!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b2a3686226440934850fac1710204c85b3e7eae49c64c9e56a50599d5ad85891"
+}

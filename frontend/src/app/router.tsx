@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 import { HalamanBerkasSaya, HalamanDetailBerkas } from "../features/berkas/HalamanBerkas";
+import { HalamanLaporan } from "../features/laporan/HalamanLaporan";
 import { HalamanPembimbing } from "../features/berkas/HalamanPembimbing";
 import { HalamanGantiSandi } from "../features/auth/HalamanGantiSandi";
 import { HalamanLupaSandi } from "../features/auth/HalamanLupaSandi";
@@ -12,8 +13,10 @@ import { HalamanMatching } from "../features/matching/HalamanMatching";
 import { HalamanModul } from "../features/modul/HalamanModul";
 import { HalamanLogbookMinggu } from "../features/pelaksanaan/HalamanLogbookMinggu";
 import { HalamanPelaksanaan } from "../features/pelaksanaan/HalamanPelaksanaan";
+import { HalamanPantauBerkas } from "../features/pelaksanaan/HalamanPantauBerkas";
 import { TinjauLaporan } from "../features/pelaksanaan/TinjauLaporan";
 import { HalamanKehadiran } from "../features/presensi/HalamanKehadiran";
+import { HalamanPresensi } from "../features/presensi/HalamanPresensi";
 import { TinjauLogbook } from "../features/pelaksanaan/TinjauLogbook";
 import { HalamanDetailMitra } from "../features/mitra/HalamanDetailMitra";
 import { HalamanDetailLowongan } from "../features/mitra/HalamanDetailLowongan";
@@ -77,10 +80,13 @@ export const router = createBrowserRouter([
       { path: "/modul/gate", element: <HalamanGate /> },
       { path: "/modul/gate/paket/:id", element: <HalamanPaketGate /> },
       { path: "/modul/pelaksanaan", element: <HalamanPelaksanaan /> },
+      { path: "/modul/pelaksanaan/berkas/:berkasId", element: <HalamanPantauBerkas /> },
       { path: "/modul/pelaksanaan/logbook/:minggu", element: <HalamanLogbookMinggu /> },
       { path: "/modul/pelaksanaan/tinjau/logbook/:berkasId/:minggu", element: <TinjauLogbook /> },
       { path: "/modul/pelaksanaan/tinjau/laporan/:berkasId/:laporanId", element: <TinjauLaporan /> },
       { path: "/modul/pelaksanaan/kehadiran/:berkasId", element: <HalamanKehadiran /> },
+      { path: "/modul/presensi", element: <HalamanPresensi /> },
+      { path: "/modul/laporan", element: <HalamanLaporan /> },
       { path: "/modul/keuangan", element: <HalamanKeuangan /> },
       { path: "/modul/outcome", element: <HalamanOutcome /> },
       { path: "/modul/asesmen", element: <HalamanAsesmen /> },
