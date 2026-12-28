@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pe.id, pe.lowongan_id, l.wajib_kode_absen, m.rahasia_absen\n         FROM penempatan pe JOIN lowongan l ON l.id = pe.lowongan_id JOIN mitra m ON m.id = l.mitra_id\n         WHERE pe.berkas_id = $1 AND pe.status = 'aktif'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "lowongan_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "wajib_kode_absen",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "rahasia_absen",
+        "type_info": "Bytea"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0aa9ed2a112e4831c582baa9a60ffbbc39d0bf5689655b860302d0bb2c2e7edc"
+}

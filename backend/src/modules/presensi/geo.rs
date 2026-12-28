@@ -37,7 +37,7 @@ impl HasilPresensi {
     }
 }
 
-/// Mengapa sebuah absen dinilai "Di luar titik". Dipakai untuk menjelaskan kepada mahasiswa dan Mentor.
+/// Mengapa sebuah absen perlu diperiksa Mentor. Dipakai untuk menjelaskan kepada mahasiswa dan Mentor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Sebab {
@@ -47,6 +47,10 @@ pub enum Sebab {
     GpsLemah,
     /// Titik terdekat lebih jauh dari radiusnya.
     DiLuarRadius,
+    /// Lokasinya sesuai, tetapi kode di layar tempat magang tidak disertakan.
+    TanpaKode,
+    /// Lokasi dan kodenya sesuai; dipilih acak supaya Mentor mengecek fotonya.
+    CekAcak,
 }
 
 #[derive(Clone, Debug, PartialEq)]

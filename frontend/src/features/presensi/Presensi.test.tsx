@@ -6,6 +6,7 @@ import { pasangServer, tampilRute, SAYA_STAF, type Panggilan, type PetaServer } 
 import { HalamanKehadiran } from "./HalamanKehadiran";
 import { GalatPerangkat } from "./perangkat";
 import * as perangkat from "./perangkat";
+import { HalamanKodeAbsen } from "./HalamanKodeAbsen";
 import { TabPresensi } from "./TabPresensi";
 
 // Peta Leaflet butuh DOM penuh; diganti tiruan yang menampilkan jumlah titik dan posisi pengguna.
@@ -42,6 +43,7 @@ function hariIni(ubah: Record<string, unknown> = {}) {
     sudah_pulang: false,
     bisa_masuk: true,
     bisa_pulang: false,
+    perlu_kode: false,
     alasan: null,
     ...ubah,
   };
@@ -258,6 +260,37 @@ describe("Tab Presensi mahasiswa", () => {
     expect(within(dialog).getByText(/Akurasi GPS kurang baik \(sekitar 80 m; batasnya 50 m\)\. Lain kali absen di tempat terbuka/)).toBeInTheDocument();
   });
 
+  it("QR di layar tempat magang mengisi kodenya; tanpa kode absen menunggu Mentor dengan penjelasan", async () => {
+    vi.mocked(perangkat.bukaKameraDepan).mockResolvedValue(aliran().stream);
+    vi.mocked(perangkat.ambilFoto).mockResolvedValue(new Blob(["foto"]));
+    vi.mocked(perangkat.ambilPosisi).mockResolvedValue({ latitude: -6.1, longitude: 106.8, akurasiM: 8 });
+    const panggilan = pasang(MHS, {
+      "GET /api/presensi/berkas/b1": () => Response.json(kalender({ hari_ini: hariIni({ perlu_kode: true }) })),
+      "POST /api/presensi/berkas/b1/absen": (req) =>
+        new URL(req.url).searchParams.get("kode")
+          ? Response.json({ kode: "data_tidak_valid", pesan: "Kode absen salah atau sudah berganti." }, { status: 422 })
+          : Response.json(presensi({ konfirmasi: "menunggu", sebab: "tanpa_kode" }), { status: 201 }),
+    });
+    const { router } = tampilRute([{ path: "/", element: <TabPresensi berkasId="b1" /> }], "/?kode=K7M2QP");
+    expect(await screen.findByText(/Kode K7M 2QP terbaca/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Absen masuk" }));
+    const dialog = await screen.findByRole("dialog", { name: "Absen masuk" });
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Ambil foto" })).toBeEnabled());
+    await userEvent.click(within(dialog).getByRole("button", { name: "Ambil foto" }));
+    const kode = await within(dialog).findByLabelText("Kode di layar tempat magang");
+    expect(kode).toHaveValue("K7M2QP");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Kirim absen masuk" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Kode absen salah atau sudah berganti");
+    expect(new URLSearchParams(post(panggilan)[0]!.query).get("kode")).toBe("K7M2QP");
+
+    await userEvent.clear(kode);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Kirim absen masuk" }));
+    expect(await within(dialog).findByText("Tanpa kode, menunggu Mentor")).toBeInTheDocument();
+    expect(new URLSearchParams(post(panggilan)[1]!.query).has("kode")).toBe(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Selesai" }));
+    expect(router.state.location.search).toBe("");
+  });
+
   it("kalender: status per hari dengan ikon dan teks, alasan penolakan Mentor, hari kerja tanpa catatan, dan ganti bulan", async () => {
     const panggilan = pasang(MHS, {
       "GET /api/presensi/berkas/b1": () =>
@@ -391,7 +424,7 @@ describe("Halaman Kehadiran (Mentor dan Dosen)", () => {
     expect(screen.queryByRole("button", { name: /^Setujui izin/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Tolak/ })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Lihat foto" }).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Keputusan atas absen di luar titik dan izin ada pada Mentor Mitra/)).toBeInTheDocument();
+    expect(screen.getByText(/Keputusan atas absen yang menunggu dan izin ada pada Mentor Mitra/)).toBeInTheDocument();
   });
 
   it("Mentor mengonfirmasi absen dan menyetujui izin; hanya aksi yang dikirim, bukan status", async () => {
@@ -442,5 +475,23 @@ describe("Halaman Kehadiran (Mentor dan Dosen)", () => {
     jawab = () => Response.json({ kode: "sudah_dihapus", pesan: "Foto ini sudah dihapus otomatis karena melewati masa simpan." }, { status: 410 });
     await userEvent.click(tombol);
     expect(await screen.findByText(/sudah dihapus otomatis karena melewati masa simpan/)).toBeInTheDocument();
+  });
+});
+
+describe("Layar kode absen", () => {
+  it("Mentor menampilkan QR dan kode; galat memuat tidak menampilkan kode lama", async () => {
+    pasang(MENTOR, { "GET /api/presensi/kode": () => Response.json({ mitra: "PT Alfa", kode: "K7M2QP", sisa_detik: 20 }) });
+    const { container } = tampilRute([{ path: "/", element: <HalamanKodeAbsen /> }], "/");
+    expect(await screen.findByTestId("kode-absen")).toHaveTextContent("K7M 2QP");
+    expect(screen.getByRole("img", { name: "QR kode absen" })).toBeInTheDocument();
+    expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it("mahasiswa tidak dapat membukanya", async () => {
+    const panggilan = pasang(MHS);
+    tampilRute([{ path: "/", element: <HalamanKodeAbsen /> }], "/");
+    await waitFor(() => expect(panggilan.length).toBeGreaterThan(0));
+    expect(screen.queryByRole("heading", { name: "Kode absen" })).toBeNull();
+    expect(panggilan.some((p) => p.path === "/api/presensi/kode")).toBe(false);
   });
 });

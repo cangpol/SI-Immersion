@@ -223,8 +223,8 @@ export function HalamanKehadiran() {
       <h1 className="text-2xl font-extrabold text-navy">Kehadiran mahasiswa</h1>
       <p className="mb-4 text-sm text-text-muted">
         {mentor
-          ? "Konfirmasi absen di luar titik dan putuskan izin dalam 3 hari kerja. Foto hanya untuk Anda, Dosen Pembimbing, dan Biro Immersion."
-          : "Anda dapat melihat kehadiran, peta, dan foto. Keputusan atas absen di luar titik dan izin ada pada Mentor Mitra."}
+          ? "Cocokkan foto absen yang menunggu dengan mahasiswanya, lalu konfirmasi atau tolak. Putuskan absen dan izin dalam 3 hari kerja. Foto hanya untuk Anda, Dosen Pembimbing, dan Biro Immersion."
+          : "Anda dapat melihat kehadiran, peta, dan foto. Keputusan atas absen yang menunggu dan izin ada pada Mentor Mitra."}
       </p>
       <div className="flex flex-col gap-4">
         <Card aria-labelledby="judul-peta">

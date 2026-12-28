@@ -4,6 +4,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAbsen, type JenisPresensi, type PresensiDto } from "../../api/presensi";
 import type { components } from "../../api/schema";
 import { Button } from "../../components/ui/Button";
+import { FormField } from "../../components/ui/FormField";
+import { Input } from "../../components/ui/Input";
 import { pesanGalat } from "../../lib/galat";
 import { LencanaPresensi, penjelasanSebab } from "./lencana";
 import { ambilFoto, ambilPosisi, bukaKameraDepan, hentikanKamera, pesanGalatPerangkat, type PosisiPerangkat } from "./perangkat";
@@ -19,7 +21,24 @@ type Hasil = { foto: Blob; posisi: PosisiPerangkat };
  * sekali, saat tombol Ambil foto ditekan (tidak dilacak terus-menerus), lalu foto dan posisi ditinjau di peta sebelum
  * dikirim. Waktu tidak dikirim; server mencatatnya dari jamnya sendiri.
  */
-export function DialogAbsen({ berkasId, jenis, titik, onTutup }: { berkasId: string; jenis: JenisPresensi; titik: Titik[]; onTutup: () => void }) {
+export function DialogAbsen({
+  berkasId,
+  jenis,
+  titik,
+  perluKode,
+  kodeAwal,
+  onTutup,
+}: {
+  berkasId: string;
+  jenis: JenisPresensi;
+  titik: Titik[];
+  /** Server meminta kode dari layar tempat magang untuk absen ini. */
+  perluKode: boolean;
+  /** Kode dari QR yang baru dipindai; kosong bila belum ada. */
+  kodeAwal: string;
+  onTutup: () => void;
+}) {
+  const [kode, setKode] = useState(kodeAwal);
   const absen = useAbsen(berkasId);
   const videoRef = useRef<HTMLVideoElement>(null);
   const aliranRef = useRef<MediaStream | null>(null);
@@ -77,7 +96,7 @@ export function DialogAbsen({ berkasId, jenis, titik, onTutup }: { berkasId: str
   const kirim = () => {
     if (!hasil) return;
     absen.mutate(
-      { jenis, latitude: hasil.posisi.latitude, longitude: hasil.posisi.longitude, akurasiM: hasil.posisi.akurasiM, foto: hasil.foto },
+      { jenis, latitude: hasil.posisi.latitude, longitude: hasil.posisi.longitude, akurasiM: hasil.posisi.akurasiM, foto: hasil.foto, ...(perluKode && { kode: kode.trim() }) },
       { onSuccess: (p) => setTerkirim(p) },
     );
   };
@@ -128,6 +147,11 @@ export function DialogAbsen({ berkasId, jenis, titik, onTutup }: { berkasId: str
                     {titik.length === 0 && " Belum ada titik absen terverifikasi, jadi Mentor yang menilai absen ini."}
                   </span>
                 </p>
+                {perluKode && (
+                  <FormField label="Kode di layar tempat magang" petunjuk="Enam huruf dan angka, berganti tiap 30 detik. Tanpa kode, absen tetap tercatat tetapi menunggu konfirmasi Mentor.">
+                    {(p) => <Input {...p} value={kode} onChange={(e) => setKode(e.target.value)} maxLength={10} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} className="font-mono uppercase tracking-widest" />}
+                  </FormField>
+                )}
                 {absen.isError && (
                   <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-danger">
                     {pesanGalat(absen.error)}

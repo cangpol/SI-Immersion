@@ -24,6 +24,18 @@ export function usePresensi(berkasId: string | undefined, bulan?: string) {
   });
 }
 
+/** Kode absen mitra untuk layar tempat magang; diminta ulang tepat setelah berganti, juga saat tab tidak aktif. */
+export function useKodeAbsen() {
+  return useQuery({
+    queryKey: ["presensi", "kode"],
+    queryFn: async () => pastikan(await klien.GET("/api/presensi/kode")),
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: (q) => (q.state.data ? q.state.data.sisa_detik * 1000 + 250 : false),
+    refetchIntervalInBackground: true,
+  });
+}
+
 async function segarkan(klienKueri: ReturnType<typeof useQueryClient>) {
   await Promise.all([
     klienKueri.invalidateQueries({ queryKey: ["presensi"] }),
@@ -38,12 +50,12 @@ async function segarkan(klienKueri: ReturnType<typeof useQueryClient>) {
 export function useAbsen(berkasId: string) {
   const klienKueri = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { jenis: JenisPresensi; latitude: number; longitude: number; akurasiM: number; foto: Blob }) =>
+    mutationFn: async (p: { jenis: JenisPresensi; latitude: number; longitude: number; akurasiM: number; foto: Blob; kode?: string }) =>
       pastikan(
         await klien.POST("/api/presensi/berkas/{id}/absen", {
           params: {
             path: { id: berkasId },
-            query: { jenis: p.jenis, latitude: p.latitude, longitude: p.longitude, akurasi_m: p.akurasiM },
+            query: { jenis: p.jenis, latitude: p.latitude, longitude: p.longitude, akurasi_m: p.akurasiM, kode: p.kode || undefined },
           },
           body: p.foto as unknown as number[],
           bodySerializer: (b: unknown) => b as BodyInit,

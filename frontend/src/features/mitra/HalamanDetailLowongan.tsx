@@ -19,6 +19,7 @@ import { formatRupiah } from "../../lib/format";
 import { pastikan, pesanGalat } from "../../lib/galat";
 import { JadwalKerja, ringkasJadwal } from "./JadwalKerja";
 import { FieldUangSaku, uangSakuDariTeks } from "./FieldUangSaku";
+import { KartuKodeAbsen } from "./KartuKodeAbsen";
 import { KartuMentorLowongan } from "./KartuMentorLowongan";
 import { LencanaLowongan, labelAksiLowongan } from "./lencana";
 
@@ -346,6 +347,8 @@ export function HalamanDetailLowongan() {
       </Card>
 
       <KartuMentorLowongan l={l} />
+
+      <KartuKodeAbsen l={l} />
 
       <Card aria-labelledby="judul-titik">
         <CardHeader

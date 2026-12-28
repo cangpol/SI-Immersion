@@ -1,6 +1,6 @@
-//! Keputusan Mentor atas absen "di luar titik". Satu pintu: `POST /api/presensi/{id}/aksi`. Hanya Mentor pada penempatan
+//! Keputusan Mentor atas absen yang menunggu: di luar titik, tanpa kode, atau terpilih acak untuk dicek fotonya. Satu pintu: `POST /api/presensi/{id}/aksi`. Hanya Mentor pada penempatan
 //! aktif berkas itu (dibaca dari penempatan, jadi ikut pindah bila PIC mengganti Mentor), hanya dari `menunggu`. Absen
-//! yang sesuai titik tidak punya aksi apa pun. Tenggat 3 hari kerja hanya penanda di antrean: tidak ada keputusan
+//! yang lolos otomatis tidak punya aksi apa pun. Tenggat 3 hari kerja hanya penanda di antrean: tidak ada keputusan
 //! otomatis dan tidak ada keputusan atas nama Mentor.
 
 use axum::{
@@ -55,7 +55,7 @@ pub(super) fn alasan_wajib(alasan: &Option<String>) -> Result<String, GalatApi> 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AksiPresensi {
-    /// Mentor membenarkan bahwa mahasiswa memang bekerja walau di luar titik.
+    /// Mentor membenarkan bahwa mahasiswa memang hadir bekerja.
     Konfirmasi,
     /// Mentor menolak; alasan wajib.
     Tolak,
@@ -77,7 +77,7 @@ pub struct HasilKeputusanPresensi {
     pub alasan: Option<String>,
 }
 
-/// Mentor mengonfirmasi atau menolak absen di luar titik. Absen yang ditolak tidak dihitung hadir dan tidak ada absen
+/// Mentor mengonfirmasi atau menolak absen yang menunggu. Absen yang ditolak tidak dihitung hadir dan tidak ada absen
 /// susulan; mahasiswa melihat alasannya di kalender kehadiran.
 #[utoipa::path(post, path = "/api/presensi/{id}/aksi", operation_id = "presensi_aksi",
     params(("id" = Uuid, Path, description = "ID presensi")), request_body = BodyAksiPresensi, responses(
@@ -111,7 +111,7 @@ pub async fn aksi(
         "menunggu" => {}
         "tidak_perlu" => {
             return Err(GalatApi::UrutanTidakSah(
-                "Absen ini sesuai titik, jadi tidak perlu dikonfirmasi. Hanya absen di luar titik yang diputuskan Mentor.".into(),
+                "Absen ini sesuai titik dan sudah sah otomatis, jadi tidak perlu dikonfirmasi. Mentor hanya memutuskan absen yang menunggu.".into(),
             ))
         }
         _ => {

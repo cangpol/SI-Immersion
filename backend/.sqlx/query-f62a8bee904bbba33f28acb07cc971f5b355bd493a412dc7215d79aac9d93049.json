@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.mitra_id, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode,\n                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.uang_saku::int8 AS \"uang_saku?\", l.jadwal_kerja AS \"jadwal_kerja?\", l.status::text AS \"status!\",\n                  l.mentor_id, men.nama AS \"mentor?\", mentor_aktif(l.mentor_id, l.mitra_id) AS \"mentor_aktif!\"\n           FROM lowongan l\n           LEFT JOIN pengguna men ON men.id = l.mentor_id\n           JOIN mitra m ON m.id = l.mitra_id\n           JOIN program pr ON pr.id = l.program_id\n           JOIN skema s ON s.id = pr.skema_id\n           JOIN periode pe ON pe.id = pr.periode_id\n           WHERE l.id = $1",
+  "query": "SELECT l.id, l.mitra_id, m.nama AS mitra, l.program_id, s.nama AS skema, pe.nama AS periode,\n                  l.judul, l.deskripsi, l.kompetensi, l.kuota, l.lokasi, l.uang_saku::int8 AS \"uang_saku?\", l.wajib_kode_absen, l.jadwal_kerja AS \"jadwal_kerja?\", l.status::text AS \"status!\",\n                  l.mentor_id, men.nama AS \"mentor?\", mentor_aktif(l.mentor_id, l.mitra_id) AS \"mentor_aktif!\"\n           FROM lowongan l\n           LEFT JOIN pengguna men ON men.id = l.mentor_id\n           JOIN mitra m ON m.id = l.mitra_id\n           JOIN program pr ON pr.id = l.program_id\n           JOIN skema s ON s.id = pr.skema_id\n           JOIN periode pe ON pe.id = pr.periode_id\n           WHERE l.id = $1",
   "describe": {
     "columns": [
       {
@@ -65,26 +65,31 @@
       },
       {
         "ordinal": 12,
+        "name": "wajib_kode_absen",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 13,
         "name": "jadwal_kerja?",
         "type_info": "Jsonb"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "status!",
         "type_info": "Text"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "mentor_id",
         "type_info": "Uuid"
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "mentor?",
         "type_info": "Text"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "mentor_aktif!",
         "type_info": "Bool"
       }
@@ -107,6 +112,7 @@
       false,
       true,
       null,
+      false,
       true,
       null,
       true,
@@ -114,5 +120,5 @@
       null
     ]
   },
-  "hash": "6dad14017635ae774175151dad3ed4625407a5eff28a227d2bc2d971d51fb790"
+  "hash": "f62a8bee904bbba33f28acb07cc971f5b355bd493a412dc7215d79aac9d93049"
 }
