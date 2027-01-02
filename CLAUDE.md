@@ -87,20 +87,23 @@ Token warna (pasang sebagai variabel CSS + Tailwind theme):
 
 | Token | Hex |
 | --- | --- |
-| primary | #1D4ED8 |
-| primary-hover | #1E40AF |
-| navy | #0B2A5B |
-| sky (aksen, bukan teks) | #38BDF8 |
-| surface (latar halaman) | #F4F8FF |
+| primary | #006BBD |
+| primary-hover | #005A9E |
+| navy | #000940 |
+| sky (aksen, bukan teks) | #02A7DF |
+| aksen kuning (dekoratif; teks di atasnya navy) | #FFD400 |
+| surface (latar halaman) | #F4F8FD |
 | card | #FFFFFF |
-| border | #D6E2F5 |
-| text | #0F172A |
+| border | #DCE6F2 |
+| text | #0B1233 |
 | text-muted | #475569 |
 | success / warning / danger | #15803D / #B45309 / #B91C1C |
 
 - Font: Plus Jakarta Sans (judul), Inter (isi), 15-16 px.
-- Latar putih dominan; biru untuk aksi. Satu tombol primary per kartu. Kartu radius 12 px, border tipis, bayangan sangat lembut.
-- Header Berkas: gradien navy ke primary + stepper 8 tahap. Ini satu-satunya blok besar berwarna.
+- Gradasi palet: tombol primary `#006BBD` ke `#18218C` (teks putih); judul halaman `#18238D` ke `#016ABD` (`.teks-gradasi`); kartu angka `.gradasi-biru` / `.gradasi-langit` (`#84CEE7` ke `#02A7DF`, teks navy) / `.gradasi-kuning` (teks navy). Teks putih tidak boleh di atas `#84CEE7`, `#02A7DF`, atau `#FFD400`.
+- Latar putih dominan; biru untuk aksi. Satu tombol primary per kartu. Kartu radius 16 px, border tipis, bayangan sangat lembut. Gaya dashboard mengikuti template DropX Admin (sidebar putih, kartu angka bergradasi via `KartuAngka`).
+- Footer kerangka wajib memuat kredit "Designed & developed by DataDropX" dengan tautan https://datadropx.net (syarat lisensi template).
+- Blok besar berwarna hanya: Header Berkas (gradien navy ke primary + stepper 8 tahap) dan baris kartu angka di dashboard.
 - Badge status selalu teks + ikon, tidak hanya warna. Kontras teks minimal 4,5:1.
 - Halaman mahasiswa mobile-first (logbook dan presensi dipakai harian dari HP). Target sentuh minimal 44 px.
 - Setiap halaman punya empty state yang menunjukkan aksi berikutnya.

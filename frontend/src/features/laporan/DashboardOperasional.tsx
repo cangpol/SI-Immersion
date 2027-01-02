@@ -1,7 +1,8 @@
-import { LayoutList } from "lucide-react";
+import { FolderOpen, LayoutList, TrendingUp, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useDashboardOperasional, type DashboardOperasional as Data } from "../../api/laporan";
 import { kelasButton } from "../../components/ui/Button";
+import { KartuAngka } from "../../components/ui/KartuAngka";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
@@ -9,15 +10,6 @@ import { TabelBatang } from "../outcome/TabelBatang";
 import { RangkaDashboard, Topik } from "./KartuDashboard";
 
 const LABEL_GATE: Record<string, string> = { eligibility: "Gate Eligibility", placement: "Gate Placement" };
-
-function Ubin({ label, nilai }: { label: string; nilai: number }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-3">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="mt-1 font-judul text-2xl font-extrabold text-navy">{nilai}</dd>
-    </div>
-  );
-}
 
 function Isi({ d }: { d: Data }) {
   const maks = Math.max(1, ...d.corong.map((t) => t.jumlah));
@@ -60,10 +52,10 @@ function Isi({ d }: { d: Data }) {
         {d.kasus.terbuka === 0 ? (
           <p className="text-[15px] text-text">Tidak ada kasus terbuka pada periode ini.</p>
         ) : (
-          <dl aria-label="Ringkasan kasus" className="grid grid-cols-3 gap-2">
-            <Ubin label="Terbuka" nilai={d.kasus.terbuka} />
-            <Ubin label="Belum ditriase" nilai={d.kasus.belum_ditriase} />
-            <Ubin label="Dieskalasi ke tingkat 2" nilai={d.kasus.eskalasi} />
+          <dl aria-label="Ringkasan kasus" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <KartuAngka label="Terbuka" nilai={d.kasus.terbuka} ikon={FolderOpen} warna="biru" />
+            <KartuAngka label="Belum ditriase" nilai={d.kasus.belum_ditriase} ikon={TriangleAlert} warna="kuning" />
+            <KartuAngka label="Dieskalasi ke tingkat 2" nilai={d.kasus.eskalasi} ikon={TrendingUp} warna="langit" />
           </dl>
         )}
       </Topik>

@@ -1,7 +1,8 @@
-import { TriangleAlert, Users } from "lucide-react";
+import { ScrollText, TriangleAlert, Users } from "lucide-react";
 import { useDashboardBimbingan, type DashboardBimbingan as Data } from "../../api/laporan";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { KartuAngka } from "../../components/ui/KartuAngka";
 import { Lencana } from "../../components/ui/Lencana";
 import { pesanGalat } from "../../lib/galat";
 
@@ -14,13 +15,13 @@ const PERINGATAN: Record<string, string> = {
 function Isi({ d }: { d: Data }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[15px] text-text">
-        <span className="font-judul text-2xl font-extrabold text-navy">{d.logbook_menunggu}</span> logbook menunggu giliran Anda,{" "}
-        <span className="font-judul text-2xl font-extrabold text-navy">{d.dengan_peringatan}</span> mahasiswa dengan peringatan dini.
-      </p>
+      <dl aria-label="Ringkasan bimbingan" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <KartuAngka label="Logbook menunggu giliran Anda" nilai={d.logbook_menunggu} ikon={ScrollText} warna="biru" />
+        <KartuAngka label="Mahasiswa dengan peringatan dini" nilai={d.dengan_peringatan} ikon={TriangleAlert} warna="kuning" />
+      </dl>
       <ul aria-label="Mahasiswa bimbingan" className="flex flex-col gap-3">
         {d.mahasiswa.map((m) => (
-          <li key={m.berkas_id} className="rounded-lg border border-border p-3">
+          <li key={m.berkas_id} className="rounded-xl border border-border p-3 transition-shadow hover:shadow-kartu">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-judul text-base font-bold text-text">
                 {m.mahasiswa} <span className="font-normal text-text-muted">({m.nim})</span>

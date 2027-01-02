@@ -4,14 +4,15 @@
 
 /* Token desain (CLAUDE.md "Desain: biru dan putih"). Satu sumber: variabel CSS, dipakai juga oleh tema Tailwind. */
 :root {
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-navy: #0b2a5b;
-  --color-sky: #38bdf8; /* aksen dekoratif, bukan warna teks */
-  --color-surface: #f4f8ff;
+  --color-primary: #006bbd;
+  --color-primary-hover: #005a9e;
+  --color-navy: #000940;
+  --color-sky: #02a7df; /* aksen dekoratif, bukan warna teks */
+  --color-aksen: #ffd400; /* aksen dekoratif; teks di atasnya wajib navy */
+  --color-surface: #f4f8fd;
   --color-card: #ffffff;
-  --color-border: #d6e2f5;
-  --color-text: #0f172a;
+  --color-border: #dce6f2;
+  --color-text: #0b1233;
   --color-text-muted: #475569;
   --color-success: #15803d;
   --color-warning: #b45309;
@@ -23,6 +24,7 @@
   --color-primary-hover: var(--color-primary-hover);
   --color-navy: var(--color-navy);
   --color-sky: var(--color-sky);
+  --color-aksen: var(--color-aksen);
   --color-surface: var(--color-surface);
   --color-card: var(--color-card);
   --color-border: var(--color-border);
@@ -33,8 +35,8 @@
   --color-danger: var(--color-danger);
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-judul: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
-  --radius-kartu: 12px;
-  --shadow-kartu: 0 1px 2px rgb(11 42 91 / 0.05), 0 2px 8px rgb(11 42 91 / 0.04);
+  --radius-kartu: 16px;
+  --shadow-kartu: 0 1px 2px rgb(0 9 64 / 0.05), 0 4px 16px rgb(0 9 64 / 0.05);
 }
 
 html {
@@ -48,6 +50,29 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
+}
+
+/* Gradasi palet: tombol (dua ujung gelap agar teks putih tetap >= 4,5:1), kartu angka, dan teks judul. */
+.gradasi-tombol {
+  background-image: linear-gradient(135deg, #006bbd 0%, #18218c 100%);
+}
+.gradasi-biru {
+  background-image: linear-gradient(135deg, #006bbd 0%, #18218c 100%);
+  color: #ffffff;
+}
+.gradasi-langit {
+  background-image: linear-gradient(135deg, #84cee7 0%, #02a7df 100%);
+  color: var(--color-navy);
+}
+.gradasi-kuning {
+  background-image: linear-gradient(135deg, #ffe45c 0%, #ffd400 100%);
+  color: var(--color-navy);
+}
+.teks-gradasi {
+  background-image: linear-gradient(90deg, #18238d 0%, #016abd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 h1,

@@ -52,7 +52,7 @@ export function Topik({ judul, catatan, lebar, aksi, children }: { judul: string
     <Card aria-label={judul} className={lebar ? "md:col-span-2" : undefined}>
       <CardBody className="flex h-full flex-col gap-3">
         <div>
-          <h3 className="font-judul text-base font-bold text-text">{judul}</h3>
+          <h3 className="font-judul text-base font-bold text-navy">{judul}</h3>
           {catatan && <p className="mt-0.5 text-sm text-text-muted">{catatan}</p>}
         </div>
         {children}
@@ -76,7 +76,7 @@ export function RangkaDashboard({ nama, judul, unduh = [], children }: { nama: s
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-text-muted">{nama}</p>
-          <h2 id="judul-dashboard" className="font-judul text-xl font-extrabold text-navy">
+          <h2 id="judul-dashboard" className="teks-gradasi font-judul text-xl font-extrabold">
             {judul}
           </h2>
         </div>
@@ -115,7 +115,7 @@ export function RangkaDashboard({ nama, judul, unduh = [], children }: { nama: s
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2">{children(terpilih.id)}</div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children(terpilih.id)}</div>
           <UnduhLaporan periodeId={terpilih.id} jenis={unduh} />
         </>
       )}

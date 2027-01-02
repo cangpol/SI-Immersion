@@ -5,7 +5,7 @@ import { cn } from "../../lib/cn";
 export type VarianButton = "primary" | "outline" | "ghost" | "danger";
 
 const VARIAN: Record<VarianButton, string> = {
-  primary: "bg-primary text-white hover:bg-primary-hover border-transparent",
+  primary: "bg-primary gradasi-tombol text-white hover:brightness-90 border-transparent shadow-sm",
   outline: "bg-card text-primary border-border hover:bg-surface hover:border-primary",
   ghost: "bg-transparent text-primary border-transparent hover:bg-surface",
   danger: "bg-danger text-white border-transparent hover:bg-red-800",

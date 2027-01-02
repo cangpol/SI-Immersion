@@ -30,7 +30,7 @@ export function TabelBatang({ keterangan, kolomLabel, kolomNilai, baris, maks = 
               </th>
               <td className="py-2 pr-3" aria-hidden="true">
                 <div className="h-3 w-full rounded-full bg-surface">
-                  {b.nilai !== null && <div className="h-3 rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, (b.nilai / maks) * 100))}%` }} />}
+                  {b.nilai !== null && <div className="h-3 rounded-full bg-primary bg-gradient-to-r from-primary to-sky" style={{ width: `${Math.min(100, Math.max(0, (b.nilai / maks) * 100))}%` }} />}
                 </div>
               </td>
               <td className="py-2 text-right font-semibold text-text">{b.nilai === null ? <span className="font-normal text-text-muted">Belum ada data</span> : b.teks}</td>

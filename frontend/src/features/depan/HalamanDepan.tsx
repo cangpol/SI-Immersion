@@ -64,7 +64,7 @@ function Judul({ id, kecil, judul, deskripsi }: { id: string; kecil: string; jud
       <h2 id={id} className="mt-1 font-judul text-2xl font-extrabold text-navy sm:text-3xl">
         {judul}
       </h2>
-      <span aria-hidden="true" className="mx-auto mt-3 block h-1 w-12 rounded-full bg-sky" />
+      <span aria-hidden="true" className="mx-auto mt-3 block h-1 w-12 rounded-full bg-aksen" />
       {deskripsi && <p className="mt-3 text-text-muted">{deskripsi}</p>}
     </div>
   );
@@ -90,7 +90,7 @@ export function HalamanDepan() {
           <Link to="/" className="flex min-h-11 items-center gap-3" aria-label="IMMERSION Universitas Pignatelli Triputra, beranda">
             <img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="size-9" />
             <span className="leading-tight">
-              <span className="block font-judul text-lg font-extrabold tracking-wide text-navy">IMMERSION</span>
+              <span className="teks-gradasi block font-judul text-lg font-extrabold tracking-wide">IMMERSION</span>
               <span className="block text-xs text-text-muted">Universitas Pignatelli Triputra</span>
             </span>
           </Link>
@@ -109,15 +109,16 @@ export function HalamanDepan() {
 
       <main id="konten" className="scroll-mt-16">
         {/* Hero */}
-        <section aria-labelledby="judul-hero" className="relative overflow-hidden bg-gradient-to-b from-surface to-card px-4 pb-14 pt-12 sm:pb-20 sm:pt-16">
+        <section aria-labelledby="judul-hero" className="relative overflow-hidden bg-gradient-to-b from-surface via-card to-card px-4 pb-14 pt-12 sm:pb-20 sm:pt-16">
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-sky/20 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-aksen/15 blur-3xl" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm font-semibold text-primary">
                 <ShieldCheck className="size-4" aria-hidden="true" />
                 Kampus industri Universitas Pignatelli Triputra
               </p>
-              <h1 id="judul-hero" className="mt-4 font-judul text-3xl font-extrabold leading-tight text-navy sm:text-4xl lg:text-5xl">
+              <h1 id="judul-hero" className="teks-gradasi mt-4 font-judul text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">
                 Belajar langsung di dunia industri, diakui 40 SKS
               </h1>
               <p className="mt-4 max-w-xl text-lg text-text-muted">
@@ -141,7 +142,7 @@ export function HalamanDepan() {
                 { angka: "4 skema", label: "pilihan jalur sesuai minat" },
                 { angka: "8 tahap", label: "alur jelas dengan 4 gate pimpinan" },
               ].map((x) => (
-                <div key={x.angka} className="rounded-kartu border border-border border-t-4 border-t-sky bg-card p-4 shadow-kartu">
+                <div key={x.angka} className="rounded-kartu border border-border border-t-4 border-t-primary bg-card p-4 shadow-kartu">
                   <dd className="font-judul text-2xl font-extrabold text-navy sm:text-3xl">{x.angka}</dd>
                   <dt className="mt-1 text-sm text-text-muted">{x.label}</dt>
                 </div>

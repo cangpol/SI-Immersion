@@ -1,16 +1,26 @@
+import { CircleCheck, Hourglass, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useDashboardKeuangan, type DashboardKeuangan as Data } from "../../api/laporan";
 import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
 import { TabelBatang } from "../outcome/TabelBatang";
 import { kelasButton } from "../../components/ui/Button";
+import { KartuAngka } from "../../components/ui/KartuAngka";
 import { RangkaDashboard, Topik } from "./KartuDashboard";
 
 const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 
 function Isi({ d }: { d: Data }) {
+  const jumlah = (k: "ditagih" | "lunas" | "belum_lunas") => d.program.reduce((t, p) => t + p[k], 0);
   return (
     <>
+      {d.program.length > 0 && (
+        <dl aria-label="Ringkasan tagihan" className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:col-span-2">
+          <KartuAngka label="Total ditagih" nilai={rupiah(jumlah("ditagih"))} ikon={Wallet} warna="biru" />
+          <KartuAngka label="Sudah lunas" nilai={rupiah(jumlah("lunas"))} ikon={CircleCheck} warna="langit" />
+          <KartuAngka label="Belum lunas" nilai={rupiah(jumlah("belum_lunas"))} ikon={Hourglass} warna="kuning" />
+        </dl>
+      )}
       <Topik
         judul="Pantau pelunasan tiap program"
         catatan="Terbitkan tagihan dan tandai lunas di modul Keuangan."

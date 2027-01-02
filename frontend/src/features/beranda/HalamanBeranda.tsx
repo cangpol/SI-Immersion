@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, ClipboardList } from "lucide-react";
+import { ClipboardList, Layers } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useInbox, useSaya } from "../../api/kueri";
 import { useLihatPeringatanPks } from "../../api/mitra";
@@ -6,6 +6,7 @@ import { PksAkanBerakhir } from "../mitra/PksAkanBerakhir";
 import { kelasButton } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { KartuAngka } from "../../components/ui/KartuAngka";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Stepper } from "../../components/ui/Stepper";
 import { DASHBOARD_PERAN } from "../../lib/peran";
@@ -30,7 +31,14 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
   );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="flex flex-col gap-4">
+      {data && data.total > 0 && (
+        <dl aria-label="Ringkasan tugas" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <KartuAngka label="Tugas menunggu" nilai={data.total} catatan="Selesaikan di Inbox di atas" ikon={ClipboardList} warna="biru" />
+          <KartuAngka label="Jenis status" nilai={data.per_status.length} catatan="Status berbeda pada tugas Anda" ikon={Layers} warna="langit" />
+        </dl>
+      )}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card aria-labelledby="judul-ringkasan">
         <CardHeader id="judul-ringkasan" judul={mahasiswa ? "Pantau perjalanan Berkas Anda" : "Lihat ringkasan tugas"} />
         <CardBody>
@@ -55,9 +63,6 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
                   </div>
                 </div>
               )}
-              <p className="text-3xl font-extrabold text-navy">
-                {data.total} <span className="text-base font-semibold text-text-muted">tugas menunggu</span>
-              </p>
               <ul className="flex flex-col gap-2">
                 {data.per_status.map((s) => (
                   <li key={s.status} className="flex items-center justify-between gap-3">
@@ -79,16 +84,7 @@ function Ringkasan({ mahasiswa, dashboard }: { mahasiswa: boolean; dashboard?: s
       {dashboard === "Bimbingan" && <DashboardBimbingan />}
       {dashboard === "Mitra" && <DashboardMitra />}
       {dashboard === "Keuangan" && <DashboardKeuangan />}
-      {dashboard && !["Pimpinan", "Mutu", "Operasional", "Prodi"].includes(dashboard) && (
-        <Card aria-labelledby="judul-dashboard">
-          <CardHeader id="judul-dashboard" judul={`Dashboard ${dashboard}`} />
-          <EmptyState
-            ikon={ChartNoAxesColumn}
-            judul="Dashboard belum tersedia"
-            deskripsi="Dashboard ini dihitung dari data pelaksanaan (logbook, penilaian, kuota) yang modulnya belum dibuka. Sampai saat itu, kerjakan tugas di Inbox di atas."
-          />
-        </Card>
-      )}
+      </div>
     </div>
   );
 }
@@ -102,7 +98,7 @@ export function HalamanBeranda() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-extrabold text-navy">Halo, {saya.nama}</h1>
+      <h1 className="teks-gradasi font-judul text-2xl font-extrabold">Halo, {saya.nama}</h1>
       <InboxTugas />
       <Ringkasan mahasiswa={mahasiswa} dashboard={dashboard} />
       {lihatPks && <PksAkanBerakhir />}

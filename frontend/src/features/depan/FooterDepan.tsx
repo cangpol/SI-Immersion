@@ -35,7 +35,7 @@ function Kolom({ judul, id, children }: { judul: string; id: string; children: R
 export function FooterDepan() {
   return (
     <footer aria-label="Informasi situs" className="relative bg-surface">
-      <div aria-hidden="true" className="h-1 w-full bg-gradient-to-r from-navy via-primary to-sky" />
+      <div aria-hidden="true" className="h-1 w-full bg-gradient-to-r from-navy via-primary via-60% to-aksen" />
 
       <div className="mx-auto max-w-6xl px-4 pb-8 pt-12">
         {/* Kartu ajakan: satu tombol primary */}
@@ -65,7 +65,7 @@ export function FooterDepan() {
                 <img src="/logo.png" alt="" aria-hidden="true" width={36} height={36} className="size-9" />
               </span>
               <p className="leading-tight">
-                <span className="block font-judul text-xl font-extrabold tracking-wide text-navy">IMMERSION</span>
+                <span className="teks-gradasi block font-judul text-xl font-extrabold tracking-wide">IMMERSION</span>
                 <span className="block text-sm text-text-muted">Universitas Pignatelli Triputra</span>
               </p>
             </div>

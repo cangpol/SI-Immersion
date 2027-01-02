@@ -9,7 +9,7 @@ export function CardHeader({ judul, deskripsi, aksi, id }: { judul: string; desk
   return (
     <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
       <div>
-        <h2 id={id} className="text-lg font-bold text-text">
+        <h2 id={id} className="font-judul text-lg font-bold text-navy">
           {judul}
         </h2>
         {deskripsi && <p className="mt-0.5 text-sm text-text-muted">{deskripsi}</p>}

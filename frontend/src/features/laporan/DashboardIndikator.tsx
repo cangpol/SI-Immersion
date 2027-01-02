@@ -1,3 +1,4 @@
+import { Award, CircleCheck, ScrollText, Users, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useSaya } from "../../api/kueri";
@@ -7,15 +8,18 @@ import { pesanGalat } from "../../lib/galat";
 import { punyaPeran } from "../monitoring/peran";
 import { TabelBatang } from "../outcome/TabelBatang";
 import { kelasButton } from "../../components/ui/Button";
+import { KartuAngka, type WarnaKartuAngka } from "../../components/ui/KartuAngka";
 import { RangkaDashboard, Topik } from "./KartuDashboard";
 
 export type VarianDashboard = "Pimpinan" | "Mutu";
 
 const KOSONG = "Belum ada data";
 
-function Ubin({ label, nilai, catatan }: { label: string; nilai: ReactNode; catatan?: string }) {
+function Ubin({ label, nilai, catatan, ikon, warna }: { label: string; nilai: ReactNode; catatan?: string; ikon?: LucideIcon; warna?: WarnaKartuAngka }) {
+  if (ikon) return <KartuAngka label={label} nilai={nilai} catatan={catatan} ikon={ikon} warna={warna} />;
   return (
-    <div className="rounded-lg border border-border bg-card p-3">
+    <div className="relative overflow-hidden rounded-xl border border-border bg-card p-3 pt-4">
+      <span aria-hidden="true" className="gradasi-tombol absolute inset-x-0 top-0 h-1" />
       <dt className="text-sm text-text-muted">{label}</dt>
       <dd className="mt-1">
         <span className="font-judul text-2xl font-extrabold text-navy">{nilai}</span>
@@ -46,11 +50,11 @@ function Indikator({ d, varian }: { d: IndikatorPeriode; varian: VarianDashboard
     <>
       {d.cakupan === "terbatas" && <p className="rounded-lg bg-surface px-3 py-2 text-sm text-text md:col-span-2">Angka di bawah hanya untuk prodi atau fakultas Anda.</p>}
       <Topik judul="Pantau indikator utama periode ini" catatan="Dihitung langsung dari data operasional; indikator tanpa data tampil sebagai belum ada data, bukan 0%." lebar>
-      <dl aria-label="Indikator utama" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {varian === "Pimpinan" && <Ubin label="Peserta" nilai={d.total_peserta} catatan="Berkas yang sudah atau sedang menjalani pelaksanaan" />}
-        {varian === "Pimpinan" && <Ubin label="Tingkat penyelesaian" nilai={persen(d.penyelesaian)} catatan={dari(d.penyelesaian)} />}
-        <Ubin label="Rekognisi penuh 40 SKS" nilai={persen(d.rekognisi_penuh)} catatan={dari(d.rekognisi_penuh)} />
-        <Ubin label="Logbook tepat waktu" nilai={persen(d.logbook_tepat_waktu)} catatan={dari(d.logbook_tepat_waktu)} />
+      <dl aria-label="Indikator utama" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {varian === "Pimpinan" && <Ubin label="Peserta" nilai={d.total_peserta} catatan="Berkas yang sudah atau sedang menjalani pelaksanaan" ikon={Users} warna="biru" />}
+        {varian === "Pimpinan" && <Ubin label="Tingkat penyelesaian" nilai={persen(d.penyelesaian)} catatan={dari(d.penyelesaian)} ikon={CircleCheck} warna="langit" />}
+        <Ubin label="Rekognisi penuh 40 SKS" nilai={persen(d.rekognisi_penuh)} catatan={dari(d.rekognisi_penuh)} ikon={Award} warna={varian === "Pimpinan" ? "kuning" : "biru"} />
+        <Ubin label="Logbook tepat waktu" nilai={persen(d.logbook_tepat_waktu)} catatan={dari(d.logbook_tepat_waktu)} ikon={varian === "Mutu" ? ScrollText : undefined} warna="langit" />
         {varian === "Pimpinan" && (
           <Ubin label="Median pendaftaran sampai LA ditandatangani" nilai={d.median_hari_ke_la.hari == null ? KOSONG : `${formatDesimal(d.median_hari_ke_la.hari, 1)} hari`} catatan={d.median_hari_ke_la.berkas > 0 ? `Dari ${d.median_hari_ke_la.berkas} berkas` : undefined} />
         )}

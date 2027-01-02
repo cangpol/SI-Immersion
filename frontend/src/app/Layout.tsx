@@ -19,12 +19,12 @@ function TautanMenu({ item, gaya }: { item: ItemMenu; gaya: "samping" | "bawah" 
       className={({ isActive }) =>
         cn(
           gaya === "samping"
-            ? "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] font-medium"
+            ? "flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors"
             : "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium",
           gaya === "samping"
             ? isActive
-              ? "bg-white/15 text-white"
-              : "text-blue-100 hover:bg-white/10 hover:text-white"
+              ? "bg-primary/10 font-semibold text-primary"
+              : "text-text-muted hover:bg-surface hover:text-navy"
             : isActive
               ? "text-primary"
               : "text-text-muted",
@@ -82,20 +82,21 @@ export function Layout() {
         Lewati ke konten utama
       </a>
 
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-navy p-4 md:flex" aria-label="Navigasi utama">
-        <div className="flex items-center gap-3 px-3 py-3">
-          <img src="/logo.png" alt="" aria-hidden="true" className="size-9 rounded-lg bg-white p-0.5" />
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-card p-4 md:flex" aria-label="Navigasi utama">
+        <div className="flex items-center gap-3 border-b border-border px-3 pb-4 pt-2">
+          <img src="/logo.png" alt="" aria-hidden="true" className="size-9 rounded-lg" />
           <p className="leading-tight">
-            <span className="block font-judul text-lg font-extrabold tracking-wide text-white">IMMERSION</span>
-            <span className="block text-xs text-blue-100">Universitas Pignatelli Triputra</span>
+            <span className="teks-gradasi block font-judul text-lg font-extrabold tracking-wide">IMMERSION</span>
+            <span className="block text-xs text-text-muted">Universitas Pignatelli Triputra</span>
           </p>
         </div>
+        <p className="mt-4 px-3 text-xs font-semibold uppercase tracking-widest text-text-muted">Menu</p>
         <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label="Menu">
           {isiMenu("samping")}
         </nav>
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card px-4 py-2.5 sm:px-6">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card/95 px-4 py-2.5 backdrop-blur sm:px-6">
         {!hanyaMahasiswa && (
           <Dialog.Root open={drawer} onOpenChange={setDrawer}>
             <Dialog.Trigger asChild>
@@ -105,16 +106,16 @@ export function Layout() {
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay className="fixed inset-0 z-40 bg-navy/50" />
-              <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col bg-navy p-4" onClick={(e) => e.target instanceof HTMLAnchorElement && setDrawer(false)}>
+              <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col bg-card p-4" onClick={(e) => e.target instanceof HTMLAnchorElement && setDrawer(false)}>
                 <div className="flex items-center justify-between px-3 py-2">
                   <div className="flex items-center gap-3">
-                    <img src="/logo.png" alt="" aria-hidden="true" className="size-9 rounded-lg bg-white p-0.5" />
+                    <img src="/logo.png" alt="" aria-hidden="true" className="size-9 rounded-lg" />
                     <Dialog.Title className="leading-tight">
-                      <span className="block font-judul text-lg font-extrabold tracking-wide text-white">IMMERSION</span>
-                      <span className="block text-xs font-normal text-blue-100">Universitas Pignatelli Triputra</span>
+                      <span className="teks-gradasi block font-judul text-lg font-extrabold tracking-wide">IMMERSION</span>
+                      <span className="block text-xs font-normal text-text-muted">Universitas Pignatelli Triputra</span>
                     </Dialog.Title>
                   </div>
-                  <Dialog.Close aria-label="Tutup menu" className="flex size-11 items-center justify-center rounded-lg text-white hover:bg-white/10">
+                  <Dialog.Close aria-label="Tutup menu" className="flex size-11 items-center justify-center rounded-lg text-navy hover:bg-surface">
                     <X className="size-5" aria-hidden="true" />
                   </Dialog.Close>
                 </div>
@@ -127,9 +128,9 @@ export function Layout() {
           </Dialog.Root>
         )}
         {hanyaMahasiswa && (
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex shrink-0 items-center gap-2 md:hidden">
             <img src="/logo.png" alt="" aria-hidden="true" className="size-7" />
-            <p className="font-judul text-base font-extrabold tracking-wide text-navy">IMMERSION</p>
+            <p className="teks-gradasi font-judul text-base font-extrabold tracking-wide">IMMERSION</p>
           </div>
         )}
         <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3">
@@ -137,6 +138,9 @@ export function Layout() {
             <p className="truncate text-sm font-bold text-text">{pengguna.nama}</p>
             <p className="truncate text-xs text-text-muted">{peran}</p>
           </div>
+          <span aria-hidden="true" className="gradasi-tombol hidden size-10 shrink-0 items-center justify-center rounded-full font-judul text-base font-bold text-white sm:flex">
+            {pengguna.nama.trim().charAt(0).toUpperCase()}
+          </span>
           <Link to="/pengaturan" aria-label="Pengaturan" className={kelasButton("ghost", "shrink-0 px-2.5 sm:px-4")}>
             <Settings className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Pengaturan</span>
@@ -150,6 +154,16 @@ export function Layout() {
 
       <main id="konten" tabIndex={-1} className={cn("mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8", hanyaMahasiswa && "pb-24 md:pb-8")}>
         <Outlet />
+        <footer className="mt-8 flex flex-col gap-1 border-t border-border pt-4 text-xs text-text-muted sm:flex-row sm:items-center sm:justify-between">
+          <span>Portal Immersion Universitas Pignatelli Triputra</span>
+          {/* Syarat lisensi template DropX Admin: kredit dan tautan ini wajib tetap terlihat. */}
+          <span>
+            Designed &amp; developed by{" "}
+            <a href="https://datadropx.net" target="_blank" rel="noopener" className="font-semibold text-primary underline-offset-2 hover:underline">
+              DataDropX
+            </a>
+          </span>
+        </footer>
       </main>
 
       {hanyaMahasiswa && (

@@ -1,7 +1,8 @@
-import { CircleAlert, CircleCheck, FileQuestion } from "lucide-react";
+import { CircleAlert, CircleCheck, FileQuestion, GraduationCap, ScrollText } from "lucide-react";
 import { useDashboardBerkasSaya, type DashboardBerkasSaya as Data } from "../../api/laporan";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { KartuAngka } from "../../components/ui/KartuAngka";
 import { Lencana } from "../../components/ui/Lencana";
 import { formatDesimal } from "../../lib/format";
 import { pesanGalat } from "../../lib/galat";
@@ -15,18 +16,6 @@ const STATUS_NILAI: Record<string, string> = {
 
 type Berkas = NonNullable<Data["berkas"]>;
 
-function Ubin({ label, nilai, catatan }: { label: string; nilai: string; catatan?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="mt-1">
-        <span className="font-judul text-2xl font-extrabold text-navy">{nilai}</span>
-        {catatan && <span className="mt-0.5 block text-sm text-text-muted">{catatan}</span>}
-      </dd>
-    </div>
-  );
-}
-
 function Isi({ b }: { b: Berkas }) {
   const menunggu = b.logbook.diajukan + b.logbook.dikonfirmasi_mentor;
   const k = b.keuangan;
@@ -35,10 +24,10 @@ function Isi({ b }: { b: Berkas }) {
       <p className="text-sm text-text-muted">
         Periode {b.periode} · Status {b.status_label}
       </p>
-      <dl aria-label="Ringkasan berkas saya" className="grid gap-3 sm:grid-cols-3">
-        <Ubin label="Logbook tervalidasi" nilai={String(b.logbook.divalidasi_pembimbing)} catatan={menunggu > 0 ? `${menunggu} menunggu konfirmasi atau validasi` : undefined} />
-        <Ubin label="SKS direkognisi" nilai={`${b.sks_direkognisi} dari ${b.total_sks}`} catatan="Nilai yang sudah diposting ke SIAKAD" />
-        <div className="rounded-lg border border-border bg-card p-3">
+      <dl aria-label="Ringkasan berkas saya" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KartuAngka label="Logbook tervalidasi" nilai={String(b.logbook.divalidasi_pembimbing)} catatan={menunggu > 0 ? `${menunggu} menunggu konfirmasi atau validasi` : undefined} ikon={ScrollText} warna="biru" />
+        <KartuAngka label="SKS direkognisi" nilai={`${b.sks_direkognisi} dari ${b.total_sks}`} catatan="Nilai yang sudah diposting ke SIAKAD" ikon={GraduationCap} warna="langit" />
+        <div className="rounded-kartu border border-border bg-card p-5 shadow-kartu">
           <dt className="text-sm text-text-muted">Administrasi keuangan</dt>
           <dd className="mt-2">
             {k.lunas ? (

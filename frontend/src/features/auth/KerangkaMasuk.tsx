@@ -8,7 +8,7 @@ export function KerangkaMasuk({ pengantar, children }: { pengantar: string; chil
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <img src="/logo.png" alt="Logo IMMERSION Universitas Pignatelli Triputra" width={72} height={72} className="size-[72px]" />
           <div>
-            <h1 className="text-2xl font-extrabold tracking-wide text-navy">IMMERSION</h1>
+            <h1 className="teks-gradasi font-judul text-2xl font-extrabold tracking-wide">IMMERSION</h1>
             <p className="text-sm font-semibold text-text-muted">Universitas Pignatelli Triputra</p>
           </div>
           <p className="text-text-muted">{pengantar}</p>
